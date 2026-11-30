@@ -2160,6 +2160,8 @@ class CodegenMemory:
         # mark loop
         self.emit_runtime_alignment()
         a.mark(L_MARK_LOOP)
+        if concurrent_gc and self.heap_config.get('gc_frame_requested'):
+            self.emit_concurrent_gc_frame_tick()
         if concurrent_gc:
             a.mov_rax_rip_qword("gc_satb_overflow")
             a.test_r64_r64("rax", "rax")
@@ -2466,6 +2468,8 @@ class CodegenMemory:
         a.xor_r32_r32("r13d", "r13d")
         self.emit_runtime_alignment()
         a.mark(L_SWEEP_LOOP)
+        if concurrent_gc and self.heap_config.get('gc_frame_requested'):
+            self.emit_concurrent_gc_frame_tick()
         a.cmp_r64_r64("rbx", "r14")
         a.jcc("ae", L_SWEEP_DONE)
 
@@ -2534,6 +2538,8 @@ class CodegenMemory:
 
         self.emit_runtime_alignment()
         a.mark(L_REBUILD2_LOOP)
+        if concurrent_gc and self.heap_config.get('gc_frame_requested'):
+            self.emit_concurrent_gc_frame_tick()
         a.cmp_r64_r64("rbx", "r14")
         a.jcc("ae", L_REBUILD2_DONE)
 
@@ -2655,6 +2661,8 @@ class CodegenMemory:
         a.mov_r64_r64("r14", "rax")
 
         a.mark(L_REBUILD_LOOP)
+        if concurrent_gc and self.heap_config.get('gc_frame_requested'):
+            self.emit_concurrent_gc_frame_tick()
         a.cmp_r64_r64("rbx", "r14")
         a.jcc("ae", L_REBUILD_DONE)
 

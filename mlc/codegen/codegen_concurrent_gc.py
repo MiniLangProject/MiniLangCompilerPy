@@ -18,7 +18,10 @@ class CodegenConcurrentGC:
     def ensure_concurrent_gc_data(self):
         """Materialize optional worker state without changing default-mode data."""
         self.ensure_gc_data()
-        for name in ["gc_concurrent_handle", "gc_concurrent_go", "gc_concurrent_done", "gc_concurrent_frontier", "gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_concurrent_pause_start", "gc_satb_active", "gc_satb_count", "gc_satb_lock", "gc_satb_overflow", "gc_reuse_bits", "gc_reuse_capacity", "gc_reuse_min"]:
+        names = ["gc_concurrent_handle", "gc_concurrent_go", "gc_concurrent_done", "gc_concurrent_frontier", "gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_concurrent_pause_start", "gc_satb_active", "gc_satb_count", "gc_satb_lock", "gc_satb_overflow", "gc_reuse_bits", "gc_reuse_capacity", "gc_reuse_min"]
+        if self.heap_config.get('gc_frame_requested'):
+            names += ["gc_frame_go", "gc_frame_mode", "gc_frame_deadline", "gc_frame_emergency", "gc_frame_work"]
+        for name in names:
             if name not in self.data.labels:
                 self.data.add_u64(name, 0)
         if 'gc_concurrent_context' not in self.data.labels:
@@ -600,7 +603,9 @@ class CodegenConcurrentGC:
         """Emit the native worker's private context and persistent event loop."""
         a = self.asm
         self.ensure_concurrent_gc_data()
-        self.used_helpers.update(["fn_gc_concurrent_cycle"])
+        self.used_helpers.add("fn_gc_concurrent_cycle")
+        if self.heap_config.get('gc_frame_requested'):
+            self.used_helpers.add("fn_gc_frame_gate")
         a.mark("fn_gc_concurrent_worker")
         a.sub_rsp_imm8(0x28)
         a.lea_rax_rip("gc_concurrent_context")
@@ -611,9 +616,63 @@ class CodegenConcurrentGC:
         a.mov_r32_imm32("edx", -1)
         a.mov_rax_rip_qword("iat_WaitForSingleObject")
         a.call_rax()
+        if self.heap_config.get('gc_frame_requested'):
+            a.call("fn_gc_frame_gate")
         a.call("fn_gc_concurrent_cycle")
         a.jmp("gc_worker_wait")
         return
+
+    def emit_concurrent_gc_frame_gate(self):
+        """Park only the native worker between frame grants; never hold the heap lock."""
+        a = self.asm
+        self.ensure_concurrent_gc_data()
+        a.mark("fn_gc_frame_gate")
+        for reg in ("rax", "rcx", "rdx", "r8", "r9", "r10", "r11"):
+            a.push_reg(reg)
+        # Seven pushes align RSP. Reserve Win64 shadow space and one QPC result.
+        a.sub_rsp_imm8(0x30)
+        a.mark("gc_frame_gate_again")
+        a.mov_rax_rip_qword("gc_frame_mode")
+        a.test_r64_r64("rax", "rax")
+        a.jcc("e", "gc_frame_gate_done")
+        a.mov_rax_rip_qword("gc_frame_emergency")
+        a.test_r64_r64("rax", "rax")
+        a.jcc("ne", "gc_frame_gate_done")
+        a.lea_r64_membase_disp("rcx", "rsp", 0x20)
+        a.mov_rax_rip_qword("iat_QueryPerformanceCounter")
+        a.call_rax()
+        a.mov_r64_membase_disp("rax", "rsp", 0x20)
+        a.mov_rdx_rip_qword("gc_frame_deadline")
+        a.cmp_r64_r64("rax", "rdx")
+        a.jcc("be", "gc_frame_gate_done")
+        a.mov_rax_rip_qword("gc_frame_go")
+        a.mov_r64_r64("rcx", "rax")
+        a.mov_r32_imm32("edx", -1)
+        a.mov_rax_rip_qword("iat_WaitForSingleObject")
+        a.call_rax()
+        a.jmp("gc_frame_gate_again")
+        a.mark("gc_frame_gate_done")
+        a.add_rsp_imm8(0x30)
+        for reg in ("r11", "r10", "r9", "r8", "rdx", "rcx", "rax"):
+            a.pop_reg(reg)
+        a.ret()
+
+    def emit_concurrent_gc_frame_tick(self):
+        """Check the time grant every 64 mark/sweep iterations."""
+        a = self.asm
+        lid = self.new_label_id()
+        done = f"gc_frame_tick_done_{lid}"
+        self.used_helpers.add("fn_gc_frame_gate")
+        a.mov_rax_rip_qword("gc_frame_mode")
+        a.test_r64_r64("rax", "rax")
+        a.jcc("e", done)
+        a.mov_rax_rip_qword("gc_frame_work")
+        a.inc_r64("rax")
+        a.mov_rip_qword_rax("gc_frame_work")
+        a.test_r64_imm32("rax", 63)
+        a.jcc("ne", done)
+        a.call("fn_gc_frame_gate")
+        a.mark(done)
 
     def emit_concurrent_gc_request(self):
         """Coalesce requests under the monitor and return a completion sequence."""
@@ -631,7 +690,10 @@ class CodegenConcurrentGC:
         a.test_r64_r64("rax", "rax")
         a.jcc("ne", "gc_request_ready")
         # Both events are private unnamed Win32 handles.
-        for name in ["gc_concurrent_go", "gc_concurrent_done"]:
+        event_names = ["gc_concurrent_go", "gc_concurrent_done"]
+        if self.heap_config.get('gc_frame_requested'):
+            event_names.append("gc_frame_go")
+        for name in event_names:
             a.xor_r32_r32("ecx", "ecx")
             manual = 0
             if name == "gc_concurrent_done":
@@ -692,6 +754,23 @@ class CodegenConcurrentGC:
         a.push_reg("rbx")
         a.push_reg("r12")
         a.sub_rsp_imm8(0x28)
+        # A synchronous request, including the allocator's OOM retry, must
+        # finish even if the game cannot issue another frame grant.
+        if self.heap_config.get('gc_frame_requested'):
+            a.lea_r64_rip("r11", "gc_frame_emergency")
+            a.mark("gc_frame_waiter_add")
+            a.mov_r32_membase_disp("eax", "r11", 0)
+            a.mov_r32_r32("edx", "eax")
+            a.inc_r32("edx")
+            a.lock_cmpxchg_membase_disp_r32("r11", 0, "edx")
+            a.jcc("ne", "gc_frame_waiter_add")
+            a.mov_rax_rip_qword("gc_frame_go")
+            a.test_r64_r64("rax", "rax")
+            a.jcc("e", "gc_collect_frame_no_event")
+            a.mov_r64_r64("rcx", "rax")
+            a.mov_rax_rip_qword("iat_SetEvent")
+            a.call_rax()
+            a.mark("gc_collect_frame_no_event")
         a.mov_r11_gs_qword_28()
         a.mov_r32_membase_disp("ebx", "r11", HEAP_LOCK_DEPTH)
         a.mov_r64_r64("r12", "rbx")
@@ -749,6 +828,14 @@ class CodegenConcurrentGC:
         a.dec_r64("rbx")
         a.jmp("gc_collect_relock")
         a.mark("gc_collect_return")
+        if self.heap_config.get('gc_frame_requested'):
+            a.lea_r64_rip("r11", "gc_frame_emergency")
+            a.mark("gc_frame_waiter_remove")
+            a.mov_r32_membase_disp("eax", "r11", 0)
+            a.mov_r32_r32("edx", "eax")
+            a.dec_r32("edx")
+            a.lock_cmpxchg_membase_disp_r32("r11", 0, "edx")
+            a.jcc("ne", "gc_frame_waiter_remove")
         a.add_rsp_imm8(0x28)
         a.pop_reg("r12")
         a.pop_reg("rbx")

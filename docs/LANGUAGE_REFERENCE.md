@@ -2411,6 +2411,26 @@ a cycle is active coalesce into that cycle; they do not queue another snapshot.
 Without that compiler option this builtin falls back to synchronous collection.
 Both direct calls and first-class builtin references are supported.
 
+#### gc_frame_step(budgetMicroseconds)
+
+In a Windows x64 program built with `--gc-concurrent`, grants the background
+collector a soft amount of work time for the current frame. Call it once per
+frame, typically after presenting the frame. A positive integer enables frame
+pacing and grants at most 1,000,000 microseconds; zero disables pacing and wakes
+the worker. Negative and non-integer arguments return `false` without changing
+the policy. The call returns `true` when the concurrent collector supports it,
+or `false` in other builds. Direct and first-class calls are supported.
+
+The function does not start a collection. Automatic pressure triggers and
+`gc_collect_async()` request one; the worker then processes marking and sweeping
+across subsequent frame grants. If the game stops granting frames, a requested
+cycle waits. A synchronous `gc_collect()` or an allocation-failure retry bypasses
+pacing so that a caller waiting for memory cannot deadlock. The budget is soft:
+checks occur every 64 collector iterations, and root snapshots, final handshakes,
+large individual object scans and free-list publication can exceed it. It does
+not impose a hard limit on a game-thread pause. Monitor `gc_stat(17-19)` and
+frame times when tuning a game.
+
 Both compiler implementations support `--gc-concurrent` on `windows-x64`. Their SATB
 deletion barriers cover array/member writes, captured variables, Thread
 references and `copyArray`. Root capture, marking termination, weak-context

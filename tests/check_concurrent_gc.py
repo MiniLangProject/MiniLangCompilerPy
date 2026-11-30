@@ -53,8 +53,12 @@ def main():
     rows = []
     cases = [
         ('gc_concurrent.ml', [], [], 'GC CONCURRENT [OK]'),
+        ('gc_frame_step.ml', [], [], 'GC FRAME STEP [OK]'),
+        ('gc_frame_slicing.ml', [], [], 'GC FRAME SLICING [OK]'),
+        ('gc_frame_emergency.ml', [], [], 'GC FRAME EMERGENCY [OK]'),
         ('gc_concurrent.ml', ['--gc-satb-limit', '64'], ['overflow'], 'GC CONCURRENT [OK]'),
         ('gc_concurrent_pressure.ml', ['--heap-reserve', '64m', '--heap-commit', '32m'], [], 'GC CONCURRENT PRESSURE [OK]'),
+        ('gc_concurrent_pressure.ml', ['--heap-reserve', '64m', '--heap-commit', '32m'], ['frame'], 'GC CONCURRENT PRESSURE [OK]'),
         ('gc_concurrent_reuse.ml', ['--heap-reserve', '512m', '--heap-commit', '16m'], [], 'GC CONCURRENT REUSE [OK]'),
         ('gc_concurrent_reuse_fragments.ml', [], [], 'GC CONCURRENT REUSE FRAGMENTS [OK]'),
         ('gc_concurrent_order.ml', [], [], 'GC CONCURRENT ORDER [OK]'),
@@ -120,6 +124,19 @@ def main():
                     else:
                         output = invoke(['wsl', '-d', 'Ubuntu', '--', path_for(fallback, True)])
                     assert 'GC ASYNC FALLBACK [OK]' in output
+        for target in ('windows-x64', 'linux-x64'):
+            fallback_bytes = None
+            for pipeline in ('--no-object-pipeline', '--object-pipeline'):
+                for host, peer_command, linux in [('primary', compiler, False), *peers]:
+                    fallback = folder / f'frame-fallback-{target}-{pipeline[2:]}-{host}'
+                    invoke([*peer_command, path_for(root / 'tests/gc_frame_unsupported.ml', linux),
+                            path_for(fallback, linux), '-I', path_for(root, linux), '--target', target, pipeline])
+                    if fallback_bytes is None:
+                        fallback_bytes = fallback.read_bytes()
+                    assert fallback.read_bytes() == fallback_bytes, f'Frame fallback mismatch: {target} {host}'
+                    output = invoke([str(fallback)] if target == 'windows-x64' else
+                                    ['wsl', '-d', 'Ubuntu', '--', path_for(fallback, True)])
+                    assert 'GC FRAME UNSUPPORTED [OK]' in output
         bad_arity = folder / 'bad-arity.ml'
         bad_arity.write_text('gc_collect_async(1)\n', encoding='utf-8')
         # Capacity clamps and disabled-option handling must not alter the image.

@@ -8717,6 +8717,15 @@ class CodegenExpr:
                 a.mov_rax_imm64(enc_void())
                 return
 
+            if callee_name == 'gc_frame_step':
+                if len(e.args) != 1:
+                    raise self.error('gc_frame_step() expects 1 argument', e)
+                self.emit_expr(e.args[0])
+                a.mov_r64_r64('rcx', 'rax')
+                a.mov_r32_imm32('r10d', 1)
+                a.call('fn_builtin_gc_frame_step')
+                return
+
             # Builtin gc_collect()
             if callee_name == 'gc_collect' and len(e.args) == 0:
                 self.emit_gc_release_handoffs()

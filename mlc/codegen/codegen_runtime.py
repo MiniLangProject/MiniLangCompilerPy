@@ -11,6 +11,7 @@ from ..constants import (CALLSTAT_STRUCT_ID, ERROR_STRUCT_ID, GC_BLOCK_SIZE_MASK
                          OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BUILTIN, OBJ_BYTES, OBJ_CLOSURE, OBJ_FLOAT, OBJ_FUNCTION, OBJ_STRING, OBJ_STRUCT,
                          OBJ_STRUCTTYPE, OBJ_THREAD, TAG_BOOL, TAG_ENUM, TAG_FLOAT, TAG_INT, TAG_PTR, TAG_VOID, )
 from ..tools import enc_bool, enc_int, enc_void
+from ..pe import KERNEL32
 
 
 class CodegenRuntime:
@@ -3790,6 +3791,71 @@ class CodegenRuntime:
         a.call(collector)
         a.mov_rax_imm64(enc_void())
         a.add_rsp_imm8(0x28)
+        a.ret()
+
+    def emit_builtin_gc_frame_step_function(self) -> None:
+        """Grant the Windows concurrent worker a soft microsecond budget for this frame."""
+        a = self.asm
+        a.mark('fn_builtin_gc_frame_step')
+        if not self.heap_config.get('gc_concurrent') or not self.heap_config.get('gc_frame_requested'):
+            a.mov_rax_imm64(enc_bool(False))
+            a.ret()
+            return
+        self.ensure_concurrent_gc_data()
+        if 'QueryPerformanceFrequency' not in self.imports[KERNEL32]:
+            self.imports[KERNEL32].append('QueryPerformanceFrequency')
+        a.cmp_r32_imm('r10d', 1)
+        a.jcc('ne', 'gc_frame_step_invalid')
+        a.mov_r64_r64('rax', 'rcx')
+        a.and_r64_imm('rax', 7)
+        a.cmp_r64_imm('rax', TAG_INT)
+        a.jcc('ne', 'gc_frame_step_invalid')
+        a.sar_r64_imm8('rcx', 3)
+        a.cmp_r64_imm('rcx', 0)
+        a.jcc('l', 'gc_frame_step_invalid')
+        # Win64 shadow space plus budget, QPC and frequency locals.
+        a.sub_rsp_imm8(0x38)
+        a.test_r64_r64('rcx', 'rcx')
+        a.jcc('e', 'gc_frame_step_disable')
+        a.cmp_r64_imm('rcx', 1000000)
+        a.jcc('be', 'gc_frame_step_clamped')
+        a.mov_rcx_imm32(1000000)
+        a.mark('gc_frame_step_clamped')
+        a.mov_membase_disp_r64('rsp', 0x30, 'rcx')
+        a.lea_r64_membase_disp('rcx', 'rsp', 0x20)
+        a.mov_rax_rip_qword('iat_QueryPerformanceCounter')
+        a.call_rax()
+        a.lea_r64_membase_disp('rcx', 'rsp', 0x28)
+        a.mov_rax_rip_qword('iat_QueryPerformanceFrequency')
+        a.call_rax()
+        a.mov_r64_membase_disp('rax', 'rsp', 0x30)
+        a.mov_r64_membase_disp('rdx', 'rsp', 0x28)
+        a.imul_r64_r64('rax', 'rdx')
+        a.xor_r32_r32('edx', 'edx')
+        a.mov_rcx_imm32(1000000)
+        a.div_r64('rcx')
+        a.mov_r64_membase_disp('rdx', 'rsp', 0x20)
+        a.add_r64_r64('rax', 'rdx')
+        a.mov_rip_qword_rax('gc_frame_deadline')
+        a.mov_rax_imm64(1)
+        a.mov_rip_qword_rax('gc_frame_mode')
+        a.jmp('gc_frame_step_signal')
+        a.mark('gc_frame_step_disable')
+        a.xor_r32_r32('eax', 'eax')
+        a.mov_rip_qword_rax('gc_frame_mode')
+        a.mark('gc_frame_step_signal')
+        a.mov_rax_rip_qword('gc_frame_go')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'gc_frame_step_done')
+        a.mov_r64_r64('rcx', 'rax')
+        a.mov_rax_rip_qword('iat_SetEvent')
+        a.call_rax()
+        a.mark('gc_frame_step_done')
+        a.add_rsp_imm8(0x38)
+        a.mov_rax_imm64(enc_bool(True))
+        a.ret()
+        a.mark('gc_frame_step_invalid')
+        a.mov_rax_imm64(enc_bool(False))
         a.ret()
 
     def emit_builtin_gc_collect_function(self) -> None:

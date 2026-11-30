@@ -13,17 +13,21 @@ end function
 
 function main(args)
   gc_set_limit(0)
+  frameMode = len(args) > 0 and args[0] == "frame"
+  if frameMode and not gc_frame_step(1) then return 8 end if
   first = Thread(pressureWorker)
   second = Thread(pressureWorker)
   if not first.Start(71) or not second.Start(93) then return 1 end if
   retained = array(8, void)
   for i = 0 to 159
+    if frameMode and i % 3 == 0 then gc_frame_step(1) end if
     retained[i % 8] = bytes(1024 * 1024, i % 251)
     if i % 11 == 0 then threadSleep(0) end if
   end for
   if not first.Join(30000) or not second.Join(30000) then return 2 end if
   if first.Result() != 71 or second.Result() != 93 then return 3 end if
   if not first.Close() or not second.Close() then return 4 end if
+  if frameMode and gc_stat(16) == 0 then return 9 end if
   gc_collect()
   for i = 152 to 159
     value = retained[i % 8]

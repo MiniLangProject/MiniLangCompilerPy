@@ -5687,6 +5687,7 @@ class CodegenStmt:
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
+        self.heap_config['gc_frame_requested'] = self._program_uses_native_threads(program, 'gc_frame_step')
         # Step 10: value-enum storage (EnumName -> {Member -> Expr})
         self.value_enum_values = {}
 
@@ -6326,6 +6327,7 @@ class CodegenStmt:
 
             'gc_collect': (0, 0, 'fn_builtin_gc_collect'),
             'gc_collect_async': (0, 0, 'fn_builtin_gc_collect_async'),
+            'gc_frame_step': (1, 1, 'fn_builtin_gc_frame_step'),
 
             'gc_set_limit': (1, 1, 'fn_builtin_gc_set_limit'),
             'gc_stat': (1, 1, 'fn_gc_stat'),
@@ -7272,7 +7274,7 @@ class CodegenStmt:
             "runtimeCpuFeatures", "runtimeCpuActiveFeatures", "runtimeCpuSetMask",
             "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeCallback",
             "typeName", "heap_count", "heap_bytes_used", "heap_bytes_committed", "heap_bytes_reserved", "heap_free_bytes",
-            "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_set_limit", "gc_stat", "callStats" }
+            "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_frame_step", "gc_set_limit", "gc_stat", "callStats" }
         # Function identifiers (top-level defs) are also not variables, but may appear in call/typeof contexts.
         allowed_function_names = set(getattr(self, "user_functions", {}).keys())
         # Struct type identifiers are not variables; they may be used as callees (Point(...))
