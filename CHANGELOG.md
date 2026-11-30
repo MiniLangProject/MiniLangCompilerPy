@@ -4,6 +4,8 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.15 - 2026-11-30
+
 - Add opt-in `gc_frame_step(microseconds)` pacing for the Windows concurrent
   collector. Mark and sweep work now yield between frame grants; synchronous
   collections and allocation-failure retries bypass pacing. Keep unsupported

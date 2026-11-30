@@ -1,0 +1,54 @@
+{
+  "version": "1.3.15",
+  "date": "2026-11-30",
+  "feature": "Optional frame-paced Windows x64 concurrent collection",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.15",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.15"
+  },
+  "verification": {
+    "compilerVersion": "MiniLang Compiler 1.3.15 from Python, native Windows and native Linux CLIs",
+    "concurrentGcMatrix": {
+      "host": "Windows x64",
+      "result": "passed",
+      "checks": 27,
+      "scope": "Frame slicing, zero-budget disable, emergency collection, unsupported modes, runtime results, monolithic/object/Python image parity"
+    },
+    "windowsSelfBuild": "byte-identical second-stage build",
+    "linuxBuild": {
+      "host": "Ubuntu 24.04.4 LTS x86-64 under WSL",
+      "result": "smoke tests and byte-identical second-stage build"
+    },
+    "minuxBuild": {
+      "result": "packed compiler byte-identical from native and Python producers; below 16 MiB loader limit",
+      "guestExecution": false
+    }
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 69324288,
+      "sha256": "8206d0d0c2fcd546aff2de0422dab7dd35250ff6c70c0ddd59d5067e7d345bc0"
+    },
+    "linuxX64": {
+      "bytes": 69346752,
+      "sha256": "94b261bd1a81dc080b29746a8c08680ace2ab72e6c00797d1fba6ccace53b287"
+    },
+    "minuxX64Packed": {
+      "bytes": 15498381,
+      "sha256": "496136ed76760a35d75fd00c1ca18d62c263b052e2f190585127130ace41ad64"
+    }
+  },
+  "runtimeReuse": {
+    "source": "Unchanged native-video and MinUX libraries extracted from official v1.3.14 archives after SHA-256 sidecar verification",
+    "archiveSha256": {
+      "windowsX64": "00516bbbb20dc8eb5ebc908be74bedd989873269245dd365ee6ef7ef9d865c55",
+      "linuxX64": "c23833c86aa5b63e44511c976aa965b21e22a5d4051d29c4d6cf5ce74ae56be8",
+      "minuxX64": "8879a13d4e1f21c4e858d1880b2a82d0d26e2f7c5e3644b0d28335727bde2c32"
+    }
+  },
+  "limits": [
+    "Frame grants are soft budgets and do not impose a hard pause-time limit",
+    "Linux and MinUX do not currently support concurrent GC frame pacing",
+    "MinUX guest execution was not performed"
+  ]
+}
