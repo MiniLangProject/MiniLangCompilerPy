@@ -4,6 +4,8 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.18 - 2026-12-01
+
 - Add opt-in `--gc-lock-profile` for Windows concurrent GC, with independent
   allocation-free `gc_lock_stat(index)` readings for main-thread allocation
   monitor acquisition and collector start/completion critical sections.
