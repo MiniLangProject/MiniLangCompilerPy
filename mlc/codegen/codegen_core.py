@@ -1486,6 +1486,7 @@ class CodegenCore:
             'fn_gc_reuse_snapshot': self.emit_concurrent_gc_reuse_snapshot,
             'fn_gc_free_push': self.emit_concurrent_gc_free_push,
             'fn_gc_free_take': self.emit_concurrent_gc_free_take,
+            'fn_gc_free_index_update': self.emit_concurrent_gc_free_index_update,
             'fn_gc_free_merge': self.emit_concurrent_gc_free_merge,
             'fn_gc_free_flatten': self.emit_concurrent_gc_free_flatten,
             'fn_gc_free_stats': self.emit_concurrent_gc_free_stats,
