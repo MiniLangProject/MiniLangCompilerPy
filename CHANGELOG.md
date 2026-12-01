@@ -4,6 +4,17 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.19 - 2026-12-01
+
+- Maintain an allocation-aware index of central free ranges for the Windows x64
+  concurrent collector. Copying that index shortens the snapshot monitor hold.
+- After the root handshake, coalesce smaller old free ranges outside the heap
+  monitor and publish them in short batches. Keep blocks of at least 64 KiB
+  immediately available to mutators.
+- Preserve the heap footprint in the Q3DM4 replay while reducing measured
+  allocation waits. The collector still uses root handshakes and its first
+  index-seeding cycle can pause managed threads.
+
 ## 1.3.18 - 2026-12-01
 
 - Add opt-in `--gc-lock-profile` for Windows concurrent GC, with independent

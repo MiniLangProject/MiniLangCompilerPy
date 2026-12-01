@@ -1,0 +1,40 @@
+{
+  "version": "1.3.19",
+  "date": "2026-12-01",
+  "feature": "Lower Windows x64 concurrent-GC allocation waits through indexed snapshots and deferred coalescing",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.19",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.19"
+  },
+  "verification": {
+    "compilerVersion": "MiniLang Compiler 1.3.19 from Python, native Windows and native Linux CLIs",
+    "windowsBuild": "Python-bootstrap self-hosted build and native smoke test passed",
+    "linuxBuild": "Python-bootstrap self-hosted build and monolithic, object and project smoke tests passed on Ubuntu under WSL",
+    "concurrentGc": "Complete Windows concurrent-GC matrix passed with byte-identical Python/native and normal/object-pipeline output images",
+    "tlabStress": "400 additional tlab_shared_heap runs passed",
+    "bitmapBoundary": "Native bitmap boundary test passed",
+    "minuxTarget": "Python and Windows-native compilers produced byte-identical packed MinUX smoke images; MinUX guest execution was not performed",
+    "miniquake3": "Matched 3,200-frame Q3DM4 replay: snapshot hold mean 6.737 to 0.937 ms, maximum TLAB acquisition wait 9.173 to 4.073 ms, 416 MiB committed at frame 3,000 in both builds"
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 71702528,
+      "sha256": "cc66e0b3e62d7d3ba30ac81dad3ccac14c02bb91829c46c87ac3f9927b0e49b9"
+    },
+    "linuxX64": {
+      "bytes": 71722800,
+      "sha256": "60c3a389fda20c3aa9baff7ab5fadf566db4a38569769d13ce7952e50743c1a2"
+    },
+    "minuxX64Packed": {
+      "bytes": 16046824,
+      "sha256": "07c9e9af8bb85e4ce57cb273c953d8ab858fc98bdd9e681513962ab101e27cbc"
+    }
+  },
+  "runtimeReuse": "Unchanged native-video and MinUX runtime files copied from local prior-release build artifacts; MinUX runtime-manifest hashes verified",
+  "limits": [
+    "The first concurrent-GC index seed and root handshakes can still pause managed threads",
+    "A 64-cycle throughput benchmark was about 3% slower in median wall time",
+    "Single game replay frame percentiles did not establish an overall frame-rate improvement",
+    "MinUX guest execution was not performed"
+  ]
+}

@@ -8,7 +8,11 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.18.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.19.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.19 reduces Windows x64 concurrent-GC allocation waits by copying
+an indexed free-range snapshot and coalescing smaller ranges after root capture.
+See the [1.3.19 release notes](RELEASE_NOTES_1.3.19.md).
 
 Version 1.3.18 adds optional QPC lock profiling for the Windows x64 concurrent
 collector. Build with `--gc-concurrent --gc-lock-profile` and read the results
@@ -163,7 +167,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.18 verification report](docs/reports/release-1.3.18-version-matrix.json).
+[1.3.19 verification report](docs/reports/release-1.3.19-version-matrix.json).
 
 ## Documentation and development
 
