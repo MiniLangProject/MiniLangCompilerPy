@@ -32,6 +32,7 @@ class ConcurrentGCCodegenTests(unittest.TestCase):
         class ReuseHarness(CodegenMemory, CodegenConcurrentGC):
             def __init__(self):
                 self.asm, self.used_helpers, self.sequence = Asm(), set(), 0
+                self.heap_config = {'gc_concurrent': True}
 
             def ensure_concurrent_gc_data(self):
                 pass  # Globals are materialized below, outside the RX code pages.
@@ -52,6 +53,7 @@ class ConcurrentGCCodegenTests(unittest.TestCase):
         a.mark('snapshot_entry')
         a.sub_rsp_imm8(0x28)
         a.call('fn_gc_reuse_snapshot')
+        a.call('fn_gc_reuse_publish')
         a.add_rsp_imm8(0x28)
         a.ret()
         a.mark('range_entry')
@@ -90,20 +92,32 @@ class ConcurrentGCCodegenTests(unittest.TestCase):
         a.ret()
         backend.emit_concurrent_gc_reuse_snapshot()
         backend.emit_concurrent_gc_reuse_end()
+        backend.emit_concurrent_gc_coalesce_end()
+        backend.emit_concurrent_gc_stage_push()
+        backend.emit_concurrent_gc_stage_flush()
+        backend.emit_concurrent_gc_reuse_publish()
         backend.emit_concurrent_gc_free_push()
+        backend.emit_concurrent_gc_free_index_update()
         backend.emit_concurrent_gc_free_merge()
         backend.emit_concurrent_gc_free_flatten()
         backend.emit_concurrent_gc_free_take()
         backend.emit_concurrent_gc_free_stats()
+        a.mark('fn_heap_enter')
+        a.ret()
+        a.mark('fn_heap_leave')
+        a.ret()
         a.emit(bytes((-len(a.buf)) % 4096))
         data_offset = len(a.buf)
         names = ('heap_base', 'gc_concurrent_frontier', 'gc_reuse_min', 'gc_reuse_bits',
-                 'gc_reuse_capacity', 'gc_free_head', 'iat_VirtualAlloc', 'iat_VirtualFree',
-                 'heap_ptr', 'gc_free_bins', 'take_block_size', 'take_actual_size',
+                 'gc_reuse_capacity', 'gc_reuse_deferred', 'gc_reuse_coalesce_bits',
+                 'gc_reuse_coalesce_capacity', 'gc_free_index_bits', 'gc_free_index_capacity',
+                 'gc_free_index_valid', 'gc_free_head', 'iat_VirtualAlloc', 'iat_VirtualFree',
+                 'heap_ptr', 'gc_free_bins', 'gc_reuse_stage_bins', 'gc_reuse_stage_tails',
+                 'take_block_size', 'take_actual_size',
                  'stats_count', 'stats_bytes')
         for name in names:
             a.mark(name)
-            a.emit(bytes(512 if name == 'gc_free_bins' else 8))
+            a.emit(bytes(512 if name in ('gc_free_bins', 'gc_reuse_stage_bins', 'gc_reuse_stage_tails') else 8))
         code = a.finalize()
         address = kernel.VirtualAlloc(None, len(code), 0x3000, 4)
         self.assertTrue(address)
@@ -123,6 +137,7 @@ class ConcurrentGCCodegenTests(unittest.TestCase):
             def clear_bins():
                 ctypes.memset(ctypes.addressof(bins), 0, ctypes.sizeof(bins))
                 globals_['gc_free_head'].value = 0
+                globals_['gc_free_index_valid'].value = 0
 
             def free_ranges(base, limit):
                 result = []

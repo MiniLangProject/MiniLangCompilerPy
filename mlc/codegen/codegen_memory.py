@@ -1860,7 +1860,7 @@ class CodegenMemory:
                 self.emit_gc_lock_profile_begin('gc_lock_profile_snapshot_start')
                 a.mov_rax_rip_qword("heap_ptr")
                 a.mov_rip_qword_rax("gc_concurrent_frontier")
-                self.used_helpers.update(["fn_gc_reuse_snapshot", "fn_gc_reuse_end"])
+                self.used_helpers.update(["fn_gc_reuse_snapshot", "fn_gc_reuse_end", "fn_gc_reuse_publish"])
                 a.call("fn_gc_reuse_snapshot")
                 self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_start', 2)
                 # Only this collector reads or writes the mark bitmap. Clear
@@ -2210,6 +2210,7 @@ class CodegenMemory:
             a.mov_rip_qword_rax("gc_satb_active")
             a.mov_rip_qword_rax("gc_concurrent_phase")
             self.emit_gc_concurrent_pause_end()
+            a.call("fn_gc_reuse_publish")
 
         # mark loop
         self.emit_runtime_alignment()
