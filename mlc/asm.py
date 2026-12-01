@@ -52,6 +52,10 @@ class Asm:
         self._listing_path: Optional[str] = None
         self._trace: List[TraceEntry] = []
         self._label_defs: List[Tuple[int, str]] = []
+        # Debug locations use ordinary labels so branch relaxation keeps their
+        # offsets correct without a second, error-prone address adjustment.
+        self.debug_locations: List[Tuple[str, str, int, int, str]] = []
+        self.debug_functions: List[Tuple[str, str, str, str, int, str, int]] = []
         self._trace_enabled: bool = False
         self._listing_show_addr: bool = True
         self._listing_show_bytes: bool = True
@@ -305,6 +309,12 @@ class Asm:
             raise ValueError(f"Label already defined: {name}")
         self._label_defs.append((self.pos, name))
         self.labels[name] = self.pos
+
+    def mark_debug_location(self, filename: str, line: int, column: int, function: str) -> None:
+        """Record one source location at the final, relocatable code boundary."""
+        name = f'__ml_debug_{len(self.debug_locations)}'
+        self.mark(name)
+        self.debug_locations.append((name, filename, int(line), int(column), function))
 
     def finalize(self) -> bytes:
         """Patch all pending rel32 / rip32 fixups and return machine code."""

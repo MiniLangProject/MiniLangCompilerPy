@@ -163,7 +163,9 @@ def dynamic_size(imports: Iterable[DynamicImport | Sequence[object]], *, target:
 
 
 def build_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int, *, entry_offset: int = 0,
-                imports: Iterable[DynamicImport | Sequence[object]] = (), target: str = 'linux-x64') -> bytes:
+                imports: Iterable[DynamicImport | Sequence[object]] = (), target: str = 'linux-x64',
+                debug_sections: dict[str, bytes] | None = None,
+                debug_functions: Sequence[tuple[str, int, int]] = ()) -> bytes:
     """Build a static or minimally dynamic ET_EXEC image."""
     normalized_imports = _normalize_imports(imports)
     dyn_size = dynamic_size(normalized_imports, target=target)
@@ -210,4 +212,61 @@ def build_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int, *, entry_
     out += b'\x00' * (layout.dynamic_off - len(out))
     out += dynamic
     out += b'\x00' * (layout.bss_off - len(out))
+    if debug_sections:
+        # Debug sections are non-allocatable and live after all PT_LOAD data.
+        # The normal image deliberately has no section table; only debug builds
+        # add one, preserving byte-for-byte release output.
+        names = ['', '.text', '.rdata', '.data', '.bss']
+        if dynamic_info is not None:
+            names.append('.dynamic')
+        names += ['.debug_abbrev', '.debug_info', '.debug_line', '.debug_frame',
+                  '.symtab', '.strtab', '.shstrtab']
+        indices = {name: index for index, name in enumerate(names)}
+        sh_names = bytearray(b'\0')
+        name_offsets = {'': 0}
+        for name in names[1:]:
+            name_offsets[name] = len(sh_names)
+            sh_names += name.encode('ascii') + b'\0'
+        symbols = bytearray(24)
+        strings = bytearray(b'\0')
+        for name, start, size in debug_functions:
+            name_off = len(strings)
+            strings += str(name).encode('utf-8') + b'\0'
+            symbols += struct.pack('<IBBHQQ', name_off, 0x12, 0, 1,
+                                   layout.base + layout.text_off + int(start), int(size))
+        payloads = {**debug_sections, '.symtab': bytes(symbols),
+                    '.strtab': bytes(strings), '.shstrtab': bytes(sh_names)}
+        offsets: dict[str, int] = {}
+        for name in ('.debug_abbrev', '.debug_info', '.debug_line', '.debug_frame',
+                     '.symtab', '.strtab', '.shstrtab'):
+            alignment = 8 if name == '.symtab' else 1
+            out += b'\0' * (_align(len(out), alignment) - len(out))
+            offsets[name] = len(out)
+            out += payloads[name]
+        out += b'\0' * (_align(len(out), 8) - len(out))
+        shoff = len(out)
+
+        def sh(name: str, kind: int, flags: int, address: int, offset: int,
+               size: int, link: int = 0, info: int = 0, alignment: int = 1,
+               entsize: int = 0) -> bytes:
+            return struct.pack('<IIQQQQIIQQ', name_offsets[name], kind, flags,
+                               address, offset, size, link, info, alignment, entsize)
+
+        out += bytes(64)
+        out += sh('.text', 1, 6, layout.base + layout.text_off, layout.text_off, len(text))
+        out += sh('.rdata', 1, 2, layout.base + layout.rdata_off, layout.rdata_off, len(rdata))
+        out += sh('.data', 1, 3, layout.base + layout.data_off, layout.data_off, len(data))
+        out += sh('.bss', 8, 3, layout.base + layout.bss_off, layout.bss_off, bss_size)
+        if dynamic_info is not None:
+            dynamic_table_off = layout.dynamic_off + dynamic_info.table_offset
+            out += sh('.dynamic', 6, 3, layout.base + dynamic_table_off,
+                      dynamic_table_off, dynamic_info.table_size, alignment=8, entsize=16)
+        for name in ('.debug_abbrev', '.debug_info', '.debug_line', '.debug_frame'):
+            out += sh(name, 1, 0, 0, offsets[name], len(payloads[name]))
+        out += sh('.symtab', 2, 0, 0, offsets['.symtab'], len(symbols),
+                  link=indices['.strtab'], info=1, alignment=8, entsize=24)
+        out += sh('.strtab', 3, 0, 0, offsets['.strtab'], len(strings))
+        out += sh('.shstrtab', 3, 0, 0, offsets['.shstrtab'], len(sh_names))
+        struct.pack_into('<Q', out, 40, shoff)
+        struct.pack_into('<HHH', out, 58, 64, len(names), indices['.shstrtab'])
     return bytes(out)

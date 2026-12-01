@@ -4,6 +4,14 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.17 - 2026-12-01
+
+- Add opt-in DWARF function, source-line and stack-frame records to Windows and
+  Linux programs produced by the Python and self-hosted compilers.
+- Generate matching Windows PDBs with `--debug-info --pdb` through the MSVC x64
+  linker. Add staged compiler debug builds and a debugging guide.
+- Preserve normal release code generation when debug flags are absent.
+
 ## 1.3.16 - 2026-12-01
 
 - Prepare the concurrent collector's free-range exclusion snapshot and clear

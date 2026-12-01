@@ -8,7 +8,11 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.16.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.17.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.17 adds source-line and function debugging to both compilers.
+Use `--debug-info` for DWARF on Windows and Linux; add `--pdb` on Windows for
+Visual Studio and WinDbg. See the [1.3.17 release notes](RELEASE_NOTES_1.3.17.md).
 
 Version 1.3.16 shortens the Windows concurrent collector's global pauses by
 preparing free ranges and clearing the mark bitmap before parking managed
@@ -146,6 +150,7 @@ Python 3.11 or newer. A direct build can opt into native-function reuse with
 | `--asm`, `--asm-data` | Emit an assembly listing and optional data sections. |
 | `--heap-reserve SIZE`, `--gc-limit SIZE` | Configure the native runtime. |
 | `--profile-calls`, `--pgo-profile FILE` | Collect call counts and guide inlining. |
+| `--debug-info`, `--pdb` | Embed DWARF source lines; on Windows, also write a PDB. |
 
 `--object-pipeline` is accepted for shared build commands but the Python
 compiler emits the equivalent monolithic image. The self-hosted compiler can
@@ -153,7 +158,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.16 verification report](docs/reports/release-1.3.16-version-matrix.json).
+[1.3.17 verification report](docs/reports/release-1.3.17-version-matrix.json).
 
 ## Documentation and development
 

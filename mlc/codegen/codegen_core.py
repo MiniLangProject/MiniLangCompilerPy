@@ -36,12 +36,13 @@ class CodegenCore:
     def __init__(self, minilang_mod: Any, source: str, filename: str, *, heap_config: Optional[Dict[str, Any]] = None,
                  import_aliases: Optional[Dict[str, str]] = None, extern_sigs: Optional[Dict[str, Any]] = None,
                  extern_structs: Optional[Dict[str, Any]] = None, call_profile: bool = False, trace_calls: bool = False,
-                 subsystem: str = 'console', target: str = 'windows-x64'):
+                 subsystem: str = 'console', target: str = 'windows-x64', debug_info: bool = False):
         """Initialize one compilation's shared backend state and target policy."""
         self.ml = minilang_mod
         self.source = source
         self.filename = filename
         self.target = str(target or 'windows-x64').lower()
+        self.debug_info = bool(debug_info)
         self.is_elf_target = is_elf_target(self.target)
 
         # Root directory of the entry file (used for stable, short script paths).
@@ -544,6 +545,14 @@ class CodegenCore:
         except Exception:
             ln = None
         if isinstance(ln, int) and ln > 0:
+            if self.debug_info:
+                filename = getattr(node, '_filename', None) or getattr(self, '_current_fn_file', None)
+                if isinstance(filename, str) and filename and filename != '__ml_generated__':
+                    column = getattr(node, '_col', 0)
+                    function = getattr(self, '_current_fn_qname', '') or ''
+                    self.asm.mark_debug_location(os.path.abspath(filename), ln,
+                                                 column if isinstance(column, int) else 0,
+                                                 str(function))
             threaded_debug = bool(getattr(self, 'native_threads_possible', True))
             l_skip = None
             if threaded_debug:

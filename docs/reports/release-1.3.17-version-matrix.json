@@ -1,0 +1,41 @@
+{
+  "version": "1.3.17",
+  "date": "2026-12-01",
+  "feature": "Opt-in DWARF source lines and Windows PDB output in both compilers",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.17",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.17"
+  },
+  "verification": {
+    "compilerVersion": "MiniLang Compiler 1.3.17 from Python, native Windows and native Linux CLIs",
+    "windowsBuild": "Python-bootstrap self-hosted build and native smoke test passed",
+    "windowsDebugBuild": "Python-bootstrap staged EXE/PDB build and native smoke test passed; GDB and DbgHelp resolved compiler.ml line 8260",
+    "linuxBuild": "Python-bootstrap self-hosted build and monolithic, object and project smoke tests passed",
+    "debugOutput": {
+      "windows": "Python and native compiler output executed; GDB resolved top-level and function lines; DbgHelp resolved matching PDB lines",
+      "linux": "Python and native compiler output executed; GDB resolved top-level source line"
+    },
+    "releaseOutputParity": "Python and native output SHA-256 matched for the small Windows, Linux and MinUX fixtures",
+    "minuxBuild": "Python-produced packed compiler is below the 16 MiB loader limit; MinUX guest execution not performed"
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 70365696,
+      "sha256": "0cce43864e042036c2d713753d64bd86573287c987bdf0e542a8103e85edc9b0"
+    },
+    "linuxX64": {
+      "bytes": 70387408,
+      "sha256": "7597cbdc75450f7c6d1b76a6f60b173e613d0b7542175271984f4cd404cac770"
+    },
+    "minuxX64Packed": {
+      "bytes": 15744451,
+      "sha256": "8b6060e81d8da0296307e08074e94935a2350a2a3a08e6de0935d630072519ee"
+    }
+  },
+  "runtimeReuse": "Unchanged native-video and MinUX runtime files match the SHA-256-verified official v1.3.16 archives",
+  "limits": [
+    "Debug output does not describe MiniLang local-variable types or guarantee stack unwinding for every generated frame",
+    "The native debug self-build of the complete compiler had not finished large PE/debug processing after 15 minutes; the Python-bootstrap debug build passed",
+    "MinUX guest execution was not performed"
+  ]
+}

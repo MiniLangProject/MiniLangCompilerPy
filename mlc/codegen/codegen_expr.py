@@ -6743,7 +6743,7 @@ class CodegenExpr:
                     if (known_def is not None and not polymorphic_known
                             and len(list(getattr(known_def, 'params', []) or [])) == total):
                         inline_used = int((getattr(self, '_inline_emitted_bytes', {}) or {}).get(known_method, 0) or 0)
-                        if inline_used < self._pgo_inline_budget(known_method) and known_method in (getattr(self, 'inline_functions', {}) or {}):
+                        if not self.debug_info and inline_used < self._pgo_inline_budget(known_method) and known_method in (getattr(self, 'inline_functions', {}) or {}):
                             inline_call = ml.Call(callee_expr, [tgt] + args)
                             for attr in ('_pos', '_filename'):
                                 if hasattr(e, attr):
@@ -8761,6 +8761,7 @@ class CodegenExpr:
             inline_used = (int((getattr(self, '_inline_emitted_bytes', {}) or {}).get(callee_name, 0) or 0)
                            if callee_name is not None else 0)
             if (callee_name is not None
+                    and not self.debug_info
                     and callee_name not in getattr(self, 'mutable_user_functions', set())
                     and inline_used < self._pgo_inline_budget(callee_name)
                     and not any(bool(getattr(arg, 'stack_variadic', False)) for arg in list(getattr(e, 'args', []) or []))

@@ -6,6 +6,7 @@ analysis, cleanup lowering and deterministic function/module emission.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, List, Optional, Tuple
 
 from .codegen_scope import VarBinding
@@ -3557,6 +3558,14 @@ class CodegenStmt:
         """Lower one statement using the current lexical and cleanup state."""
 
         ml = self.ml
+        if self.debug_info:
+            filename = getattr(s, '_filename', None)
+            line = getattr(s, '_line', 0)
+            if (isinstance(filename, str) and filename and filename != '__ml_generated__'
+                    and isinstance(line, int) and line > 0):
+                self.asm.mark_debug_location(
+                    os.path.abspath(filename), line, int(getattr(s, '_col', 0) or 0),
+                    str(getattr(self, '_current_fn_qname', '') or ''))
 
         # Track per-file package prefix for implicit name resolution.
         #
@@ -5681,6 +5690,8 @@ class CodegenStmt:
         if getattr(self, '_incremental_cache', None) is not None:
             self._incremental_cache.prepare(program)
         a = self.asm
+        if self.debug_info:
+            a.mark('__ml_entry')
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
         self.native_threads_possible = self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
@@ -7063,6 +7074,10 @@ class CodegenStmt:
         a.call_rax()
 
         self.emit_deferred_cold_blocks()
+        if self.debug_info:
+            a.mark('__ml_entry_debug_end')
+            a.debug_functions.append(('__ml_entry', '__ml_entry_debug_end', '__ml_entry',
+                                      os.path.abspath(self.filename), 1, '__ml_entry', -1))
         self.pop_cold_block_scope()
 
         # Internal per-file module init blocks currently execute inline in the
@@ -7819,6 +7834,13 @@ class CodegenStmt:
         while a.pos & 0x0F:
             a.nop()
         a.mark(fn_label)
+        if self.debug_info:
+            line = getattr(fn, '_line', 0)
+            filename = getattr(fn, '_filename', None)
+            if (isinstance(line, int) and line > 0 and isinstance(filename, str)
+                    and filename and filename != '__ml_generated__'):
+                a.mark_debug_location(os.path.abspath(filename), line,
+                                      int(getattr(fn, '_col', 0) or 0), str(code_name))
 
         # Preserve nonvolatile registers we use elsewhere (RBX holds stdout handle)
         a.push_rbx()
@@ -7829,6 +7851,10 @@ class CodegenStmt:
 
         # Reserve stack space (shadow + locals + temps). Must stay 16-byte aligned here.
         a.sub_rsp_imm32(frame_size)
+        prologue_label = ''
+        if self.debug_info:
+            prologue_label = f'__ml_debug_prologue_{len(a.debug_functions)}'
+            a.mark(prologue_label)
 
         for index, reg in enumerate(promoted_local_regs):
             a.movdqu_membase_disp_xmm('rsp', promoted_save_base + index * 16, reg)
@@ -8230,6 +8256,12 @@ class CodegenStmt:
         a.pop_r12()
         a.pop_rbx()
         a.ret()
+        if self.debug_info and isinstance(getattr(fn, '_filename', None), str):
+            end_label = f'__ml_debug_end_{len(a.debug_functions)}'
+            a.mark(end_label)
+            a.debug_functions.append((fn_label, end_label, str(code_name),
+                                      os.path.abspath(fn._filename), int(getattr(fn, '_line', 0) or 0),
+                                      prologue_label, frame_size))
 
         # restore analysis state for outer compilation (other functions)
         self._decl_site_bindings = saved_decl_site

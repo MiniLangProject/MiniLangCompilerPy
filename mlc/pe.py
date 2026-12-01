@@ -45,6 +45,7 @@ class PEBuilder:
         self.entry_rva: int = 0
         self.import_rva: int = 0
         self.import_size: int = 0
+        self.debug_rva = self.debug_size = 0
         # PE Optional Header Subsystem:
         #   2 = IMAGE_SUBSYSTEM_WINDOWS_GUI
         #   3 = IMAGE_SUBSYSTEM_WINDOWS_CUI
@@ -54,7 +55,7 @@ class PEBuilder:
         """Add a section to the image and return its :class:`Section` record.
 
         Args:
-            name: Section name (max 8 ASCII chars, e.g. ".text").
+            name: Section name (long names use the COFF string table).
             data: Raw section bytes.
             characteristics: PE section characteristics bitmask.
         """
@@ -108,7 +109,22 @@ class PEBuilder:
         # COFF
         machine = 0x8664
         num_sections = len(self.sections)
-        pe += struct.pack('<HHIIIHH', machine, num_sections, 0, 0, 0, 0xF0, 0x0022)
+        long_names = bytearray(b'\0\0\0\0')
+        section_name_fields: dict[str, bytes] = {}
+        for section in self.sections:
+            encoded = section.name.encode('ascii')
+            if len(encoded) <= 8:
+                section_name_fields[section.name] = encoded.ljust(8, b'\0')
+            else:
+                offset = len(long_names)
+                long_names += encoded + b'\0'
+                field = f'/{offset}'.encode('ascii')
+                if len(field) > 8:
+                    raise ValueError('PE section string table offset exceeds 8 characters')
+                section_name_fields[section.name] = field.ljust(8, b'\0')
+        symbol_table_offset = (max((s.raw_addr + s.raw_size for s in self.sections), default=0)
+                               if len(long_names) > 4 else 0)
+        pe += struct.pack('<HHIIIHH', machine, num_sections, 0, symbol_table_offset, 0, 0xF0, 0x0022)
 
         # Optional header (PE32+)
         magic = 0x20B
@@ -142,8 +158,7 @@ class PEBuilder:
         size_headers = align_up(0x80 + 4 + 20 + 0xF0 + 40 * len(self.sections), self.file_alignment)
 
         subsystem = int(getattr(self, "subsystem", 3) or 3)
-        # NX_COMPAT | TERMINAL_SERVER_AWARE ; ASLR OFF (no DYNAMIC_BASE)
-        dll_chars = 0x0100 | 0x8000
+        dll_chars = 0x0100 | 0x8000  # NX_COMPAT | TERMINAL_SERVER_AWARE
 
         opt = bytearray()
         opt += struct.pack('<HBB', magic, major_linker, minor_linker)
@@ -171,6 +186,7 @@ class PEBuilder:
         # Data directories
         dirs = [(0, 0)] * 16
         dirs[1] = (self.import_rva, self.import_size)
+        dirs[6] = (self.debug_rva, self.debug_size)
         for rva, sz in dirs:
             opt += u32(rva)
             opt += u32(sz)
@@ -181,8 +197,7 @@ class PEBuilder:
         # Section headers
         sh = bytearray()
         for s in self.sections:
-            nm = s.name.encode('ascii')
-            nm = nm + b"\x00" * (8 - len(nm))
+            nm = section_name_fields[s.name]
             sh += nm
             sh += u32(s.virt_size)
             sh += u32(s.virt_addr)
@@ -210,6 +225,11 @@ class PEBuilder:
             else:
                 image[s.raw_addr:s.raw_addr + len(blob)] = blob
 
+        if symbol_table_offset:
+            if len(image) < symbol_table_offset:
+                image = image.ljust(symbol_table_offset, b'\0')
+            struct.pack_into('<I', long_names, 0, len(long_names))
+            image += long_names
         return bytes(image)
 
 

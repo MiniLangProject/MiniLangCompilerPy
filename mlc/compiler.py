@@ -7,6 +7,7 @@ import io
 import re
 import os
 import stat
+import struct
 import sys
 import ctypes
 import tempfile
@@ -23,7 +24,7 @@ from .tools import u32, u64, extern_library_label_token
 from . import packing
 
 
-COMPILER_VERSION = "1.3.16"
+COMPILER_VERSION = "1.3.17"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -1444,6 +1445,9 @@ def compile_to_exe(
     heap_config: Optional[Dict[str, Any]] = None,
     call_profile: bool = False,
     trace_calls: bool = False,
+    debug_info: bool = False,
+    pdb: bool = False,
+    pdb_reference: Optional[str] = None,
     subsystem: int = 3,
     target: str = "windows-x64",
     compile_defines: Optional[Dict[str, bool | int | str]] = None,
@@ -1489,12 +1493,13 @@ def compile_to_exe(
         extern_structs=extern_structs,
         call_profile=bool(call_profile),
         trace_calls=bool(trace_calls),
+        debug_info=bool(debug_info),
         # Runtime helpers must use the same subsystem as the PE header.
         subsystem='windows' if int(subsystem) == 2 and target == 'windows-x64' else 'console',
         target=target,
     )
 
-    if incremental_cache and not asm_listing and not dump_labels_out:
+    if incremental_cache and not asm_listing and not dump_labels_out and not debug_info:
         from .incremental import FunctionCache
         cg._incremental_cache = FunctionCache(incremental_cache,
             (target, subsystem, heap_config, call_profile, trace_calls, compile_defines, include_dirs),
@@ -1559,11 +1564,17 @@ def compile_to_exe(
                     raise RuntimeError(f"Unknown ELF data patch kind: {kind}")
                 blob[pos:pos + 8] = u64(layout.base + label_rva_map[patch_target])
 
+        debug_sections = {}
+        debug_functions = []
+        if debug_info:
+            from .debug_info import build_dwarf
+            debug_sections, debug_functions = build_dwarf(cg.asm, layout.base + layout.text_off)
         image = build_elf64(
             bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
             int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
             entry_offset=int(cg.asm.labels.get('_start', 0)),
             imports=dynamic_imports, target=target,
+            debug_sections=debug_sections, debug_functions=debug_functions,
         )
         with open(output_exe, 'wb') as f:
             f.write(image)
@@ -1718,6 +1729,23 @@ def compile_to_exe(
     text_sec.data = bytearray(cg.asm.buf)
     rdata_sec.data = bytearray(cg.rdata.data)
     data_sec.data = bytearray(cg.data.data)
+
+    if debug_info:
+        from .debug_info import build_dwarf
+        debug_sections, _debug_functions = build_dwarf(cg.asm, pe.image_base + text_rva)
+        for name, blob in debug_sections.items():
+            pe.add_section(name, blob, 0x42000040)  # discardable, read-only debug data
+    if pdb:
+        from .pdb_info import build_pdb_companion
+        rsds = build_pdb_companion(cg.asm, bytes(cg.asm.buf), output_exe,
+                                   text_rva, pdb_reference)
+        debug_sec = pe.add_section('.cvdebug', bytes(28) + rsds, 0x42000040)
+        pe.layout()
+        debug_sec.data = bytearray(struct.pack(
+            '<IIHHIIII', 0, 0, 0, 0, 2, len(rsds),
+            debug_sec.virt_addr + 28, debug_sec.raw_addr + 28) + rsds)
+        pe.debug_rva = debug_sec.virt_addr
+        pe.debug_size = 28
 
     exe = pe.build()
     with open(output_exe, 'wb') as f:
@@ -2104,10 +2132,25 @@ def main(argv: List[str]) -> int:
 
     # Debug tracing (optional)
     parser.add_argument('--trace-calls', action='store_true', help='print each entered function name to stderr (runtime trace)')
+    parser.add_argument('--debug-info', action='store_true',
+                        help='embed DWARF source lines and function names for native debugging')
+    parser.add_argument('--pdb', action='store_true',
+                        help='also generate a Windows PDB (requires MSVC link.exe)')
+    parser.add_argument('--pdb-reference', metavar='PATH',
+                        help='PDB path recorded in the PE image (for staged builds)')
     parser.add_argument('--subsystem', type=_parse_subsystem, default=3,
                         help='PE subsystem: console|cui or windows|window|gui (Windows target only)')
 
     args = parser.parse_args(argv[1:])
+    if args.debug_info and pack_options.mode:
+        print('CompileOptionError: --debug-info currently requires an unpacked program')
+        return 2
+    if args.pdb and (not args.debug_info or args.target != 'windows-x64'):
+        print('CompileOptionError: --pdb requires --debug-info and --target windows-x64')
+        return 2
+    if args.pdb_reference and not args.pdb:
+        print('CompileOptionError: --pdb-reference requires --pdb')
+        return 2
     if args.target == 'minux-x64' and args.subsystem != 3:
         print('CompileOptionError: minux-x64 supports the console subsystem only')
         return 2
@@ -2146,7 +2189,7 @@ def main(argv: List[str]) -> int:
         return 2
 
     project_digest = ""
-    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not pack_options.mode and not args.pgo_profile)
+    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile)
     if project_cache_enabled:
         try:
             project_digest = project_fingerprint(project_build, inp, include_dirs)
@@ -2231,6 +2274,9 @@ def main(argv: List[str]) -> int:
             heap_config=heap_config,
             call_profile=bool(getattr(args, "profile_calls", False)),
             trace_calls=bool(getattr(args, "trace_calls", False)),
+            debug_info=bool(getattr(args, "debug_info", False)),
+            pdb=bool(getattr(args, "pdb", False)),
+            pdb_reference=getattr(args, "pdb_reference", None),
             keep_going=bool(getattr(args, "keep_going", False)),
             max_errors=int(getattr(args, "max_errors", 20) or 20),
             subsystem=int(getattr(args, "subsystem", 3) or 3),
