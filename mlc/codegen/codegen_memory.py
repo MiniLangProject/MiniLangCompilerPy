@@ -53,6 +53,7 @@ THREAD_HANDOFF_ROOT_BASE_OFFSET = 88
 THREAD_TLAB_START_OFFSET = 176
 THREAD_TLAB_CURSOR_OFFSET = 184
 THREAD_TLAB_END_OFFSET = 192
+THREAD_HEAP_PROFILE_KIND_OFFSET = 216
 
 # GC
 GC_MARK_STACK_QWORDS = 8388608  # 64 MiB reserved maximum; 64 KiB initially committed
@@ -827,7 +828,25 @@ class CodegenMemory:
         a.mov_membase_disp_r64("rsp", 0x48, "rdx")
         if threaded_heap:
             self.used_helpers.update({'fn_heap_enter', 'fn_heap_leave'})
+            if self.heap_config.get('gc_lock_profile'):
+                # RDX was saved above: 1 denotes a TLAB refill, 0 a direct
+                # central allocation. The marker is private to this thread.
+                lid_profile = self.new_label_id()
+                l_profile_direct = f'alloc_profile_direct_{lid_profile}'
+                l_profile_ready = f'alloc_profile_ready_{lid_profile}'
+                a.mov_r11_gs_qword_28()
+                a.test_r64_r64('rdx', 'rdx')
+                a.jcc('e', l_profile_direct)
+                a.mov_r32_imm32('r10d', 1)
+                a.jmp(l_profile_ready)
+                a.mark(l_profile_direct)
+                a.mov_r32_imm32('r10d', 2)
+                a.mark(l_profile_ready)
+                a.mov_membase_disp_r32('r11', THREAD_HEAP_PROFILE_KIND_OFFSET, 'r10d')
             a.call('fn_heap_enter')
+            if self.heap_config.get('gc_lock_profile'):
+                a.mov_r11_gs_qword_28()
+                a.mov_membase_disp_imm32('r11', THREAD_HEAP_PROFILE_KIND_OFFSET, 0, qword=False)
 
         # ------------------------------------------------------------
         # Heap sanity / self-heal
@@ -1517,6 +1536,19 @@ class CodegenMemory:
         for name in ('gc_pause_started', 'gc_pause_clock_value', 'gc_pause_frequency'):
             if name not in d.labels:
                 d.add_u64(name, 0)
+        if self.heap_config.get('gc_lock_profile'):
+            for name in ('gc_lock_profile_frequency', 'gc_lock_profile_snapshot_start',
+                         'gc_lock_profile_bitmap_start', 'gc_lock_profile_merge_start'):
+                if name not in d.labels:
+                    d.add_u64(name, 0)
+            if 'gc_lock_profile_data' not in d.labels:
+                d.pad_align(8)
+                # Five categories, six qwords each. See gc_lock_stat().
+                d.add_bytes('gc_lock_profile_data', b'\x00' * (5 * 6 * 8))
+            if 'gc_lock_profile_outliers' not in d.labels:
+                d.pad_align(8)
+                # Last 16 >=2 ms events per category: (duration, end QPC tick).
+                d.add_bytes('gc_lock_profile_outliers', b'\x00' * (5 * 16 * 2 * 8))
         if 'gc_free_miss_size' not in d.labels:
             d.add_u64('gc_free_miss_size', 0)
 
@@ -1824,13 +1856,16 @@ class CodegenMemory:
                 # The central free list and frontier are frozen by the heap
                 # monitor. Private TLAB allocations may continue while this
                 # immutable exclusion snapshot is prepared.
+                self.emit_gc_lock_profile_begin('gc_lock_profile_snapshot_start')
                 a.mov_rax_rip_qword("heap_ptr")
                 a.mov_rip_qword_rax("gc_concurrent_frontier")
                 self.used_helpers.update(["fn_gc_reuse_snapshot", "fn_gc_reuse_end"])
                 a.call("fn_gc_reuse_snapshot")
+                self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_start', 2)
                 # Only this collector reads or writes the mark bitmap. Clear
                 # its used prefix before asking mutators to park; existing
                 # private TLAB allocations may continue under this monitor.
+                self.emit_gc_lock_profile_begin('gc_lock_profile_bitmap_start')
                 a.mov_rax_rip_qword("heap_base")
                 a.mov_r64_r64("rbp", "rax")
                 a.mov_rax_rip_qword("gc_mark_bits_base")
@@ -1842,6 +1877,7 @@ class CodegenMemory:
                 a.mov_r64_r64("rcx", "rax")
                 a.xor_r32_r32("eax", "eax")
                 a.rep_stosb()
+                self.emit_gc_lock_profile_finish('gc_lock_profile_bitmap_start', 3)
                 self.emit_gc_concurrent_pause_begin()
             else:
                 a.call("fn_gc_world_stop")
@@ -2834,6 +2870,7 @@ class CodegenMemory:
             # heap monitor. Mutators may keep running; central allocations wait
             # only for this monitor instead of a second world-stop handshake.
             a.call("fn_heap_enter")
+            self.emit_gc_lock_profile_begin('gc_lock_profile_merge_start')
             self.used_helpers.update(["fn_gc_free_merge", "fn_gc_free_stats"])
             a.mov_rax_rip_qword("gc_concurrent_free_head")
             a.call("fn_gc_free_merge")
@@ -2891,6 +2928,7 @@ class CodegenMemory:
             a.mov_r64_r64("rcx", "rax")
             a.mov_rax_rip_qword("iat_SetEvent")
             a.call_rax()
+            self.emit_gc_lock_profile_finish('gc_lock_profile_merge_start', 4)
             a.call("fn_heap_leave")
         elif threaded_gc:
             a.call("fn_gc_world_resume")
@@ -3116,6 +3154,142 @@ class CodegenMemory:
         a.mov_rax_imm64(enc_void())
         a.mark(done)
         a.ret()
+
+    def emit_gc_lock_profile_clock_function(self) -> None:
+        """Return a QPC tick without managed allocation (Win64 ABI)."""
+        self.ensure_gc_data()
+        a = self.asm
+        a.mark('fn_gc_lock_profile_clock')
+        a.sub_rsp_imm8(0x28)
+        a.lea_r64_membase_disp('rcx', 'rsp', 0x20)
+        a.mov_rax_rip_qword('iat_QueryPerformanceCounter')
+        a.call_rax()
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('ne', 'gc_lock_profile_clock_ok')
+        a.xor_r32_r32('eax', 'eax')
+        a.jmp('gc_lock_profile_clock_done')
+        a.mark('gc_lock_profile_clock_ok')
+        a.mov_r64_membase_disp('rax', 'rsp', 0x20)
+        a.mark('gc_lock_profile_clock_done')
+        a.add_rsp_imm8(0x28)
+        a.ret()
+
+    def emit_gc_lock_profile_record_function(self) -> None:
+        """Record one category (RCX), duration (RDX), and end tick (R8)."""
+        self.ensure_gc_data()
+        a = self.asm
+        a.mark('fn_gc_lock_profile_record')
+        a.test_r64_r64('rdx', 'rdx')
+        a.jcc('e', 'gc_lock_profile_record_done')
+        a.cmp_r64_imm('rcx', 5)
+        a.jcc('ae', 'gc_lock_profile_record_done')
+        a.mov_r64_r64('r11', 'rcx')
+        a.imul_r64_r64_imm('rcx', 'rcx', 48)
+        a.lea_r64_rip('r9', 'gc_lock_profile_data')
+        a.add_r64_r64('r9', 'rcx')
+        a.mov_r64_membase_disp('rax', 'r9', 0)
+        a.inc_r64('rax')
+        a.mov_membase_disp_r64('r9', 0, 'rax')
+        a.mov_r64_membase_disp('rax', 'r9', 8)
+        a.add_r64_r64('rax', 'rdx')
+        a.mov_membase_disp_r64('r9', 8, 'rax')
+        a.mov_r64_membase_disp('rax', 'r9', 16)
+        a.cmp_r64_r64('rdx', 'rax')
+        a.jcc('be', 'gc_lock_profile_max_done')
+        a.mov_membase_disp_r64('r9', 16, 'rdx')
+        a.mov_membase_disp_r64('r9', 24, 'r8')
+        a.mark('gc_lock_profile_max_done')
+        # A 2 ms outlier uses duration*500 >= QPC frequency. No division,
+        # allocation, heap lock, or Windows call occurs in this helper.
+        a.imul_r64_r64_imm('r10', 'rdx', 500)
+        a.mov_rax_rip_qword('gc_lock_profile_frequency')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'gc_lock_profile_record_done')
+        a.cmp_r64_r64('r10', 'rax')
+        a.jcc('b', 'gc_lock_profile_record_done')
+        a.mov_r64_membase_disp('rax', 'r9', 32)
+        a.inc_r64('rax')
+        a.mov_membase_disp_r64('r9', 32, 'rax')
+        a.mov_membase_disp_r64('r9', 40, 'r8')
+        # Each category has one writer. The oldest slot is overwritten after
+        # sixteen slow events; readers use slow_count to locate the newest.
+        a.mov_r64_r64('r10', 'rax')
+        a.dec_r64('r10')
+        a.and_r64_imm('r10', 15)
+        a.shl_r64_imm8('r10', 4)
+        a.imul_r64_r64_imm('r11', 'r11', 256)
+        a.lea_r64_rip('rax', 'gc_lock_profile_outliers')
+        a.add_r64_r64('rax', 'r11')
+        a.add_r64_r64('rax', 'r10')
+        a.mov_membase_disp_r64('rax', 0, 'rdx')
+        a.mov_membase_disp_r64('rax', 8, 'r8')
+        a.mark('gc_lock_profile_record_done')
+        a.ret()
+
+    def emit_gc_lock_stat_function(self) -> None:
+        """Read an independent lock-profile scalar after the measured run."""
+        a = self.asm
+        a.mark('fn_gc_lock_stat')
+        if not self.heap_config.get('gc_lock_profile'):
+            a.mov_rax_imm64(enc_void())
+            a.ret()
+            return
+        self.ensure_gc_data()
+        a.mov_r64_r64('rax', 'rcx')
+        a.and_r64_imm('rax', 7)
+        a.cmp_r64_imm('rax', 1)
+        a.jcc('ne', 'gc_lock_stat_invalid')
+        a.sar_r64_imm8('rcx', 3)
+        a.test_r64_r64('rcx', 'rcx')
+        a.jcc('ne', 'gc_lock_stat_data')
+        a.mov_rax_rip_qword('gc_lock_profile_frequency')
+        a.jmp('gc_lock_stat_return')
+        a.mark('gc_lock_stat_data')
+        a.cmp_r64_imm('rcx', 190)
+        a.jcc('a', 'gc_lock_stat_invalid')
+        a.cmp_r64_imm('rcx', 30)
+        a.jcc('a', 'gc_lock_stat_outlier')
+        a.dec_r64('rcx')
+        a.lea_r64_rip('r11', 'gc_lock_profile_data')
+        a.mov_r64_mem_bis('rax', 'r11', 'rcx', 8, 0)
+        a.jmp('gc_lock_stat_return')
+        a.mark('gc_lock_stat_outlier')
+        a.sub_r64_imm('rcx', 31)
+        a.lea_r64_rip('r11', 'gc_lock_profile_outliers')
+        a.mov_r64_mem_bis('rax', 'r11', 'rcx', 8, 0)
+        a.mark('gc_lock_stat_return')
+        a.shl_rax_imm8(3)
+        a.or_rax_imm8(1)
+        a.ret()
+        a.mark('gc_lock_stat_invalid')
+        a.mov_rax_imm64(enc_void())
+        a.ret()
+
+    def emit_gc_lock_profile_begin(self, label: str) -> None:
+        if self.heap_config.get('gc_lock_profile'):
+            self.used_helpers.add('fn_gc_lock_profile_clock')
+            self.asm.call('fn_gc_lock_profile_clock')
+            self.asm.mov_rip_qword_rax(label)
+
+    def emit_gc_lock_profile_finish(self, label: str, category: int) -> None:
+        if not self.heap_config.get('gc_lock_profile'):
+            return
+        self.used_helpers.update(('fn_gc_lock_profile_clock', 'fn_gc_lock_profile_record'))
+        a = self.asm
+        lid = self.new_label_id()
+        done = f'gc_lock_profile_finish_{lid}'
+        a.call('fn_gc_lock_profile_clock')
+        a.mov_r64_r64('r8', 'rax')
+        a.mov_rax_rip_qword(label)
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', done)
+        a.cmp_r64_r64('r8', 'rax')
+        a.jcc('b', done)
+        a.mov_r64_r64('rdx', 'r8')
+        a.sub_r64_r64('rdx', 'rax')
+        a.mov_r32_imm32('ecx', category)
+        a.call('fn_gc_lock_profile_record')
+        a.mark(done)
 
     def emit_heap_bytes_used_function(self) -> None:
         """Emit fn_heap_bytes_used() -> tagged int.

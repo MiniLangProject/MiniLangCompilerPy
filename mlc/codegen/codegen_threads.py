@@ -40,6 +40,7 @@ THREAD_HANDLE_USERS = 200
 THREAD_CONTEXT_SIZE = 208
 # Optional per-context count of actual recursive heap-monitor acquisitions.
 THREAD_HEAP_LOCK_DEPTH = 208
+THREAD_HEAP_PROFILE_KIND = 216
 
 THREAD_CREATED = 0
 THREAD_RUNNING = 1
@@ -64,6 +65,8 @@ class CodegenThreads:
 
     def _concurrent_context_extra(self):
         """Default contexts retain their original binary layout."""
+        if self.heap_config.get('gc_lock_profile'):
+            return 16
         return 8 if self.heap_config.get('gc_concurrent') else 0
 
     def ensure_thread_data(self) -> None:
@@ -117,6 +120,8 @@ class CodegenThreads:
         a.mov_membase_disp_imm32('rax', THREAD_HEAP_BYPASS_DEPTH, 0, qword=False)
         if self.heap_config.get('gc_concurrent'):
             a.mov_membase_disp_imm32('rax', THREAD_HEAP_LOCK_DEPTH, 0, qword=False)
+        if self.heap_config.get('gc_lock_profile'):
+            a.mov_membase_disp_imm32('rax', THREAD_HEAP_PROFILE_KIND, 0, qword=False)
         a.mov_membase_disp_imm32('rax', THREAD_TLAB_START, 0, qword=True)
         a.mov_membase_disp_imm32('rax', THREAD_TLAB_CURSOR, 0, qword=True)
         a.mov_membase_disp_imm32('rax', THREAD_TLAB_END, 0, qword=True)
@@ -130,6 +135,11 @@ class CodegenThreads:
             a.lea_rax_rip(monitor)
             a.mov_r64_r64('rcx', 'rax')
             a.mov_rax_rip_qword('iat_InitializeCriticalSection')
+            a.call_rax()
+        if self.heap_config.get('gc_lock_profile'):
+            self.ensure_gc_data()
+            a.lea_r64_rip('rcx', 'gc_lock_profile_frequency')
+            a.mov_rax_rip_qword('iat_QueryPerformanceFrequency')
             a.call_rax()
 
     def emit_gc_safepoint_poll(self) -> None:
@@ -391,10 +401,44 @@ class CodegenThreads:
         a.mark(l_retry)
         a.call('fn_gc_safepoint')
         a.call('fn_gc_native_enter')
+        if self.heap_config.get('gc_lock_profile'):
+            self.used_helpers.update(('fn_gc_lock_profile_clock', 'fn_gc_lock_profile_record'))
+            l_clock = f'heap_enter_profile_clock_{lid}'
+            l_enter = f'heap_enter_profile_enter_{lid}'
+            a.mov_r11_gs_qword_28()
+            a.lea_r64_rip('r10', 'main_thread_context')
+            a.cmp_r64_r64('r11', 'r10')
+            a.jcc('ne', l_clock)
+            a.mov_r32_membase_disp('r10d', 'r11', THREAD_HEAP_PROFILE_KIND)
+            a.test_r32_r32('r10d', 'r10d')
+            a.jcc('e', l_clock)
+            a.call('fn_gc_lock_profile_clock')
+            a.mov_membase_disp_r64('rsp', 0x20, 'rax')
+            a.jmp(l_enter)
+            a.mark(l_clock)
+            a.mov_membase_disp_imm32('rsp', 0x20, 0, qword=True)
+            a.mark(l_enter)
         a.lea_rax_rip('heap_monitor')
         a.mov_r64_r64('rcx', 'rax')
         a.mov_rax_rip_qword('iat_EnterCriticalSection')
         a.call_rax()
+        if self.heap_config.get('gc_lock_profile'):
+            l_record_done = f'heap_enter_profile_done_{lid}'
+            a.mov_r64_membase_disp('rax', 'rsp', 0x20)
+            a.test_r64_r64('rax', 'rax')
+            a.jcc('e', l_record_done)
+            a.call('fn_gc_lock_profile_clock')
+            a.mov_r64_r64('r8', 'rax')
+            a.mov_r64_membase_disp('rax', 'rsp', 0x20)
+            a.cmp_r64_r64('r8', 'rax')
+            a.jcc('b', l_record_done)
+            a.mov_r64_r64('rdx', 'r8')
+            a.sub_r64_r64('rdx', 'rax')
+            a.mov_r11_gs_qword_28()
+            a.mov_r32_membase_disp('ecx', 'r11', THREAD_HEAP_PROFILE_KIND)
+            a.dec_r64('rcx')
+            a.call('fn_gc_lock_profile_record')
+            a.mark(l_record_done)
         a.lea_rax_rip('gc_coord_monitor')
         a.mov_r64_r64('rcx', 'rax')
         a.mov_rax_rip_qword('iat_EnterCriticalSection')

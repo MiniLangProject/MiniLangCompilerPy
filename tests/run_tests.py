@@ -4235,6 +4235,7 @@ def main() -> int:
         ("gc_concurrent_reuse_fragments.ml", "GC CONCURRENT REUSE FRAGMENTS [OK]", ["--gc-concurrent"]),
         ("gc_concurrent_order.ml", "GC CONCURRENT ORDER [OK]", ["--gc-concurrent"]),
         ("gc_concurrent_bins.ml", "GC CONCURRENT BINS [OK]", ["--gc-concurrent"]),
+        ("gc_lock_profile.ml", "GC LOCK PROFILE [OK]", ["--gc-concurrent", "--gc-lock-profile"]),
         ("ffi_cstr_return.ml", "FFI CSTR RETURN [OK]", []),
         ("memory_fragmentation_cursor.ml", "MEMORY CURSOR [OK]", []),
         ("memory_gc_metadata.ml", "GC METADATA [OK]", ["--heap-shrink", "--heap-shrink-min", "1m"]),

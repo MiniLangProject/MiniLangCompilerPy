@@ -2559,6 +2559,39 @@ recommit, but constructors must initialize contents. Interior hints do not lower
 the committed-heap counter; top trimming still decommits. This is not compaction
 or an independently managed large-object heap.
 
+#### gc_lock_stat(index)
+
+Compile a Windows x64 concurrent-GC program with `--gc-concurrent --gc-lock-profile`
+to enable this independent, allocation-free QPC profile.
+Read it after the workload has stopped; it does not enable `gc_stat`'s
+free-bin scan or allocation counters. Without the profile flag, and for an
+invalid index or non-integer, it returns `void`.
+
+Index 0 is `QueryPerformanceFrequency` in ticks per second. Five categories
+occupy six indices each, starting at 1, 7, 13, 19, and 25:
+
+| First index | Category |
+| ---: | --- |
+| 1 | Main thread's `heap_monitor` acquisition during TLAB refill |
+| 7 | Main thread's `heap_monitor` acquisition during direct allocation |
+| 13 | Collector's snapshot of reusable free ranges, while holding the monitor |
+| 19 | Collector's mark-bitmap clear, while holding the monitor |
+| 25 | Collector's completion-side monitor hold, including free-list publication |
+
+At each category's first index, offsets 0 through 5 return: event count,
+cumulative QPC ticks, maximum ticks, QPC timestamp at that maximum, count of
+events lasting at least 2 ms, and the most recent such event's QPC timestamp.
+Indices 31 through 190 expose a fixed 16-entry ring per category. For category
+`c` (0 through 4) and slot `s` (0 through 15), index `31 + c*32 + s*2`
+is the duration in ticks and the next index is its end timestamp. The newest
+slot is `(slow_count - 1) % 16`; older entries wrap. An unused slot is zero.
+Convert durations with index 0. Timestamps use the same QPC clock so a game
+trace can align them with frames. The main-thread acquisition interval surrounds
+the Windows critical-section call; it includes uncontended call overhead and
+possible descheduling, so a long reading alone does not establish contention.
+Other threads' allocation waits are not counted. The collector categories have
+one writer each; read after collection completes for a coherent result.
+
 #### gc_set_limit(limitBytes)
 Sets the allocation threshold for the **periodic** GC trigger and returns
 `void`.
