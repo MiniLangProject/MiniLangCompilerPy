@@ -398,6 +398,7 @@ class CodegenConcurrentGC:
         for reg in ("rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15"):
             a.push_reg(reg)
         a.sub_rsp_imm8(0x28)
+        self.emit_gc_lock_profile_begin('gc_lock_profile_snapshot_phase_start')
         a.mov_rax_rip_qword("heap_base")
         a.mov_r64_r64("rbp", "rax")
         a.mov_rax_rip_qword("gc_concurrent_frontier")
@@ -451,6 +452,8 @@ class CodegenConcurrentGC:
         a.shr_r64_imm8("rcx", 3)
         a.xor_r32_r32("eax", "eax")
         a.rep_stosq()
+        self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_phase_start', 5)
+        self.emit_gc_lock_profile_begin('gc_lock_profile_snapshot_phase_start')
         a.mov_rax_rip_qword("gc_free_head")
         a.mov_r64_r64("r14", "rax")
         a.xor_r32_r32("eax", "eax")
@@ -524,6 +527,8 @@ class CodegenConcurrentGC:
         # second cache-cold walk through free headers. Publish each completed
         # run directly into its size bin, without another temporary list walk.
         a.mark("gc_reuse_coalesce_begin")
+        self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_phase_start', 6)
+        self.emit_gc_lock_profile_begin('gc_lock_profile_snapshot_phase_start')
         a.mov_rax_rip_qword("gc_reuse_min")
         a.sub_r64_r64("rax", "rbp")
         a.shr_r64_imm8("rax", 3)
@@ -582,12 +587,14 @@ class CodegenConcurrentGC:
         a.shr_r64_imm8("r14", 3)
         a.jmp("gc_reuse_coalesce_loop")
         a.mark("gc_reuse_coalesce_done")
+        self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_phase_start', 7)
         a.xor_r32_r32("eax", "eax")
         a.mov_rip_qword_rax("gc_free_head")
         a.jmp("gc_reuse_snapshot_done")
         a.mark("gc_reuse_storage_failed")
         # Safe fallback to the old frozen-list policy if metadata allocation
         # fails. The frontier minimum disables every exclusion-bitmap read.
+        self.emit_gc_lock_profile_finish('gc_lock_profile_snapshot_phase_start', 5)
         a.xor_r32_r32("eax", "eax")
         a.mov_rip_qword_rax("gc_free_head")
         a.lea_r64_rip("rdi", "gc_free_bins")

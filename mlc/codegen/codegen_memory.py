@@ -1538,17 +1538,18 @@ class CodegenMemory:
                 d.add_u64(name, 0)
         if self.heap_config.get('gc_lock_profile'):
             for name in ('gc_lock_profile_frequency', 'gc_lock_profile_snapshot_start',
-                         'gc_lock_profile_bitmap_start', 'gc_lock_profile_merge_start'):
+                         'gc_lock_profile_bitmap_start', 'gc_lock_profile_merge_start',
+                         'gc_lock_profile_snapshot_phase_start'):
                 if name not in d.labels:
                     d.add_u64(name, 0)
             if 'gc_lock_profile_data' not in d.labels:
                 d.pad_align(8)
-                # Five categories, six qwords each. See gc_lock_stat().
-                d.add_bytes('gc_lock_profile_data', b'\x00' * (5 * 6 * 8))
+                # Eight categories, six qwords each. See gc_lock_stat().
+                d.add_bytes('gc_lock_profile_data', b'\x00' * (8 * 6 * 8))
             if 'gc_lock_profile_outliers' not in d.labels:
                 d.pad_align(8)
                 # Last 16 >=2 ms events per category: (duration, end QPC tick).
-                d.add_bytes('gc_lock_profile_outliers', b'\x00' * (5 * 16 * 2 * 8))
+                d.add_bytes('gc_lock_profile_outliers', b'\x00' * (8 * 16 * 2 * 8))
         if 'gc_free_miss_size' not in d.labels:
             d.add_u64('gc_free_miss_size', 0)
 
@@ -3181,7 +3182,7 @@ class CodegenMemory:
         a.mark('fn_gc_lock_profile_record')
         a.test_r64_r64('rdx', 'rdx')
         a.jcc('e', 'gc_lock_profile_record_done')
-        a.cmp_r64_imm('rcx', 5)
+        a.cmp_r64_imm('rcx', 8)
         a.jcc('ae', 'gc_lock_profile_record_done')
         a.mov_r64_r64('r11', 'rcx')
         a.imul_r64_r64_imm('rcx', 'rcx', 48)
@@ -3246,15 +3247,28 @@ class CodegenMemory:
         a.jmp('gc_lock_stat_return')
         a.mark('gc_lock_stat_data')
         a.cmp_r64_imm('rcx', 190)
-        a.jcc('a', 'gc_lock_stat_invalid')
+        a.jcc('a', 'gc_lock_stat_extended')
         a.cmp_r64_imm('rcx', 30)
         a.jcc('a', 'gc_lock_stat_outlier')
         a.dec_r64('rcx')
+        a.jmp('gc_lock_stat_data_load')
+        a.mark('gc_lock_stat_extended')
+        a.cmp_r64_imm('rcx', 208)
+        a.jcc('a', 'gc_lock_stat_extended_outlier')
+        a.sub_r64_imm('rcx', 161)
+        a.jmp('gc_lock_stat_data_load')
+        a.mark('gc_lock_stat_extended_outlier')
+        a.cmp_r64_imm('rcx', 304)
+        a.jcc('a', 'gc_lock_stat_invalid')
+        a.sub_r64_imm('rcx', 49)
+        a.jmp('gc_lock_stat_outlier_load')
+        a.mark('gc_lock_stat_data_load')
         a.lea_r64_rip('r11', 'gc_lock_profile_data')
         a.mov_r64_mem_bis('rax', 'r11', 'rcx', 8, 0)
         a.jmp('gc_lock_stat_return')
         a.mark('gc_lock_stat_outlier')
         a.sub_r64_imm('rcx', 31)
+        a.mark('gc_lock_stat_outlier_load')
         a.lea_r64_rip('r11', 'gc_lock_profile_outliers')
         a.mov_r64_mem_bis('rax', 'r11', 'rcx', 8, 0)
         a.mark('gc_lock_stat_return')

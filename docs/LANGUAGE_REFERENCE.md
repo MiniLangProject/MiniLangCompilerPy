@@ -2567,8 +2567,9 @@ Read it after the workload has stopped; it does not enable `gc_stat`'s
 free-bin scan or allocation counters. Without the profile flag, and for an
 invalid index or non-integer, it returns `void`.
 
-Index 0 is `QueryPerformanceFrequency` in ticks per second. Five categories
-occupy six indices each, starting at 1, 7, 13, 19, and 25:
+Index 0 is `QueryPerformanceFrequency` in ticks per second. Eight categories
+occupy six indices each. The original five start at 1, 7, 13, 19, and 25;
+the three snapshot phases start at 191, 197, and 203:
 
 | First index | Category |
 | ---: | --- |
@@ -2577,6 +2578,9 @@ occupy six indices each, starting at 1, 7, 13, 19, and 25:
 | 13 | Collector's snapshot of reusable free ranges, while holding the monitor |
 | 19 | Collector's mark-bitmap clear, while holding the monitor |
 | 25 | Collector's completion-side monitor hold, including free-list publication |
+| 191 | Snapshot bitmap storage and clear |
+| 197 | Snapshot free-list protection |
+| 203 | Snapshot bitmap scan and coalescing |
 
 At each category's first index, offsets 0 through 5 return: event count,
 cumulative QPC ticks, maximum ticks, QPC timestamp at that maximum, count of
@@ -2585,6 +2589,8 @@ Indices 31 through 190 expose a fixed 16-entry ring per category. For category
 `c` (0 through 4) and slot `s` (0 through 15), index `31 + c*32 + s*2`
 is the duration in ticks and the next index is its end timestamp. The newest
 slot is `(slow_count - 1) % 16`; older entries wrap. An unused slot is zero.
+For categories 5 through 7, use `209 + (c-5)*32 + s*2` instead. Their rings
+occupy indices 209 through 304. A zero-duration phase has no recorded event.
 Convert durations with index 0. Timestamps use the same QPC clock so a game
 trace can align them with frames. The main-thread acquisition interval surrounds
 the Windows critical-section call; it includes uncontended call overhead and
