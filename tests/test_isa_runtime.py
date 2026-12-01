@@ -76,7 +76,8 @@ class NativeISATests(unittest.TestCase):
         """Use an independent snapshot model across alignments and dispatch masks."""
         move = self.runtime.call('fn_move_bytes', 3)
         sizes = list(range(65)) + [127, 128, 129, 255, 256, 257, 511, 512,
-                                  513, 4095, 4096, 4097, 65535, 65536, 65537]
+                                  513, 1023, 1024, 1025, 4095, 4096, 4097,
+                                  65535, 65536, 65537]
         for mask in (0, 1, -1):
             self.runtime.mask(mask)
             move(0, 0, 0)
@@ -102,7 +103,7 @@ class NativeISATests(unittest.TestCase):
         self.addCleanup(page.close)
         move = self.runtime.call('fn_move_bytes', 3)
         original = random.Random(20261125).randbytes(page.size)
-        sizes = list(range(1, 66)) + [127, 128, 129, 4095, 4096, 4097,
+        sizes = list(range(1, 66)) + [127, 128, 129, 1023, 1024, 1025, 4095, 4096, 4097,
                                      65535, 65536, 65537, page.size - 1]
         for mask in (0, 1, -1):
             self.runtime.mask(mask)

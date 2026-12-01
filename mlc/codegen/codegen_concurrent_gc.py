@@ -390,7 +390,7 @@ class CodegenConcurrentGC:
         a.ret()
 
     def emit_concurrent_gc_reuse_snapshot(self):
-        """Protect and coalesce central free ranges while all mutators are parked."""
+        """Protect and coalesce central free ranges under the heap monitor."""
         a = self.asm
         self.ensure_concurrent_gc_data()
         self.used_helpers.update(["fn_gc_reuse_end", "fn_gc_free_push"])

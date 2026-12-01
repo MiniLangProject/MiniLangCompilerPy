@@ -5092,7 +5092,8 @@ def main() -> int:
         tests.append(lambda fixture=fixture, marker=marker, title=title: test_program_no_fail(
             name="codegen: " + title,
             mlc_runner=mlc_runner, ml_path=tests_root / (fixture + ".ml"),
-            must_contain=[marker], timeout_compile_s=120, timeout_run_s=120))
+            must_contain=[marker], timeout_compile_s=120, timeout_run_s=120,
+            require_ok_marker="[OK]" in marker))
     tests.append(lambda: test_program_no_fail(
         name="codegen: dynamic ordered comparisons and error joins",
         mlc_runner=mlc_runner, ml_path=tests_root / "ordered_comparison.ml",

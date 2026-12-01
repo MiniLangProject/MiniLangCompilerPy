@@ -191,6 +191,16 @@ function checkReferenceCopies()
   checkEq(destination[1][1], 91, "reference destination survives GC")
   checkEq(destination[2][1], 22, "reference middle survives GC")
   checkEq(destination[3][1], 33, "reference tail survives GC")
+  // Cross the REP MOVSQ threshold with tagged references, then collect.
+  large = array(300, void)
+  for i = 0 to 299
+    large[i] = bytes(2, i % 251)
+  end for
+  copyArray(large, 0, large, 1, 299)
+  gc_collect()
+  for i = 0 to 298
+    checkEq(large[i][0], (i + 1) % 251, "large forward reference copy")
+  end for
 end function
 
 /// Exercise scalar/SSE2/available CPU dispatch without enabling unsupported ISA.

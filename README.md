@@ -8,7 +8,13 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.15.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.16.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.16 shortens the Windows concurrent collector's global pauses by
+preparing free ranges and clearing the mark bitmap before parking managed
+threads. It also speeds up large forward-overlapping native copies. Root
+capture and mark termination still require short cooperative pauses. See the
+[1.3.16 release notes](RELEASE_NOTES_1.3.16.md).
 
 Version 1.3.15 adds optional frame pacing for the Windows x64 concurrent
 collector. Games can call `gc_frame_step(budgetMicroseconds)` once per frame
@@ -147,7 +153,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.15 verification report](docs/reports/release-1.3.15-version-matrix.json).
+[1.3.16 verification report](docs/reports/release-1.3.16-version-matrix.json).
 
 ## Documentation and development
 

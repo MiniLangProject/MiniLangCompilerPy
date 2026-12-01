@@ -1821,6 +1821,27 @@ class CodegenMemory:
         if threaded_gc:
             a.call("fn_heap_enter")
             if concurrent_gc:
+                # The central free list and frontier are frozen by the heap
+                # monitor. Private TLAB allocations may continue while this
+                # immutable exclusion snapshot is prepared.
+                a.mov_rax_rip_qword("heap_ptr")
+                a.mov_rip_qword_rax("gc_concurrent_frontier")
+                self.used_helpers.update(["fn_gc_reuse_snapshot", "fn_gc_reuse_end"])
+                a.call("fn_gc_reuse_snapshot")
+                # Only this collector reads or writes the mark bitmap. Clear
+                # its used prefix before asking mutators to park; existing
+                # private TLAB allocations may continue under this monitor.
+                a.mov_rax_rip_qword("heap_base")
+                a.mov_r64_r64("rbp", "rax")
+                a.mov_rax_rip_qword("gc_mark_bits_base")
+                a.mov_r64_r64("rdi", "rax")
+                a.mov_rax_rip_qword("heap_ptr")
+                a.sub_r64_r64("rax", "rbp")
+                a.add_r64_imm("rax", 63)
+                a.shr_r64_imm8("rax", 6)
+                a.mov_r64_r64("rcx", "rax")
+                a.xor_r32_r32("eax", "eax")
+                a.rep_stosb()
                 self.emit_gc_concurrent_pause_begin()
             else:
                 a.call("fn_gc_world_stop")
@@ -1876,12 +1897,7 @@ class CodegenMemory:
         L_TRIM_DONE = "gc_trim_done_" + str(lid)
 
         if concurrent_gc:
-            # Existing free ranges stay allocatable, but their immutable bitmap
-            # excludes them from this snapshot, including all subsequent splits.
-            a.mov_rax_rip_qword("heap_ptr")
-            a.mov_rip_qword_rax("gc_concurrent_frontier")
-            self.used_helpers.update(["fn_gc_reuse_snapshot", "fn_gc_reuse_end"])
-            a.call("fn_gc_reuse_snapshot")
+            # Existing free ranges remain excluded, including later splits.
             a.xor_r32_r32("eax", "eax")
             for name in ["gc_concurrent_free_head", "gc_concurrent_free_tail", "gc_satb_count", "gc_satb_overflow", "gc_concurrent_marked"]:
                 a.mov_rip_qword_rax(name)
@@ -1905,19 +1921,18 @@ class CodegenMemory:
         a.mov_rax_rip_qword("gc_mark_bits_base")
         a.mov_r64_r64("rsi", "rax")
 
-        # Start every mark phase from a genuinely empty bitmap. Clearing only the
-        # bits of real live headers during sweep leaves marks made through plausible
-        # interior pointers behind. A later free-list split can turn such an address
-        # into a real object header, which would then be skipped as already scanned.
-        # One bitmap byte covers 64 heap bytes, so clear only the used prefix.
-        a.mov_rax_rip_qword("heap_ptr")
-        a.sub_r64_r64("rax", "rbp")
-        a.add_r64_imm("rax", 63)
-        a.shr_r64_imm8("rax", 6)
-        a.mov_r64_r64("rcx", "rax")
-        a.mov_r64_r64("rdi", "rsi")
-        a.xor_r32_r32("eax", "eax")
-        a.rep_stosb()
+        # A fresh bitmap is essential: stale bits from plausible interior
+        # pointers can become real headers after a free-list split. Concurrent
+        # collection already cleared it before the world-stop handshake.
+        if not concurrent_gc:
+            a.mov_rax_rip_qword("heap_ptr")
+            a.sub_r64_r64("rax", "rbp")
+            a.add_r64_imm("rax", 63)
+            a.shr_r64_imm8("rax", 6)
+            a.mov_r64_r64("rcx", "rax")
+            a.mov_r64_r64("rdi", "rsi")
+            a.xor_r32_r32("eax", "eax")
+            a.rep_stosb()
 
         a.mov_rax_imm64(0)
         a.mov_rip_qword_rax("gc_mark_top")
@@ -1953,34 +1968,36 @@ class CodegenMemory:
             # it or initializing a new object while the worker traces roots.
             self.emit_gc_reuse_test("rdx", L_MARK_VALUE_RET)
             a.mov_rax_rip_qword(concurrent_gc_bound_label)
+        # A value reached through another edge has already been checked and
+        # traced. Test its bitmap bit before touching the object header again.
+        # The word and index stay live across validation for the first visit.
+        a.mov_r64_r64("r8", "rdx")
+        a.sub_r64_r64("r8", "rbp")
+        a.shr_r64_imm8("r8", 3)
+        a.mov_r64_r64("r9", "r8")
+        a.shr_r64_imm8("r9", 6)
+        a.mov_r64_mem_bis("rcx", "rsi", "r9", 8, 0)
+        a.bt_r64_r64("rcx", "r8")
+        a.jcc("b", L_MARK_VALUE_RET)
         a.mov_r64_membase_disp("r10", "rdx", 0)
         a.test_r64_imm32("r10", GC_BLOCK_FREE_BIT)
         a.jcc("ne", L_MARK_VALUE_RET)
 
-        a.mov_r64_r64("r8", "r10")
-        a.and_r64_imm("r8", GC_BLOCK_SIZE_MASK)
-        a.cmp_r64_imm("r8", GC_HEADER_SIZE + 8)
+        a.and_r64_imm("r10", GC_BLOCK_SIZE_MASK)
+        a.cmp_r64_imm("r10", GC_HEADER_SIZE + 8)
         a.jcc("b", L_MARK_VALUE_RET)
-        a.mov_r64_r64("rcx", "rdx")
-        a.add_r64_r64("rcx", "r8")
-        a.cmp_r64_r64("rcx", "rdx")
+        a.add_r64_r64("r10", "rdx")
+        a.cmp_r64_r64("r10", "rdx")
         a.jcc("b", L_MARK_VALUE_RET)
         # Reuse heap_end from the bounds check: no call or allocation intervenes.
-        a.cmp_r64_r64("rcx", "rax")
+        a.cmp_r64_r64("r10", "rax")
         a.jcc("a", L_MARK_VALUE_RET)
 
-        a.mov_r64_r64("r8", "rdx")
-        a.sub_r64_r64("r8", "rbp")
         # One bit per 8 heap bytes. Register BTS masks the index modulo 64;
         # page-aligned bitmap commitment covers the final aligned word as well.
         # Only the collector writes mark bits, including in concurrent mode.
-        a.shr_r64_imm8("r8", 3)
-        a.mov_r64_r64("r9", "r8")
-        a.shr_r64_imm8("r9", 6)
-        a.mov_r64_mem_bis("r10", "rsi", "r9", 8, 0)
-        a.bts_r64_r64("r10", "r8")
-        a.jcc("b", L_MARK_VALUE_RET)
-        a.mov_mem_bis_r64("rsi", "r9", 8, 0, "r10")
+        a.bts_r64_r64("rcx", "r8")
+        a.mov_mem_bis_r64("rsi", "r9", 8, 0, "rcx")
         # Only pointer-bearing objects need worklist entries; leaves remain marked.
         a.movzx_r32_membase_disp("ecx", "r11", 0)
         a.cmp_r32_imm("ecx", OBJ_ARRAY)
@@ -2813,8 +2830,10 @@ class CodegenMemory:
             a.mark(L_TRIM_SKIP + "_work_done")
 
         if concurrent_gc:
+            # Free-bin publication and completion state are protected by the
+            # heap monitor. Mutators may keep running; central allocations wait
+            # only for this monitor instead of a second world-stop handshake.
             a.call("fn_heap_enter")
-            self.emit_gc_concurrent_pause_begin()
             self.used_helpers.update(["fn_gc_free_merge", "fn_gc_free_stats"])
             a.mov_rax_rip_qword("gc_concurrent_free_head")
             a.call("fn_gc_free_merge")
@@ -2872,7 +2891,7 @@ class CodegenMemory:
             a.mov_r64_r64("rcx", "rax")
             a.mov_rax_rip_qword("iat_SetEvent")
             a.call_rax()
-            self.emit_gc_concurrent_pause_end()
+            a.call("fn_heap_leave")
         elif threaded_gc:
             a.call("fn_gc_world_resume")
             a.call("fn_heap_leave")

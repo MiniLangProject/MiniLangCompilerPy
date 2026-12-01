@@ -1,0 +1,58 @@
+{
+  "version": "1.3.16",
+  "date": "2026-12-01",
+  "feature": "Shorter Windows concurrent-GC pauses and faster overlapping native copies",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.16",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.16"
+  },
+  "verification": {
+    "compilerVersion": "MiniLang Compiler 1.3.16 from Python, native Windows and native Linux CLIs",
+    "pythonGcRegression": "18 passed",
+    "nativeIsaRegression": "8 passed",
+    "nativeCopyRegression": "Windows runtime passed; Python and native compiler images byte-identical",
+    "concurrentGcMatrix": {
+      "host": "Windows x64",
+      "result": "passed",
+      "images": 54,
+      "scope": "Frame pacing, allocation pressure, emergency collection, runtime results, monolithic/object/Python image parity"
+    },
+    "windowsSelfBuild": "byte-identical second-stage build",
+    "linuxBuild": {
+      "host": "Ubuntu x86-64 under WSL",
+      "result": "smoke tests and byte-identical second-stage build"
+    },
+    "minuxBuild": {
+      "result": "packed compiler byte-identical from native and Python producers; below 16 MiB loader limit",
+      "guestExecution": false
+    }
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 69374976,
+      "sha256": "ca6b992f598d56b8ba7913d6dcea107e111c4ef964205f95c4b9187ea08bc669"
+    },
+    "linuxX64": {
+      "bytes": 69395904,
+      "sha256": "f45e1985907306404de080917e74d89a15e5611f1e2428def4851543c111e039"
+    },
+    "minuxX64Packed": {
+      "bytes": 15514766,
+      "sha256": "6cd572d00b0bc05ee1eba43ac03c2ea3268bef687c730627f5f1f075047e23c8"
+    }
+  },
+  "runtimeReuse": {
+    "source": "Unchanged native-video and MinUX libraries extracted from official v1.3.15 archives after SHA-256 sidecar verification",
+    "archiveSha256": {
+      "windowsX64": "43bd23b48a760b821fab89772f1316909540452e1fddd769253664ca79c89e71",
+      "linuxX64": "d32407ad97f8ad6f7cac02da6acee966af14389ef7fcace6512521febe6571a6",
+      "minuxX64": "b9a37003f06b388bbc193376d567a7eed5a9496c94e6d896879794d0bfb1d408"
+    }
+  },
+  "limits": [
+    "Root capture, mark termination and weak-context cleanup still require cooperative global pauses",
+    "Central allocations can wait for the heap monitor during snapshot preparation and free-list publication",
+    "Pause benchmarks are targeted fixtures, not a worst-case latency guarantee",
+    "MinUX guest execution was not performed"
+  ]
+}

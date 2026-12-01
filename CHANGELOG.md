@@ -4,6 +4,19 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.16 - 2026-12-01
+
+- Prepare the concurrent collector's free-range exclusion snapshot and clear
+  its mark bitmap before the initial global root handshake. Private TLAB
+  allocations can continue; central allocations still wait for the heap monitor.
+- Publish reclaimed free ranges under the heap monitor without a global
+  world-stop handshake. Root capture, mark termination and weak-context cleanup
+  still use short cooperative pauses.
+- Skip already marked objects before reading their headers during tracing and
+  use `REP MOVSQ` for large forward-overlapping native copies.
+- Add targeted pause, mark-throughput and copy benchmarks and tagged-reference
+  copy regression coverage.
+
 ## 1.3.15 - 2026-11-30
 
 - Add opt-in `gc_frame_step(microseconds)` pacing for the Windows concurrent

@@ -55,6 +55,19 @@ immediately reduce Windows RSS; Linux `MADV_DONTNEED` has different semantics.
 See the [measured evaluation](../docs/reports/MEMORY_MANAGEMENT_2026-10-03.md)
 for benefits, regressions, raw samples and reproducible correctness checks.
 
+## Overlapping native copies
+
+`copy_overlap.ml` times forward and backward overlapping `copyBytes` calls
+and a forward `copyArray` case with tagged integer cells.
+Build identical source with the old and new compilers, then compare the images:
+
+```powershell
+python benchmarks/compare_copy_overlap.py build/copy-before.exe build/copy-after.exe --runs 11
+```
+
+The runner alternates image order and validates each copy. Its 256-byte control
+checks the scalar path; the larger cases measure the native copy loop.
+
 ## Crypto and compression
 
 `crypto_compression.ml` measures SHA-256/384, HMAC-SHA-256/384, HKDF,
@@ -240,6 +253,32 @@ The extended arithmetic cases are evaluated in the
 [local codegen report](../docs/reports/LOCAL_CODEGEN_OPTIMIZATIONS_2026-09-30.md).
 
 ## Windows background collector
+
+`concurrent_gc_bitmap_pauses.ml` retains a 128 MiB byte buffer and reports
+the cooperative-pause time in milliseconds for the following collection. It
+isolates the cost of clearing the mark bitmap from the pause on a large heap. Compile the
+same source before and after a collector change with `--gc-concurrent` and
+`--heap-reserve 256m --heap-commit 192m`, then alternate repeated runs.
+
+`concurrent_gc_fragmentation_pauses.ml` creates 100,000 separated free ranges
+in one cycle and reports the total world-stop time in the following cycle,
+when those ranges are prepared for reuse.
+Compile it before and after a collector change with `--gc-concurrent` and
+alternate repeated runs. Its main-thread loop polls diagnostics, so the
+internal pause counter is the stop measure; the observed loop interval can be
+shorter when the thread is temporarily outside managed code.
+
+`gc_mark_throughput.ml` measures eight explicit collections of a retained
+200,000-node graph, once with a shared child and once with distinct children.
+Build the same source with the old and new compilers, then compare the images:
+
+```powershell
+python benchmarks/compare_gc_mark.py build/gc-mark-before.exe build/gc-mark-after.exe --runs 11
+```
+
+The runner alternates image order and reports median collection time. These
+figures isolate this graph's collection work; they do not measure allocation
+speed or whole-program throughput.
 
 Compile `concurrent_gc_pauses.ml` with the preserved baseline compiler, the
 current default compiler and the current compiler with `--gc-concurrent`.

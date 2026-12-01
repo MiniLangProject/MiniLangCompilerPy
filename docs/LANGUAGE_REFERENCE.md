@@ -2433,8 +2433,13 @@ frame times when tuning a game.
 
 Both compiler implementations support `--gc-concurrent` on `windows-x64`. Their SATB
 deletion barriers cover array/member writes, captured variables, Thread
-references and `copyArray`. Root capture, marking termination, weak-context
-cleanup and free-list publication still require short cooperative pauses.
+references and `copyArray`. Root capture, marking termination and weak-context
+cleanup still require short cooperative pauses. Free-list publication holds the
+heap monitor without stopping all managed threads; central allocations wait
+for that monitor while the new free ranges are linked. The next cycle prepares
+its immutable free-range snapshot under the same monitor before asking threads
+to park for root capture. It also clears the mark bitmap there, while private
+TLAB allocations can continue.
 Allocations after the snapshot are protected until the next cycle. In the
 development tree, an immutable exclusion bitmap keeps snapshot-free ranges
 available to the allocator, including TLAB refills and split blocks below the
@@ -2512,7 +2517,8 @@ Concurrent builds additionally expose:
 
 Divide ticks by `QueryPerformanceFrequency` to obtain seconds. Pause timers
 include waiting for managed safepoints and work under the world-stop handshake;
-they exclude waiting to acquire the heap monitor. These indices return `void`
+they exclude waiting to acquire the heap monitor and final free-list publication.
+These indices return `void`
 in builds without `--gc-concurrent`.
 
 These are diagnostic counters, not allocation totals or process RSS. Index 3
