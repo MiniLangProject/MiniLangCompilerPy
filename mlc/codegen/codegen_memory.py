@@ -2310,6 +2310,27 @@ class CodegenMemory:
         a.jmp(L_MARK_LOOP)
 
         a.mark(L_SCAN_STRUCT)
+        # Only declared reference slots in binary structs contain Values.
+        binary_layouts = [(self.struct_id[name], layout)
+                          for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()
+                          if layout.get('binary') and name in self.struct_id]
+        if binary_layouts:
+            a.mov_r32_membase_disp('ecx', 'rax', 4)
+            for sid, layout in binary_layouts:
+                a.cmp_r32_imm('ecx', sid)
+                a.jcc('e', f'gc_binary_scan_{sid}')
+            a.jmp('gc_regular_struct_scan')
+            for sid, layout in binary_layouts:
+                a.mark(f'gc_binary_scan_{sid}')
+                ref_offsets = [int(offset) for typ, offset in zip(layout['types'], layout['offsets'])
+                               if str(typ).lower() in ('bytes', 'string', 'array') or str(typ).lower().startswith('array<')]
+                if ref_offsets:
+                    a.mov_r64_r64('rbx', 'rax')
+                    for offset in ref_offsets:
+                        a.mov_r64_membase_disp('rax', 'rbx', 8 + offset)
+                        a.call(L_MARK_VALUE)
+                a.jmp(L_MARK_LOOP)
+            a.mark('gc_regular_struct_scan')
         a.mov_r64_membase_disp("rdx", "rax", GC_OFF_BLOCK_SIZE)
         a.and_r64_imm("rdx", GC_BLOCK_SIZE_MASK)
         a.sub_r64_imm("rdx", GC_HEADER_SIZE + 8)

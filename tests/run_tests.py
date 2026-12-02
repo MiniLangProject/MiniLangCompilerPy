@@ -4106,6 +4106,14 @@ def main() -> int:
     checksum_runtime_ml = find_file_by_name(tests_root, "checksum_runtime.ml")
     isa_runtime_ml = find_file_by_name(tests_root, "isa_runtime.ml")
     native_semantics_regression_ml = find_file_by_name(tests_root, "native_semantics_regression.ml")
+    memory_space_ml = find_file_by_name(tests_root, "memory_space.ml")
+    memory_space_graph_ml = find_file_by_name(tests_root, "memory_space_graph.ml")
+    memory_space_edges_ml = find_file_by_name(tests_root, "memory_space_edges.ml")
+    memory_space_stress_ml = find_file_by_name(tests_root, "memory_space_stress.ml")
+    binary_layout_ml = find_file_by_name(tests_root, "binary_layout.ml")
+    binary_fields_ml = find_file_by_name(tests_root, "binary_fields.ml")
+    binary_memory_space_ml = find_file_by_name(tests_root, "binary_memory_space.ml")
+    binary_references_ml = find_file_by_name(tests_root, "binary_references.ml")
     simd_search_ml = find_file_by_name(tests_root, "simd_search.ml")
     crypto_cng_ml = find_file_by_name(tests_root, "crypto_cng.ml")
     random_auto_seeded_ml = find_file_by_name(tests_root, "random_auto_seeded.ml")
@@ -4415,6 +4423,9 @@ def main() -> int:
         ("operator declarations reject duplicate signatures", "operator_duplicate_signature.ml", "Duplicate operator"),
         ("operator calls reject missing exact overloads", "operator_no_matching_overload.ml", "No operator '+' overload matches"),
         ("operator calls diagnose canonical-type ambiguity", "operator_ambiguous_alias.ml", "Operator '+' is ambiguous"),
+        ("binary layouts reject unsupported object fields", "binary_invalid_reference.ml", "unsupported"),
+        ("binary classes reject inheritance", "binary_invalid_inheritance.ml", "binary classes cannot participate in inheritance"),
+        ("binary structs require explicit pointers for extern out parameters", "binary_invalid_extern_out.ml", "cannot be an out parameter"),
     ]:
         negative_path = find_file_by_name(tests_root, negative_file)
         if negative_path is not None:
@@ -4460,6 +4471,22 @@ def main() -> int:
         ("isa_runtime.ml (copy/fill/CRC dispatch boundaries)", isa_runtime_ml, "[OK] ISA runtime"),
         ("native_semantics_regression.ml (overlap, Unicode byte lengths and scalar parity)",
          native_semantics_regression_ml, "[OK] Native semantics regressions"),
+        ("memory_space.ml (named binary assets and snapshots)",
+         memory_space_ml, "[OK] named binary memory space"),
+        ("memory_space_graph.ml (object graphs, direct bytes and relocatable snapshots)",
+         memory_space_graph_ml, "[OK] named memory space graph"),
+        ("memory_space_edges.ml (empty spaces and rollback)",
+         memory_space_edges_ml, "[OK] named memory space edges"),
+        ("memory_space_stress.ml (larger cyclic graph and snapshot)",
+         memory_space_stress_ml, "[OK] named memory space stress"),
+        ("binary_layout.ml (classes, methods and indirect constructors)",
+         binary_layout_ml, "[OK] binary layout"),
+        ("binary_fields.ml (native offsets, scalar widths and range checks)",
+         binary_fields_ml, "[OK] binary fields"),
+        ("binary_memory_space.ml (binary graphs and snapshots)",
+         binary_memory_space_ml, "[OK] binary memory space"),
+        ("binary_references.ml (managed fields and relocations)",
+         binary_references_ml, "[OK] binary references"),
         ("simd_search.ml (scalar/SSE2/AVX2 differential)", simd_search_ml, "[OK] SIMD search"),
         ("crypto_cng.ml (platform crypto vectors and authentication)", crypto_cng_ml, "[OK] platform crypto"),
         ("random_auto_seeded.ml (secure seeding, errors and independent state)", random_auto_seeded_ml, "[OK] auto-seeded random"),

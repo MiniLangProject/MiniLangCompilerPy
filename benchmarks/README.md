@@ -10,6 +10,14 @@ http://www.apache.org/licenses/LICENSE-2.0
 
 # Native primitive benchmarks
 
+## Named memory spaces
+
+`memory_space_lifecycle.ml` measures 128 MiB of named bytes, automatic growth,
+preallocation, bulk release and private memory. Pass `prealloc` to reserve
+129 MiB including object headers. `memory_space_graph.ml` clones and snapshots
+4,096 cyclic entities, then measures save, close and restore on Windows.
+See the [evaluation](../docs/reports/MEMORY_SPACE_GRAPH_EVAL_2026-12-02.md).
+
 ## OOP method dispatch
 
 `oop_dispatch.ml` measures one- and two-implementation method calls, a typed

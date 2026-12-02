@@ -4846,12 +4846,18 @@ class CodegenStmt:
                     a.mov_rsp_disp32_rax(target_fast_off)
                     index = fields_fast.index(field)
                     contract = self.struct_field_types.get(struct_qname, [(None, False)] * len(fields_fast))[index]
-                    self.emit_expr(self._checked_field_value(s.expr, contract, s))
+                    binary_field = self._binary_field_layout(struct_qname, field)
+                    self.emit_expr(s.expr if binary_field else self._checked_field_value(s.expr, contract, s))
                     a.mov_r64_r64('r13', 'rax')
                     a.mov_r64_membase_disp('r12', 'rsp', target_fast_off)
                     self.free_expr_temps(8)
-                    self.emit_gc_write_barrier('r12', 8 + index * 8)
-                    a.mov_membase_disp_r64('r12', 8 + index * 8, 'r13')
+                    if binary_field:
+                        if binary_field[0] in ('bytes', 'string', 'array') or binary_field[0].startswith('array<'):
+                            self.emit_gc_write_barrier('r12', binary_field[1])
+                        self._emit_binary_field_store(binary_field[0], 'r12', binary_field[1])
+                    else:
+                        self.emit_gc_write_barrier('r12', 8 + index * 8)
+                        a.mov_membase_disp_r64('r12', 8 + index * 8, 'r13')
                     return
 
             # Struct field write fallback (runtime checked).
@@ -4865,7 +4871,13 @@ class CodegenStmt:
             target_off = self.alloc_expr_temps(8)
             a.mov_rsp_disp32_rax(target_off)
 
-            contracts = self._field_write_contracts.get(field, [])
+            binary_arms = [(self.struct_id.get(name, -1), self._binary_field_layout(name, field))
+                           for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()
+                           if layout.get('binary') and field in layout['fields']]
+            binary_sids = {sid for sid, _ in binary_arms}
+            contracts = [(sid, index, contract)
+                         for sid, index, contract in self._field_write_contracts.get(field, [])
+                         if sid not in binary_sids]
             # Evaluate value once. Typed arms reload it from a rooted slot.
             self.emit_expr(getattr(s, 'expr', None))
             a.mov_r64_r64("r13", "rax")
@@ -4907,6 +4919,20 @@ class CodegenStmt:
             self.emit_struct_field_index_dispatch(field, 'edx', 'ecx', l_ok, l_fail, tag=f"setm_{fid}")
 
             a.mark(l_ok)
+            if binary_arms:
+                regular = f'setm_regular_{fid}'
+                for sid, _ in binary_arms:
+                    a.cmp_r32_imm('edx', sid)
+                    a.jcc('e', f'setm_binary_{fid}_{sid}')
+                a.jmp(regular)
+                for sid, field_layout in binary_arms:
+                    a.mark(f'setm_binary_{fid}_{sid}')
+                    a.mov_r64_r64('rax', 'r13')
+                    if field_layout[0] in ('bytes', 'string', 'array') or field_layout[0].startswith('array<'):
+                        self.emit_gc_write_barrier('r12', field_layout[1])
+                    self._emit_binary_field_store(field_layout[0], 'r12', field_layout[1])
+                    a.jmp(l_done)
+                a.mark(regular)
             if contracts:
                 store = f"setm_store_{fid}"
                 for sid, _, _ in contracts:
@@ -7293,7 +7319,8 @@ class CodegenStmt:
             "copyStringBytes", "__ml_packed_i32_get", "__ml_packed_i32_set",
             "nativeCrc32c", "nativeCrc32", "bytesConstantTimeEquals",
             "runtimeCpuFeatures", "runtimeCpuActiveFeatures", "runtimeCpuSetMask",
-            "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeCallback",
+            "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback",
+            "nativeIsBinaryStruct", "nativeBinaryPtr", "nativeBinarySize", "nativeBinaryOffset", "nativeBinaryRefOffset",
             "typeName", "heap_count", "heap_bytes_used", "heap_bytes_committed", "heap_bytes_reserved", "heap_free_bytes",
             "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_frame_step", "gc_set_limit", "gc_stat", "gc_lock_stat", "callStats" }
         # Function identifiers (top-level defs) are also not variables, but may appear in call/typeof contexts.

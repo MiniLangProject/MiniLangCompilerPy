@@ -1629,6 +1629,46 @@ Notes:
   compilation; dynamic invalid operations follow the runtime's normal
   `error`/`void` behavior.
 
+### Binary layout
+
+`binary struct` and `binary class` store their fields in a fixed-width native
+layout in declaration order. The object still has MiniLang's 8-byte type
+header; `nativeBinaryPtr(value)` points immediately after that header.
+
+```ml
+binary struct Vertex
+  x as f32
+  y as f32
+  material as u32
+end struct
+
+vertex = Vertex(1.5, 2.5, 7)
+print nativeBinarySize(vertex)              // 12
+print nativeBinaryOffset(vertex, "material") // 8
+pointer = nativeBinaryPtr(vertex)
+```
+
+Fields may use `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`,
+`bytes`, `string`, `array`, or a typed array such as `array<int>`. The reference
+fields occupy 8 bytes each; their contents are stored separately and may grow independently.
+Those references are traced by the GC and relocated when a `std.memory.Space`
+is copied or restored. They are not C data pointers. Fields cannot be optional.
+Integers are range-checked on construction and assignment. MiniLang integers have a signed
+61-bit value range, so `u64` cannot represent every unsigned 64-bit value.
+Offsets use each field's natural alignment up to 8 bytes, with trailing padding
+to the largest field alignment. Methods and class initializers work normally;
+binary classes cannot inherit or be inherited. `nativeIsBinaryStruct(value)`
+checks the layout kind. `nativeBinaryOffset` requires a literal field name and
+returns `-1` for an unknown field. The pointer remains valid while the object
+or its `std.memory.Space` remains alive and becomes invalid after the space
+closes. `nativeBinaryRefOffset(value, index)` reports the offset of the indexed
+managed reference field, or `-1` after the last reference.
+`nativeBinaryPtr` and `nativeBinarySize` return `0` for other values.
+The layout follows the compiler's x64 scalar rules; it does not promise a C++
+class ABI or a portable on-disk encoding. For an extern function, pass the
+address as `ptr` with `nativeBinaryPtr(value)`; binary types are not implicit
+`out` parameters.
+
 ---
 
 ## enum
@@ -2375,6 +2415,14 @@ if typeof(chk) != "error" then
 end if
 ```
 
+### Named memory spaces
+
+`std.memory.Space` groups named MiniLang value graphs and binary assets in
+stable-address native blocks. `loadBytes` returns ordinary `bytes`; `add` and
+`load` clone structs, arrays and their reachable values. Spaces support global
+lookup, read-only sealing, bulk release and relocatable snapshots. See
+[Named memory spaces](MEMORY_SPACES.md) for the API and lifetime rules.
+
 ### Heap / GC debug
 
 These builtins are intended for debugging and validating the generated runtime.
@@ -2929,6 +2977,7 @@ Statements are separated by newlines or `;`.
 - `interface Name ... end interface`; `struct Name implements Interface ... end struct`
 - `interface Name [extends BaseInterface, ...] ... end interface`
 - `class Name [extends Base] [implements Interface] ... end class` (`override function` for overrides)
+- `binary struct Name ... end struct` / `binary class Name ... end class` (fixed native layout with scalar and reference fields)
 - `abstract class` / `final class`; `abstract function` / `final function`; `public` / `protected` / `private` members; `function init(...)`
 - `operator [inline] <symbol>(typed operands) returns <type> ... end operator` (inside a struct)
 - `function synchronized name(a,b) ... end function` (process-wide recursive monitor)

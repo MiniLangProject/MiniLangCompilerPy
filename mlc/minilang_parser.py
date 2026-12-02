@@ -98,7 +98,7 @@ class Token:
 
 KEYWORDS = {"print", "if", "then", "else", "end", "while", "loop", "true", "false", "and", "or", "not", "function",
             "return", "global", "const", "for", "to", "each", "in", "break", "continue", "switch", "case", "default",
-            "struct", "class", "extends", "override", "abstract", "final", "private", "protected", "public", "enum", "are", "namespace", "import", "as", "package", "extern", "from", "returns", "symbol",
+            "struct", "class", "binary", "extends", "override", "abstract", "final", "private", "protected", "public", "enum", "are", "namespace", "import", "as", "package", "extern", "from", "returns", "symbol",
             "out", "static", "inline", "synchronized", "void", "is", "defer", "interface", "implements",
             "iterator", "yield", "async", "await", "operator", "div",}
 
@@ -559,6 +559,7 @@ class StructDef(Stmt):
     is_abstract: bool = False
     is_final: bool = False
     field_visibility: List[str] = field(default_factory=list)
+    is_binary: bool = False
 
 
 @dataclass
@@ -654,10 +655,13 @@ class Parser:
         filename: str,
         collect_errors: bool = False,
         max_errors: int = 50,
+        *,
+        apply_function_contracts: bool = True,
     ):
         self.tokens = tokens
         self.i = 0
         self.source = source
+        self.apply_function_contracts = apply_function_contracts
         self.filename = filename
         # Error recovery / collection
         self.collect_errors = bool(collect_errors)
@@ -907,6 +911,8 @@ class Parser:
                 self._guard_returns(st.default_body, ty, optional)
 
     def _apply_function_contracts(self, fn: FunctionDef) -> FunctionDef:
+        if not self.apply_function_contracts:
+            return fn
         guards: List[Stmt] = []
         for i, name in enumerate(fn.params):
             ty = fn.param_types[i] if i < len(fn.param_types) else None
@@ -1211,7 +1217,7 @@ class Parser:
                         raise ParseError("'import' is not allowed inside a namespace", t.pos)
 
                     # Allowed at namespace top-level: declarations + const + simple global assignments.
-                    if t.kind == "KW" and t.value in ("function", "struct", "class", "abstract", "final", "interface", "enum", "namespace", "extern", "const"):
+                    if t.kind == "KW" and t.value in ("function", "struct", "class", "binary", "abstract", "final", "interface", "enum", "namespace", "extern", "const"):
                         st2 = self.parse_stmt() if not self.collect_errors else self._parse_stmt_recover(end_type="namespace")
                         if st2 is not None:
                             body.append(st2)
@@ -1590,7 +1596,13 @@ class Parser:
             return self._attach_pos(InterfaceDef(name, methods, bases), start_pos)
 
         # struct / class
-        if t.kind == "KW" and t.value in ("struct", "class", "abstract", "final"):
+        if t.kind == "KW" and t.value in ("struct", "class", "binary", "abstract", "final"):
+            is_binary = t.value == "binary"
+            if is_binary:
+                self.advance()
+                t = self.peek()
+                if t.kind != "KW" or t.value not in ("struct", "class", "abstract", "final"):
+                    raise ParseError("'binary' must precede struct or class", t.pos)
             class_modifier = t.value if t.value in ("abstract", "final") else None
             if class_modifier:
                 self.advance()
@@ -1829,7 +1841,7 @@ class Parser:
             return self._attach_pos(StructDef(
                 name, fields, methods, field_types, field_optional, interfaces,
                 field_defaults=field_defaults, base=base, is_class=is_class,
-                is_abstract=class_modifier == "abstract", is_final=class_modifier == "final",
+                is_abstract=class_modifier == "abstract", is_final=class_modifier == "final", is_binary=is_binary,
                 field_visibility=field_visibility), start_pos)
 
         # enum
@@ -3312,6 +3324,8 @@ def _expand_classes(program: List[Stmt]) -> None:
             base = declarations[base_name]
             if not base.is_class:
                 raise ParseError(f"'{base_name}' is not a class", getattr(st, "_pos", 0))
+            if st.is_binary or base.is_binary:
+                raise ParseError("binary classes cannot participate in inheritance", getattr(st, "_pos", 0))
             if base.is_final:
                 raise ParseError(f"Cannot extend final class '{base_name}'", getattr(st, "_pos", 0))
             expand(base_name)
@@ -3640,6 +3654,9 @@ def _make_class_factories(program: List[Stmt]) -> None:
             types = [st.field_types[i] for i in public_indices]
             optionals = [st.field_optional[i] for i in public_indices]
             defaults = [st.field_defaults[i] for i in public_indices]
+            if st.is_binary:
+                # The raw constructor checks scalar tags and integer width.
+                types = [None] * len(types)
         defaults += [None] * (len(params) - len(defaults))
         minimum = next((i + 1 for i in range(len(params) - 1, -1, -1) if defaults[i] is None), 0)
         maximum = len(params)
@@ -3725,7 +3742,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.19",
+    "MINILANG_VERSION": "1.3.20",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

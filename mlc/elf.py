@@ -11,6 +11,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 from .targets import elf_image_base, elf_interpreter
+from .tools import u32
 from typing import Iterable, Sequence
 
 
@@ -79,6 +80,16 @@ def _normalize_imports(imports: Iterable[DynamicImport | Sequence[object]]) -> l
     return result
 
 
+def _sysv_hash(symbol_count: int) -> bytes:
+    # A one-bucket SysV hash table is compact and valid for any symbol count.
+    chains = [0, *range(2, symbol_count + 1), 0] if symbol_count else [0]
+    return struct.pack('<III', 1, symbol_count + 1, int(symbol_count > 0)) + b''.join(map(u32, chains))
+
+
+def _program_header(kind: int, flags: int, off: int, addr: int, filesz: int, memsz: int, alignment: int) -> bytes:
+    return struct.pack('<IIQQQQQQ', kind, flags, off, addr, addr, filesz, memsz, alignment)
+
+
 def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: int,
                   blob_off: int, target: str = 'linux-x64') -> _DynamicBlob:
     """Build dynamic strings, symbols, relocations and the ``DT_*`` table."""
@@ -115,15 +126,9 @@ def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: in
         symbol_indices[symbol] = index
         blob += struct.pack('<IBBHQQ', string_offsets[symbol], 0x12, 0, 0, 0, 0)
 
-    # A one-bucket SysV hash table is compact and valid for any symbol count.
     align_blob(8)
     hash_off = len(blob)
-    nchain = len(symbols) + 1
-    blob += struct.pack('<II', 1, nchain)
-    blob += struct.pack('<I', 1 if symbols else 0)
-    chains = [0]
-    chains.extend((index + 1 if index < len(symbols) else 0) for index in range(1, len(symbols) + 1))
-    blob += b''.join(struct.pack('<I', value) for value in chains)
+    blob += _sysv_hash(len(symbols))
 
     align_blob(8)
     rela_off = len(blob)
@@ -186,8 +191,7 @@ def build_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int, *, entry_
     )
 
     def ph(kind: int, flags: int, off: int, filesz: int, memsz: int, alignment: int = 0x1000) -> bytes:
-        return struct.pack('<IIQQQQQQ', kind, flags, off, layout.base + off,
-                           layout.base + off, filesz, memsz, alignment)
+        return _program_header(kind, flags, off, layout.base + off, filesz, memsz, alignment)
 
     headers = bytearray(ehdr)
     if dynamic_info is not None:
@@ -270,3 +274,55 @@ def build_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int, *, entry_
         struct.pack_into('<Q', out, 40, shoff)
         struct.pack_into('<HHH', out, 58, 64, len(names), indices['.shstrtab'])
     return bytes(out)
+
+
+def build_shared_elf64(text: bytes, name: str, exports: list[tuple[str, int, int]]) -> bytes:
+    """Build a dependency-free SysV ELF64 shared object for Linux and MinUX."""
+    page = 0x1000
+    text_off = page
+    strings_off = _align(text_off + len(text), page)
+    strings = bytearray(b'\0' + name.encode('ascii') + b'\0')
+    symbols = bytearray(24)
+    for symbol, offset, size in exports:
+        symbols += struct.pack('<IBBHQQ', len(strings), 0x12, 0, 1, text_off + offset, size)
+        strings += symbol.encode('ascii') + b'\0'
+    symbols_off = _align(strings_off + len(strings), 8)
+    hash_table = _sysv_hash(len(exports))
+    hash_off = symbols_off + len(symbols)
+    dynamic_off = _align(hash_off + len(hash_table), page)
+    tags = [(4, hash_off), (5, strings_off), (6, symbols_off), (10, len(strings)),
+            (11, 24), (14, 1), (0, 0)]  # HASH, STRTAB, SYMTAB, STRSZ, SYMENT, SONAME, NULL
+    dynamic = b''.join(struct.pack('<QQ', *entry) for entry in tags)
+
+    section_names = b'\0.text\0.dynstr\0.dynsym\0.hash\0.dynamic\0.shstrtab\0'
+    section_names_off = dynamic_off + len(dynamic)
+    sections_off = _align(section_names_off + len(section_names), 8)
+
+    def section(label: bytes, kind: int, flags: int, off: int, size: int, align: int,
+                link: int = 0, info: int = 0, entsize: int = 0) -> bytes:
+        return struct.pack('<IIQQQQIIQQ', section_names.index(label + b'\0'), kind, flags,
+                           off if flags else 0, off, size, link, info, align, entsize)
+
+    sections = (bytes(64) + section(b'.text', 1, 6, text_off, len(text), 1)
+                + section(b'.dynstr', 3, 2, strings_off, len(strings), 1)
+                + section(b'.dynsym', 11, 2, symbols_off, len(symbols), 8, 2, 1, 24)
+                + section(b'.hash', 5, 2, hash_off, len(hash_table), 4, 3, 0, 4)
+                + section(b'.dynamic', 6, 3, dynamic_off, len(dynamic), 8, 2, 0, 16)
+                + section(b'.shstrtab', 3, 0, section_names_off, len(section_names), 1))
+    segments = [
+        (1, 4, 0, page, page), (1, 5, text_off, len(text), page),
+        (1, 4, strings_off, hash_off + len(hash_table) - strings_off, page),
+        (1, 6, dynamic_off, len(dynamic), page), (2, 6, dynamic_off, len(dynamic), 8),
+        (0x6474E551, 6, 0, 0, 16),  # PT_GNU_STACK
+    ]
+    ident = b'\x7fELF' + bytes((2, 1, 1)) + bytes(9)
+    header = ident + struct.pack('<HHIQQQIHHHHHH', 3, 62, 1, 0, 64, sections_off, 0,
+                                 64, 56, len(segments), 64, 7, 6)
+    header += b''.join(_program_header(kind, flags, off, off, size, size, alignment)
+                       for kind, flags, off, size, alignment in segments)
+    image = bytearray(sections_off + len(sections))
+    for offset, content in ((0, header), (text_off, text), (strings_off, strings),
+                            (symbols_off, symbols), (hash_off, hash_table), (dynamic_off, dynamic),
+                            (section_names_off, section_names), (sections_off, sections)):
+        image[offset:offset + len(content)] = content
+    return bytes(image)

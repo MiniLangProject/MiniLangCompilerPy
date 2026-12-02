@@ -195,7 +195,7 @@ def normalize_code_for_tokenizer(code: str) -> str:
     return "".join(out)
 
 
-def parse_program(minilang_mod: Any, input_path: str) -> tuple[str, Any]:
+def parse_program(minilang_mod: Any, input_path: str, *, apply_function_contracts: bool = True) -> tuple[str, Any]:
     """Parse a MiniLang source file into an AST.
 
     Args:
@@ -269,8 +269,11 @@ def parse_program(minilang_mod: Any, input_path: str) -> tuple[str, Any]:
 
     # Current signature: Parser(tokens, source, filename)
     try:
+        if not apply_function_contracts:
+            parser = minilang_mod.Parser(cached_tokens(), code, input_path, apply_function_contracts=False)
+            return code, parser.parse_program()
         try:
-            program = minilang_mod.Parser(cached_tokens(), code, input_path, ).parse_program()
+            program = minilang_mod.Parser(cached_tokens(), code, input_path).parse_program()
         except TypeError:
             # Legacy signature: Parser(tokens)
             program = minilang_mod.Parser(cached_tokens()).parse_program()

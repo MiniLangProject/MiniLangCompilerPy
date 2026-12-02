@@ -4235,10 +4235,16 @@ class CodegenExpr:
         done = f"icall_field_guards_done_{lid}"
         a.mov_r32_membase_disp('r10d', 'r11', 8)
         for sid, _ in contracts:
+            if any(layout.get('binary') and self.struct_id.get(name) == sid
+                   for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()):
+                continue
             a.cmp_r32_imm('r10d', sid)
             a.jcc('e', f"icall_field_guards_{lid}_{sid}")
         a.jmp(done)
         for sid, entries in contracts:
+            if any(layout.get('binary') and self.struct_id.get(name) == sid
+                   for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()):
+                continue
             a.mark(f"icall_field_guards_{lid}_{sid}")
             for index, typ, optional in entries:
                 value = ml.DeferredCapture(base + (index + 1) * 8)
@@ -4422,6 +4428,147 @@ class CodegenExpr:
         a.mark(l_done)
         a.shl_rax_imm8(3)
         a.or_rax_imm8(TAG_BOOL)
+
+    def _binary_field_layout(self, name: str, field: str):
+        layout = (getattr(self, 'extern_structs', {}) or {}).get(name)
+        if not layout or not layout.get('binary') or field not in layout['fields']:
+            return None
+        index = layout['fields'].index(field)
+        return str(layout['types'][index]).lower(), 8 + int(layout['offsets'][index])
+
+    def _emit_binary_zero_payload(self, base: str, size: int) -> None:
+        # fn_alloc may reuse a dirty block. Clear fields and padding before
+        # any store so raw pointers and snapshots never expose old heap bytes.
+        for offset in range(0, (int(size) + 7) & ~7, 8):
+            self.asm.mov_membase_disp_imm32(base, 8 + offset, 0, qword=True)
+
+    def _emit_binary_field_load(self, typ: str, base: str, disp: int) -> None:
+        a = self.asm
+        if typ in ('bytes', 'string', 'array') or typ.startswith('array<'):
+            a.mov_r64_membase_disp('rax', base, disp)
+            return
+        if typ == 'f32':
+            a.movss_xmm_membase_disp('xmm0', base, disp)
+            a.cvtss2sd_xmm_xmm('xmm0', 'xmm0')
+            self.emit_force_xmm0_to_float_value()
+            return
+        if typ == 'f64':
+            a.movsd_xmm_membase_disp('xmm0', base, disp)
+            self.emit_force_xmm0_to_float_value()
+            return
+        bits = int(typ[1:])
+        if bits == 8:
+            a.mov_r8_membase_disp('al', base, disp)
+            a.movzx_eax_al()
+        elif bits == 16:
+            a.mov_r16_membase_disp('eax', base, disp)
+            a.and_r64_imm('rax', 0xffff)
+        elif bits == 32:
+            a.mov_r32_membase_disp('eax', base, disp)
+        else:
+            a.mov_r64_membase_disp('rax', base, disp)
+        if typ[0] == 'i' and bits < 64:
+            a.shl_rax_imm8(64 - bits)
+            a.sar_rax_imm8(64 - bits)
+        a.shl_rax_imm8(3)
+        a.or_rax_imm8(TAG_INT)
+
+    def _emit_binary_field_store(self, typ: str, base: str, disp: int,
+                                 failure: str = '') -> None:
+        """Store tagged RAX in a fixed-width field. Caller checks the value type."""
+        a = self.asm
+        if typ in ('bytes', 'string', 'array') or typ.startswith('array<'):
+            fail = f'binary_ref_fail_{self.new_label_id()}'
+            done = f'binary_ref_done_{self.new_label_id()}'
+            a.mov_r64_r64('r10', 'rax')
+            a.and_r64_imm('r10', 7)
+            a.cmp_r64_imm('r10', TAG_PTR)
+            a.jcc('ne', fail)
+            a.test_r64_r64('rax', 'rax')
+            a.jcc('e', fail)
+            a.mov_r32_membase_disp('r10d', 'rax', 0)
+            array_code = self.ml.typed_array_code(typ)
+            if not array_code:
+                a.and_r64_imm('r10', 255)
+            kinds = ((OBJ_BYTES,) if typ == 'bytes' else
+                     (OBJ_STRING,) if typ == 'string' else
+                     (OBJ_ARRAY, OBJ_ARRAY_IMM) if typ == 'array' else
+                     (self._typed_array_header(array_code),))
+            good = f'binary_ref_good_{self.new_label_id()}'
+            for kind in kinds:
+                a.cmp_r32_imm('r10d', kind)
+                a.jcc('e', good)
+            a.jmp(fail)
+            a.mark(good)
+            a.mov_membase_disp_r64(base, disp, 'rax')
+            a.jmp(done)
+            a.mark(fail)
+            self._emit_make_error_const(ERR_EXTERN_CONVERSION, f'Binary field requires {typ}')
+            if failure:
+                a.jmp(failure)
+            else:
+                self._emit_auto_errprop()
+            a.mark(done)
+            return
+        if typ in ('f32', 'f64'):
+            fail = f'binary_float_fail_{self.new_label_id()}'
+            done = f'binary_float_done_{self.new_label_id()}'
+            self.emit_to_double_xmm(0, fail)
+            if typ == 'f32':
+                a.cvtsd2ss_xmm_xmm('xmm0', 'xmm0')
+                a.movss_membase_disp_xmm(base, disp, 'xmm0')
+            else:
+                a.movsd_membase_disp_xmm(base, disp, 'xmm0')
+            a.jmp(done)
+            a.mark(fail)
+            self._emit_make_error_const(ERR_EXTERN_CONVERSION, 'Binary field requires a number')
+            if failure:
+                a.jmp(failure)
+            else:
+                self._emit_auto_errprop()
+            a.mark(done)
+            return
+        bits = int(typ[1:])
+        fail = f'binary_int_fail_{self.new_label_id()}'
+        done = f'binary_int_done_{self.new_label_id()}'
+        a.mov_r64_r64('r10', 'rax')
+        a.and_r64_imm('r10', 7)
+        a.cmp_r64_imm('r10', TAG_INT)
+        a.jcc('ne', fail)
+        a.sar_rax_imm8(3)
+        if bits < 64:
+            if typ[0] == 'u':
+                a.cmp_r64_imm('rax', 0)
+                a.jcc('l', fail)
+                a.mov_r64_r64('r10', 'rax')
+                a.shr_r64_imm8('r10', bits)
+                a.cmp_r64_imm('r10', 0)
+                a.jcc('ne', fail)
+            else:
+                a.mov_r64_r64('r10', 'rax')
+                a.shl_r64_imm8('r10', 64 - bits)
+                a.sar_r64_imm8('r10', 64 - bits)
+                a.cmp_r64_r64('r10', 'rax')
+                a.jcc('ne', fail)
+        elif typ[0] == 'u':
+            a.cmp_r64_imm('rax', 0)
+            a.jcc('l', fail)
+        if bits == 8:
+            a.mov_membase_disp_r8(base, disp, 'al')
+        elif bits == 16:
+            a.mov_membase_disp_r16(base, disp, 'eax')
+        elif bits == 32:
+            a.mov_membase_disp_r32(base, disp, 'eax')
+        else:
+            a.mov_membase_disp_r64(base, disp, 'rax')
+        a.jmp(done)
+        a.mark(fail)
+        self._emit_make_error_const(ERR_EXTERN_CONVERSION, f'Value does not fit binary {typ} field')
+        if failure:
+            a.jmp(failure)
+        else:
+            self._emit_auto_errprop()
+        a.mark(done)
 
     def emit_expr(self, e: Any, *, allow_float_box_elision: bool = True,
                   allow_float_tree_elision: bool = True) -> None:
@@ -4978,7 +5125,11 @@ class CodegenExpr:
                     a.mark(f'struct_member_fast_{self.new_label_id()}')
                     self.emit_expr(tgt)
                     field_index = fields_fast.index(field_fast)
-                    a.mov_r64_membase_disp('rax', 'rax', 8 + field_index * 8)
+                    binary_field = self._binary_field_layout(struct_qname, field_fast)
+                    if binary_field:
+                        self._emit_binary_field_load(binary_field[0], 'rax', binary_field[1])
+                    else:
+                        a.mov_r64_membase_disp('rax', 'rax', 8 + field_index * 8)
                     return
                 methods_fast = ((getattr(self, 'struct_methods', {}) or {}).get(struct_qname, {}) or {})
                 if isinstance(fields_fast, list) and field_fast not in methods_fast:
@@ -5018,6 +5169,22 @@ class CodegenExpr:
             self.emit_struct_field_index_dispatch(field, 'edx', 'ecx', l_ok, l_fail, tag=f"memb_{fid}")
 
             a.mark(l_ok)
+            binary_arms = []
+            for binary_name, binary_layout in (getattr(self, 'extern_structs', {}) or {}).items():
+                if binary_layout.get('binary') and field in binary_layout['fields']:
+                    binary_arms.append((self.struct_id.get(binary_name, -1),
+                                        self._binary_field_layout(binary_name, field)))
+            if binary_arms:
+                normal = f'memb_normal_{fid}'
+                for sid, _ in binary_arms:
+                    a.cmp_r32_imm('edx', sid)
+                    a.jcc('e', f'memb_binary_{fid}_{sid}')
+                a.jmp(normal)
+                for sid, field_layout in binary_arms:
+                    a.mark(f'memb_binary_{fid}_{sid}')
+                    self._emit_binary_field_load(field_layout[0], 'r11', field_layout[1])
+                    a.jmp(l_done)
+                a.mark(normal)
             # value at [r11 + rcx*8 + 8]
             a.mov_r64_mem_bis("rax", "r11", "rcx", 8, 8)
             a.jmp(l_done)
@@ -8508,6 +8675,84 @@ class CodegenExpr:
                 setattr(self, '_errprop_suppression', old_sup)
                 return
 
+            if callee_name in ('nativeIsBinaryStruct', 'nativeBinaryPtr',
+                               'nativeBinarySize', 'nativeBinaryOffset', 'nativeBinaryRefOffset'):
+                is_offset = callee_name == 'nativeBinaryOffset'
+                is_ref_offset = callee_name == 'nativeBinaryRefOffset'
+                two_args = is_offset or is_ref_offset
+                if len(e.args) != (2 if two_args else 1):
+                    raise self.error(f'{callee_name}() expects {2 if two_args else 1} argument(s)', e)
+                field_name = None
+                if is_offset:
+                    if not isinstance(e.args[1], ml.Str):
+                        raise self.error('nativeBinaryOffset() requires a literal field name', e)
+                    field_name = e.args[1].value
+                self.emit_expr(e.args[0])
+                if is_ref_offset:
+                    obj_off = self.alloc_expr_temps(8)
+                    a.mov_rsp_disp32_rax(obj_off)
+                    self.emit_expr(e.args[1])
+                    a.mov_r64_r64('r13', 'rax')
+                    a.mov_r64_membase_disp('rax', 'rsp', obj_off)
+                    self.free_expr_temps(8)
+                lid = self.new_label_id()
+                miss = f'binary_native_miss_{lid}'
+                done = f'binary_native_done_{lid}'
+                if is_ref_offset:
+                    a.mov_r64_r64('r10', 'r13')
+                    a.and_r64_imm('r10', 7)
+                    a.cmp_r64_imm('r10', TAG_INT)
+                    a.jcc('ne', miss)
+                    a.sar_r64_imm8('r13', 3)
+                a.mov_r64_r64('r11', 'rax')
+                a.and_r64_imm('r11', 7)
+                a.cmp_r64_imm('r11', TAG_PTR)
+                a.jcc('ne', miss)
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', miss)
+                a.mov_r32_membase_disp('r11d', 'rax', 0)
+                a.cmp_r32_imm('r11d', OBJ_STRUCT)
+                a.jcc('ne', miss)
+                a.mov_r32_membase_disp('r11d', 'rax', 4)
+                for name, layout in (getattr(self, 'extern_structs', {}) or {}).items():
+                    if not layout.get('binary') or (is_offset and field_name not in layout['fields']):
+                        continue
+                    sid = self.struct_id.get(name)
+                    if sid is None:
+                        continue
+                    a.cmp_r32_imm('r11d', sid)
+                    arm = f'binary_native_arm_{lid}_{sid}'
+                    a.jcc('e', arm)
+                    # The matched arm follows a jump over its body.
+                    skip = f'binary_native_next_{lid}_{sid}'
+                    a.jmp(skip)
+                    a.mark(arm)
+                    if callee_name == 'nativeIsBinaryStruct':
+                        a.mov_rax_imm64(enc_bool(True))
+                    elif callee_name == 'nativeBinaryPtr':
+                        a.add_rax_imm8(8)
+                        a.shl_rax_imm8(3)
+                        a.or_rax_imm8(TAG_INT)
+                    elif is_ref_offset:
+                        ref_offsets = [offset for field_type, offset in zip(layout['types'], layout['offsets'])
+                                       if str(field_type).lower() in ('bytes', 'string', 'array') or str(field_type).lower().startswith('array<')]
+                        for ref_index, offset in enumerate(ref_offsets):
+                            a.cmp_r64_imm('r13', ref_index)
+                            a.jcc('ne', f'binary_native_ref_next_{lid}_{sid}_{ref_index}')
+                            a.mov_rax_imm64(enc_int(int(offset)))
+                            a.jmp(done)
+                            a.mark(f'binary_native_ref_next_{lid}_{sid}_{ref_index}')
+                        a.jmp(miss)
+                    else:
+                        result = int(layout['size']) if not is_offset else int(layout['offsets'][layout['fields'].index(field_name)])
+                        a.mov_rax_imm64(enc_int(result))
+                    a.jmp(done)
+                    a.mark(skip)
+                a.mark(miss)
+                a.mov_rax_imm64(enc_bool(False) if callee_name == 'nativeIsBinaryStruct' else enc_int(-1 if two_args else 0))
+                a.mark(done)
+                return
+
             # Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
             if callee_name == 'nativeBytesPtr':
                 if len(e.args) != 1:
@@ -8703,6 +8948,15 @@ class CodegenExpr:
                 a.call('fn_heap_bytes_used')
                 return
 
+            # Internal region-copy bounds for managed object pointers.
+            if callee_name in ('nativeHeapBase', 'nativeHeapFrontier'):
+                if len(e.args) != 0:
+                    raise self.error(f'{callee_name}() expects 0 arguments', e)
+                a.mov_rax_rip_qword('heap_base' if callee_name == 'nativeHeapBase' else 'heap_ptr')
+                a.shl_rax_imm8(3)
+                a.or_rax_imm8(TAG_INT)
+                return
+
             # Builtin heap_free_bytes()
             if callee_name == 'heap_free_bytes' and len(e.args) == 0:
                 a.call('fn_heap_free_bytes')
@@ -8837,7 +9091,10 @@ class CodegenExpr:
                         completed.append(self._declared_default_expr(default, sname + '.__default__'))
                     e.args = completed
 
-                size = 8 + n * 8
+                binary_layout = (getattr(self, 'extern_structs', {}) or {}).get(sname)
+                if binary_layout and not binary_layout.get('binary'):
+                    binary_layout = None
+                size = 8 + (int(binary_layout['size']) if binary_layout else n * 8)
                 a.mov_rcx_imm32(size)
                 a.call('fn_alloc')
 
@@ -8850,12 +9107,20 @@ class CodegenExpr:
                 a.mov_membase_disp_imm32("r11", 0, OBJ_STRUCT, qword=False)
                 sid = self.struct_id.get(sname, 0)
                 a.mov_membase_disp_imm32("r11", 4, sid, qword=False)
+                if binary_layout:
+                    self._emit_binary_zero_payload('r11', int(binary_layout['size']))
 
                 field_contracts = self.struct_field_types.get(sname, [])
                 field_failure = (f"struct_fields_done_{self.new_label_id()}"
-                                 if any(ty for ty, _ in field_contracts) else '')
+                                 if binary_layout or any(ty for ty, _ in field_contracts) else '')
                 # fill fields in order
                 for i, arg in enumerate(e.args):
+                    if binary_layout:
+                        self.emit_expr(arg)
+                        a.mov_r64_membase_disp('r11', 'rsp', base_off)
+                        self._emit_binary_field_store(str(binary_layout['types'][i]).lower(),
+                                                      'r11', 8 + int(binary_layout['offsets'][i]), field_failure)
+                        continue
                     if i < len(field_contracts) and field_contracts[i][0]:
                         field_ty, field_optional = field_contracts[i]
                         guarded_arg = ml.TypeGuard(arg, str(field_ty), bool(field_optional), 2)
@@ -9267,6 +9532,32 @@ class CodegenExpr:
 
             # The type object selected at runtime owns the field contracts.
             self._emit_indirect_struct_guards(nargs, base, l_done, e)
+            binary_indirect = [(self.struct_id.get(name), layout)
+                               for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()
+                               if layout.get('binary') and len(layout['fields']) == nargs
+                               and name in self.struct_id]
+            if binary_indirect:
+                regular_indirect = f'icall_stt_regular_{self.new_label_id()}'
+                a.mov_r64_membase_disp('r11', 'rsp', base)
+                a.mov_r32_membase_disp('r10d', 'r11', 8)
+                for sid, _ in binary_indirect:
+                    a.cmp_r32_imm('r10d', sid)
+                    a.jcc('e', f'icall_binary_{sid}_{regular_indirect}')
+                a.jmp(regular_indirect)
+                for sid, layout in binary_indirect:
+                    a.mark(f'icall_binary_{sid}_{regular_indirect}')
+                    a.mov_rcx_imm32(8 + int(layout['size']))
+                    a.call('fn_alloc')
+                    a.mov_r64_r64('r12', 'rax')
+                    a.mov_membase_disp_imm32('r12', 0, OBJ_STRUCT, qword=False)
+                    a.mov_membase_disp_imm32('r12', 4, sid, qword=False)
+                    self._emit_binary_zero_payload('r12', int(layout['size']))
+                    for i, typ in enumerate(layout['types']):
+                        a.mov_r64_membase_disp('rax', 'rsp', base + (i + 1) * 8)
+                        self._emit_binary_field_store(str(typ).lower(), 'r12', 8 + int(layout['offsets'][i]), l_done)
+                    a.mov_r64_r64('rax', 'r12')
+                    a.jmp(l_done)
+                a.mark(regular_indirect)
             # Allocate struct instance (payload 8 + nargs * 8 bytes)
             a.mov_rcx_imm32(8 + nargs * 8)
             a.call("fn_alloc")

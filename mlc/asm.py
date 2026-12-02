@@ -1330,6 +1330,16 @@ class Asm:
         b = self._rid_any(base)
         self._emit_mem_instruction(b'\x89', s, b, disp, w=0)
 
+    def mov_r16_membase_disp(self, dst: str, base: str, disp: int = 0) -> None:
+        d = self._rid_any(dst)
+        b = self._rid_any(base)
+        self._emit_mem_instruction(b'\x8b', d, b, disp, w=0, prefix=b'\x66')
+
+    def mov_membase_disp_r16(self, base: str, disp: int, src: str) -> None:
+        s = self._rid_any(src)
+        b = self._rid_any(base)
+        self._emit_mem_instruction(b'\x89', s, b, disp, w=0, prefix=b'\x66')
+
     def lock_cmpxchg_membase_disp_r32(self, base: str, disp: int, src: str) -> None:
         """Atomically compare EAX with dword [base+disp] and exchange from src."""
         s = self._rid_any(src)
@@ -2528,6 +2538,16 @@ class Asm:
         s = self.XMM[src]
         b = self._rid_any(base)
         self._emit_mem_instruction(b'\x0f\x11', s, b, disp, w=0, prefix=b'\xf2')
+
+    def movss_xmm_membase_disp(self, dst: str, base: str, disp: int = 0) -> None:
+        d = self.XMM[dst]
+        b = self._rid_any(base)
+        self._emit_mem_instruction(b'\x0f\x10', d, b, disp, w=0, prefix=b'\xf3')
+
+    def movss_membase_disp_xmm(self, base: str, disp: int, src: str) -> None:
+        s = self.XMM[src]
+        b = self._rid_any(base)
+        self._emit_mem_instruction(b'\x0f\x11', s, b, disp, w=0, prefix=b'\xf3')
 
     def addsd_xmm_xmm(self, dst: str, src: str) -> None:
         """Emit `ADDSD` instruction helper.

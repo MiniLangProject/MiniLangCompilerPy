@@ -45,6 +45,9 @@ class PEBuilder:
         self.entry_rva: int = 0
         self.import_rva: int = 0
         self.import_size: int = 0
+        self.is_dll = False
+        self.export_rva = self.export_size = 0
+        self.reloc_rva = self.reloc_size = 0
         self.debug_rva = self.debug_size = 0
         # PE Optional Header Subsystem:
         #   2 = IMAGE_SUBSYSTEM_WINDOWS_GUI
@@ -109,6 +112,7 @@ class PEBuilder:
         # COFF
         machine = 0x8664
         num_sections = len(self.sections)
+        characteristics = 0x2022 if self.is_dll else 0x0022
         long_names = bytearray(b'\0\0\0\0')
         section_name_fields: dict[str, bytes] = {}
         for section in self.sections:
@@ -124,7 +128,7 @@ class PEBuilder:
                 section_name_fields[section.name] = field.ljust(8, b'\0')
         symbol_table_offset = (max((s.raw_addr + s.raw_size for s in self.sections), default=0)
                                if len(long_names) > 4 else 0)
-        pe += struct.pack('<HHIIIHH', machine, num_sections, 0, symbol_table_offset, 0, 0xF0, 0x0022)
+        pe += struct.pack('<HHIIIHH', machine, num_sections, 0, symbol_table_offset, 0, 0xF0, characteristics)
 
         # Optional header (PE32+)
         magic = 0x20B
@@ -159,6 +163,8 @@ class PEBuilder:
 
         subsystem = int(getattr(self, "subsystem", 3) or 3)
         dll_chars = 0x0100 | 0x8000  # NX_COMPAT | TERMINAL_SERVER_AWARE
+        if self.is_dll:
+            dll_chars |= 0x0040  # DYNAMIC_BASE
 
         opt = bytearray()
         opt += struct.pack('<HBB', magic, major_linker, minor_linker)
@@ -185,7 +191,9 @@ class PEBuilder:
 
         # Data directories
         dirs = [(0, 0)] * 16
+        dirs[0] = (self.export_rva, self.export_size)
         dirs[1] = (self.import_rva, self.import_size)
+        dirs[5] = (self.reloc_rva, self.reloc_size)
         dirs[6] = (self.debug_rva, self.debug_size)
         for rva, sz in dirs:
             opt += u32(rva)
@@ -239,6 +247,39 @@ class PEBuilder:
 
 KERNEL32 = 'kernel32.dll'
 MSVCRT = 'msvcrt.dll'
+
+
+def _exports(name: str, exports: list[tuple[str, int, int]], text_rva: int, base_rva: int) -> bytes:
+    count = len(exports)
+    funcs, names, ordinals = 40, 40 + 4 * count, 40 + 8 * count
+    strings_off = 40 + 10 * count
+    strings = bytearray(name.encode('ascii') + b'\0')
+    func_table, name_table, ordinal_table = bytearray(), bytearray(), bytearray()
+    for ordinal, (symbol, offset, _) in enumerate(sorted(exports)):
+        func_table += u32(text_rva + offset)
+        name_table += u32(base_rva + strings_off + len(strings))
+        ordinal_table += u16(ordinal)
+        strings += symbol.encode('ascii') + b'\0'
+    directory = struct.pack('<IIHHIIIIIII', 0, 0, 0, 0, base_rva + strings_off, 1,
+                            count, count, base_rva + funcs, base_rva + names, base_rva + ordinals)
+    return directory + func_table + name_table + ordinal_table + strings
+
+
+def build_dll(text: bytes, name: str, exports: list[tuple[str, int, int]]) -> bytes:
+    """Build a relocatable PE DLL containing only position-independent leaf functions."""
+    pe = PEBuilder()
+    pe.is_dll = True
+    pe.image_base = 0x180000000
+    code = pe.add_section('.text', text, 0x60000020)
+    edata = pe.add_section('.edata', _exports(name, exports, 0, 0), 0x40000040)
+    # An ABSOLUTE-only relocation block allows rebasing without fixing up any addresses.
+    reloc = pe.add_section('.reloc', struct.pack('<IIHH', 0, 12, 0, 0), 0x42000040)
+    pe.layout()
+    edata.data[:] = _exports(name, exports, code.virt_addr, edata.virt_addr)
+    reloc.data[:4] = u32(code.virt_addr)
+    pe.export_rva, pe.export_size = edata.virt_addr, len(edata.data)
+    pe.reloc_rva, pe.reloc_size = reloc.virt_addr, len(reloc.data)
+    return pe.build()
 
 
 def build_idata(imports: Dict[str, List[str]], base_rva: int) -> Tuple[bytes, int, int, Dict[Tuple[str, str], int]]:

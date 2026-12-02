@@ -1,0 +1,1121 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Named, bulk-released storage for MiniLang values and binary assets.
+package std.memory
+
+import std.ds.hashmap as hm
+import std.ds.list as lists
+import std.io.file as fileio
+import std.bytes as by
+
+const DEFAULT_BLOCK_BYTES = 1048576
+const MAX_BLOCK_BYTES = 16777216
+const MAX_SNAPSHOT_ASSET_BYTES = 1073741824
+const SNAPSHOT_CHUNK_BYTES = 1048576
+
+#if TARGET_OS == "windows"
+extern function _reserve(address as ptr, size as u64, allocationType as u32, protect as u32) from "kernel32.dll" symbol "VirtualAlloc" returns ptr
+extern function _release(address as ptr, size as u64, freeType as u32) from "kernel32.dll" symbol "VirtualFree" returns bool
+extern function _protect(address as ptr, size as u64, protection as u32, oldProtection as bytes) from "kernel32.dll" symbol "VirtualProtect" returns bool
+extern function _copy(destination as ptr, source as bytes, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _seekFile(handle as ptr, distance as i64, newPosition as ptr, method as u32) from "kernel32.dll" symbol "SetFilePointerEx" returns bool
+extern function _readFile(handle as ptr, output as ptr, count as u32, actual as bytes, overlapped as ptr) from "kernel32.dll" symbol "ReadFile" returns bool
+#elif TARGET_OS == "minux"
+extern function _reserve(size as u64) from "libc.so.1" symbol "malloc" returns ptr
+extern function _release(address as ptr) from "libc.so.1" symbol "free" returns void
+extern function _copy(destination as ptr, source as bytes, count as u64) from "libc.so.1" symbol "memmove" returns ptr
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memmove" returns ptr
+extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pread" returns i64
+#else
+extern function _reserve(address as ptr, size as u64, protection as i32, flags as i32, file as i32, offset as i64) from "libc.so.6" symbol "mmap" returns ptr
+extern function _release(address as ptr, size as u64) from "libc.so.6" symbol "munmap" returns i32
+extern function _protect(address as ptr, size as u64, protection as i32) from "libc.so.6" symbol "mprotect" returns i32
+extern function _copy(destination as ptr, source as bytes, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "libc.so.6" symbol "pread" returns i64
+#endif
+
+struct Block
+  address
+  capacity
+  used
+end struct
+
+/// A view into a Space. The address is invalid after Space.close().
+struct Blob
+  space
+  address
+  size
+
+  function len()
+    return this.size
+  end function
+
+  /// Copy a range to an ordinary MiniLang bytes object.
+  function read(offset, count)
+    return std.memory.readBlob(this, offset, count)
+  end function
+
+  function toBytes()
+    return this.read(0, this.size)
+  end function
+
+  /// Native payload address for APIs that accept ptr. Caller owns its lifetime.
+  function nativePtr()
+    if this.space.closed then return 0 end if
+    return this.address
+  end function
+end struct
+
+/// A named group of values with stable addresses and bulk release.
+struct Space
+  name
+  blocks
+  index
+  names
+  objectInfo
+  nextBlockBytes
+  bytesUsed
+  bytesReserved
+  sealed
+  closed
+
+  static function new(name)
+    return std.memory.create(name)
+  end function
+
+  static function withCapacity(name, minimumBytes)
+    return std.memory.createWithCapacity(name, minimumBytes)
+  end function
+
+  static function fromFile(path)
+    return std.memory.fromFile(path)
+  end function
+
+  function addBytes(name, data)
+    return std.memory.addBytes(this, name, data)
+  end function
+
+  function addBlob(name, data)
+    return std.memory.addBlob(this, name, data)
+  end function
+
+  /// Clone a supported MiniLang value graph into this space.
+  function add(name, value)
+    return std.memory.add(this, name, value)
+  end function
+
+  /// Build a value and then clone its graph into this space.
+  function load(name, loader)
+    return std.memory.load(this, name, loader)
+  end function
+
+  function loadBytes(name, path)
+    return std.memory.loadBytes(this, name, path)
+  end function
+
+  function loadBlob(name, path)
+    return std.memory.loadBlob(this, name, path)
+  end function
+
+  function get(name)
+    return std.memory.asset(this, name)
+  end function
+
+  function has(name)
+    return std.memory.has(this, name)
+  end function
+
+  function remove(name)
+    return std.memory.remove(this, name)
+  end function
+
+  /// Reject further writes and protect completed OS memory mappings.
+  function seal()
+    return std.memory.seal(this)
+  end function
+
+  function save(path)
+    return std.memory.save(this, path)
+  end function
+
+  /// Release every native block and remove the global name.
+  function close()
+    return std.memory.close(this)
+  end function
+end struct
+
+// Imported module globals must have constexpr initializers.
+_spaces = void
+
+function synchronized create(name)
+  return createWithCapacity(name, DEFAULT_BLOCK_BYTES)
+end function
+
+function synchronized createWithCapacity(name, minimumBytes)
+  global _spaces
+  if typeof(name) != "string" or len(name) == 0 then return error(1, "std.memory: invalid space name") end if
+  if typeof(minimumBytes) != "int" or minimumBytes < 1 or minimumBytes > MAX_SNAPSHOT_ASSET_BYTES then return error(1, "std.memory: invalid initial capacity") end if
+  if _spaces == void then _spaces = hm.HashMap.new() end if
+  if _spaces.has(name) then return error(1, "std.memory: duplicate space name") end if
+  capacity = ((minimumBytes + 4095) div 4096) * 4096
+  space = Space(name, lists.List.new(), hm.HashMap.new(), lists.List.new(), hm.HashMap.new(), capacity, 0, 0, false, false)
+  _spaces.set(name, space)
+  return space
+end function
+
+/// Find a live space by name, or return void.
+function synchronized get(name)
+  if _spaces == void then return end if
+  return _spaces.get(name)
+end function
+
+function synchronized asset(space, name)
+  if not (space is Space) or space.closed then return end if
+  return space.index.get(name)
+end function
+
+function synchronized has(space, name)
+  if not (space is Space) or space.closed then return false end if
+  return space.index.has(name)
+end function
+
+/// Remove a name. Storage is retained until close(), as with an arena.
+function synchronized remove(space, name)
+  if not (space is Space) or space.closed or space.sealed then return false end if
+  if not space.index.remove(name) then return false end if
+  if space.names.len() > 0 then
+    for i = 0 to space.names.len() - 1
+      if space.names.get(i) == name then space.names.removeAt(i); return true end if
+    end for
+  end if
+  return true
+end function
+
+function synchronized readBlob(blob, offset, count)
+  if blob.space.closed then return error(1, "std.memory: space is closed") end if
+  if typeof(offset) != "int" or typeof(count) != "int" or offset < 0 or count < 0 or offset > blob.size or count > blob.size - offset then
+    return error(1, "std.memory: invalid blob range")
+  end if
+  output = bytes(count, 0)
+  if count > 0 then _copyNative(nativeBytesPtr(output), blob.address + offset, count) end if
+  return output
+end function
+
+function _allocate(size)
+#if TARGET_OS == "windows"
+  return _reserve(0, size, 0x3000, 0x04)
+#elif TARGET_OS == "minux"
+  return _reserve(size)
+#else
+  return _reserve(0, size, 3, 0x22, -1, 0)
+#endif
+end function
+
+function _free(address, size)
+#if TARGET_OS == "windows"
+  return _release(address, 0, 0x8000)
+#elif TARGET_OS == "minux"
+  _release(address)
+  return true
+#else
+  return _release(address, size) == 0
+#endif
+end function
+
+function _readOnly(address, size)
+#if TARGET_OS == "windows"
+  previous = bytes(4, 0)
+  return _protect(address, size, 0x02, previous)
+#elif TARGET_OS == "minux"
+  // MinUX currently provides a logical seal; its libc snapshot allocator is malloc.
+  return true
+#else
+  return _protect(address, size, 1) == 0
+#endif
+end function
+
+function _take(space, size)
+  if size == 0 then return 0 end if
+  size = ((size + 7) div 8) * 8
+  if space.blocks.len() > 0 then
+    block = space.blocks.last()
+    if size <= block.capacity - block.used then
+      address = block.address + block.used
+      block.used = block.used + size
+      space.bytesUsed = space.bytesUsed + size
+      return address
+    end if
+  end if
+  capacity = space.nextBlockBytes
+  if size > MAX_BLOCK_BYTES and size > capacity then
+    capacity = ((size + 4095) div 4096) * 4096
+  else
+    while capacity < size
+      capacity = capacity * 2
+    end while
+  end if
+  address = _allocate(capacity)
+  if address == 0 or address == -1 then return 0 end if
+  block = Block(address, capacity, size)
+  space.blocks.add(block)
+  space.bytesUsed = space.bytesUsed + size
+  space.bytesReserved = space.bytesReserved + capacity
+  if capacity < MAX_BLOCK_BYTES then
+    space.nextBlockBytes = capacity * 2
+  else
+    space.nextBlockBytes = MAX_BLOCK_BYTES
+  end if
+  return address
+end function
+
+function _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, created)
+  if created != void and created.len() > 0 then
+    for i = 0 to created.len() - 1
+      space.objectInfo.remove(created.get(i))
+    end for
+  end if
+  while space.blocks.len() > blockCount
+    block = space.blocks.pop()
+    _free(block.address, block.capacity)
+  end while
+  if blockCount > 0 then space.blocks.last().used = lastUsed end if
+  space.bytesUsed = bytesUsed
+  space.bytesReserved = bytesReserved
+  space.nextBlockBytes = nextBlockBytes
+end function
+
+function _newBlob(space, name, size)
+  if typeof(name) != "string" or len(name) == 0 or space.index.has(name) then return error(1, "std.memory: invalid or duplicate asset name") end if
+  if typeof(size) != "int" or size < 0 or size > MAX_SNAPSHOT_ASSET_BYTES then return error(1, "std.memory: invalid asset size") end if
+  address = _take(space, size)
+  if size > 0 and address == 0 then return error(1, "std.memory: allocation failed") end if
+  blob = Blob(space, address, size)
+  space.index.set(name, blob)
+  space.names.add(name)
+  return blob
+end function
+
+function _readU32At(address, scratch)
+  _copyNative(nativeBytesPtr(scratch), address, 4)
+  return by.readU32LE(scratch, 0)
+end function
+
+function _readPointerAt(address, scratch)
+  _copyNative(nativeBytesPtr(scratch), address, 8)
+  if (scratch[0] & 7) != 0 then return 0 end if
+  high = by.readU32LE(scratch, 4)
+  // User-mode object addresses fit below 2^48 on current x64 targets.
+  if high > 65535 then return -1 end if
+  return by.readU32LE(scratch, 0) + high * 4294967296
+end function
+
+function _writePointerAt(address, raw, scratch)
+  by.writeU32LE(scratch, 0, raw & 0xFFFFFFFF)
+  by.writeU32LE(scratch, 4, raw >> 32)
+  _copy(address, scratch, 8)
+end function
+
+function _cloneShallow(space, value, heapBase, heapFrontier, memo, pending, roots, scratch, created)
+  raw = nativeRawValue(value)
+  if raw == 0 or (raw & 7) != 0 then return value end if
+  inHeap = raw >= heapBase + 8 and raw < heapFrontier
+  existing = memo.get(raw)
+  if typeof(existing) == "int" then return nativeValueFromRaw(existing) end if
+  if value is Space or value is Blob then return error(1, "std.memory: space metadata cannot be cloned") end if
+  kind = _readU32At(raw, scratch) & 255
+  payload = 0
+  if kind == 1 then
+    payload = 9 + _readU32At(raw + 4, scratch)
+  else
+    if kind == 2 or kind == 13 then
+      count = _readU32At(raw + 4, scratch)
+      if count > 134217727 then return error(1, "std.memory: array is too large") end if
+      payload = 8 + count * 8
+    else
+      if kind == 4 then
+        payload = 16
+      else
+        if kind == 5 then
+          total = _readU32At(raw - 8, scratch) & -8
+          if total < 16 or total > MAX_SNAPSHOT_ASSET_BYTES or (total & 7) != 0 then return error(1, "std.memory: invalid struct block") end if
+          payload = total - 8
+        else
+          if kind == 10 then
+            payload = 8 + _readU32At(raw + 4, scratch)
+          else
+            return error(1, "std.memory: unsupported object kind " + kind)
+          end if
+        end if
+      end if
+    end if
+  end if
+  storedKind = kind
+  if kind == 5 and nativeIsBinaryStruct(value) then
+    storedKind = 14
+    logicalPayload = ((nativeBinarySize(value) + 15) div 8) * 8
+    if logicalPayload > payload then return error(1, "std.memory: invalid binary struct block") end if
+    payload = logicalPayload
+  end if
+  if payload < 8 or payload > MAX_SNAPSHOT_ASSET_BYTES - 8 then return error(1, "std.memory: invalid object size") end if
+  if inHeap and payload > heapFrontier - raw then return error(1, "std.memory: invalid heap object size") end if
+  total = ((payload + 15) div 8) * 8
+  destination = _take(space, total)
+  if destination == 0 then return error(1, "std.memory: allocation failed") end if
+  _writePointerAt(destination, total, scratch)
+  _copyNative(destination + 8, raw, payload)
+  cloneRaw = destination + 8
+  memo.set(raw, cloneRaw)
+  space.objectInfo.set(cloneRaw, (payload << 8) | storedKind)
+  created.add(cloneRaw)
+  roots.add(value)
+  if kind == 2 or storedKind == 5 or (storedKind == 14 and nativeBinaryRefOffset(value, 0) >= 0) then pending.add([raw, cloneRaw, payload, storedKind]) end if
+  return nativeValueFromRaw(cloneRaw)
+end function
+
+function _cloneGraph(space, value, created)
+  heapBase = nativeHeapBase()
+  heapFrontier = nativeHeapFrontier()
+  memo = hm.HashMap.new()
+  pending = lists.List.new()
+  roots = lists.List.new()
+  scratch = bytes(8, 0)
+  result = try(_cloneShallow(space, value, heapBase, heapFrontier, memo, pending, roots, scratch, created))
+  if typeof(result) == "error" then return result end if
+  while not pending.isEmpty()
+    task = pending.pop()
+    source = task[0]
+    destination = task[1]
+    payload = task[2]
+    fieldCount = (payload - 8) div 8
+    if task[3] == 2 then fieldCount = _readU32At(source + 4, scratch) end if
+    if task[3] == 14 then
+      fieldCount = 0
+      while nativeBinaryRefOffset(nativeValueFromRaw(source), fieldCount) >= 0
+        fieldCount = fieldCount + 1
+      end while
+    end if
+    if fieldCount > 0 then
+    for i = 0 to fieldCount - 1
+      fieldOffset = 8 + i * 8
+      if task[3] == 14 then fieldOffset = 8 + nativeBinaryRefOffset(nativeValueFromRaw(source), i) end if
+      childRaw = _readPointerAt(source + fieldOffset, scratch)
+      if childRaw < 0 then return error(1, "std.memory: invalid pointer in value graph") end if
+      if childRaw != 0 then
+        child = nativeValueFromRaw(childRaw)
+        copied = try(_cloneShallow(space, child, heapBase, heapFrontier, memo, pending, roots, scratch, created))
+        if typeof(copied) == "error" then return copied end if
+        _writePointerAt(destination + fieldOffset, nativeRawValue(copied), scratch)
+      end if
+    end for
+    end if
+  end while
+  return result
+end function
+
+/// Copy a self-contained value graph so ordinary MiniLang field/array access
+/// works on the returned region-owned value.
+function synchronized add(space, name, value)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if space.sealed then return error(1, "std.memory: space is sealed") end if
+  if typeof(name) != "string" or len(name) == 0 or space.index.has(name) then return error(1, "std.memory: invalid or duplicate asset name") end if
+  blockCount = space.blocks.len()
+  lastUsed = 0
+  if blockCount > 0 then lastUsed = space.blocks.last().used end if
+  bytesUsed = space.bytesUsed
+  bytesReserved = space.bytesReserved
+  nextBlockBytes = space.nextBlockBytes
+  created = lists.List.new()
+  cloned = try(_cloneGraph(space, value, created))
+  if typeof(cloned) == "error" then
+    _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, created)
+    return cloned
+  end if
+  space.index.set(name, cloned)
+  space.names.add(name)
+  return cloned
+end function
+
+function load(space, name, loader)
+  if typeof(loader) != "function" then return error(1, "std.memory: expected loader function") end if
+  value = try(loader())
+  if typeof(value) == "error" then return value end if
+  return add(space, name, value)
+end function
+
+/// Copy a byte sequence as an ordinary region-owned MiniLang bytes object.
+function addBytes(space, name, data)
+  if typeof(data) != "bytes" then return error(1, "std.memory: expected bytes") end if
+  return add(space, name, data)
+end function
+
+/// Copy a byte sequence as a native Blob for pointer-based APIs.
+function synchronized addBlob(space, name, data)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if space.sealed then return error(1, "std.memory: space is sealed") end if
+  if typeof(data) != "bytes" then return error(1, "std.memory: expected bytes") end if
+  size = len(data)
+  blob = _newBlob(space, name, size)
+  if typeof(blob) == "error" then return blob end if
+  if size > 0 then _copy(blob.address, data, size) end if
+  return blob
+end function
+
+/// Read a file directly into a native region block without a full managed copy.
+function _readIntoRegion(file, address, size)
+  position = 0
+  while position < size
+    requested = size - position
+    if requested > SNAPSHOT_CHUNK_BYTES then requested = SNAPSHOT_CHUNK_BYTES end if
+#if TARGET_OS == "windows"
+    if not _seekFile(file.nativeHandle, position, 0, 0) then return error(1, "std.memory: file seek failed") end if
+    actualRaw = bytes(4, 0)
+    if not _readFile(file.nativeHandle, address + position, requested, actualRaw, 0) then return error(1, "std.memory: file read failed") end if
+    actual = by.readU32LE(actualRaw, 0)
+#else
+    actual = _preadFile(file.nativeHandle, address + position, requested, position)
+#endif
+    if actual <= 0 then return error(1, "std.memory: unexpected end of file") end if
+    position = position + actual
+  end while
+  return true
+end function
+
+function synchronized loadBlob(space, name, path)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if space.sealed then return error(1, "std.memory: space is sealed") end if
+  if typeof(name) != "string" or len(name) == 0 or space.index.has(name) then return error(1, "std.memory: invalid or duplicate asset name") end if
+  file = fileio.FileHandle.openRead(path)
+  if typeof(file) == "error" then return file end if
+  size = try(file.size())
+  if typeof(size) == "error" then file.close(); return size end if
+  if size < 0 or size > MAX_SNAPSHOT_ASSET_BYTES then file.close(); return error(1, "std.memory: file exceeds asset size limit") end if
+  blockCount = space.blocks.len()
+  lastUsed = 0
+  if blockCount > 0 then lastUsed = space.blocks.last().used end if
+  bytesUsed = space.bytesUsed
+  bytesReserved = space.bytesReserved
+  nextBlockBytes = space.nextBlockBytes
+  address = _take(space, size)
+  if size > 0 and address == 0 then file.close(); return error(1, "std.memory: allocation failed") end if
+  result = try(_readIntoRegion(file, address, size))
+  if typeof(result) == "error" then
+    file.close()
+    _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, void)
+    return result
+  end if
+  closed = try(file.close())
+  if typeof(closed) == "error" then
+    _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, void)
+    return closed
+  end if
+  blob = Blob(space, address, size)
+  space.index.set(name, blob)
+  space.names.add(name)
+  return blob
+end function
+
+/// Load a file as an ordinary bytes value, directly into region memory.
+function synchronized loadBytes(space, name, path)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if space.sealed then return error(1, "std.memory: space is sealed") end if
+  if typeof(name) != "string" or len(name) == 0 or space.index.has(name) then return error(1, "std.memory: invalid or duplicate asset name") end if
+  file = fileio.FileHandle.openRead(path)
+  if typeof(file) == "error" then return file end if
+  size = try(file.size())
+  if typeof(size) == "error" then file.close(); return size end if
+  if size < 0 or size > MAX_SNAPSHOT_ASSET_BYTES - 16 then file.close(); return error(1, "std.memory: file exceeds asset size limit") end if
+  total = ((size + 23) div 8) * 8
+  blockCount = space.blocks.len()
+  lastUsed = 0
+  if blockCount > 0 then lastUsed = space.blocks.last().used end if
+  bytesUsed = space.bytesUsed
+  bytesReserved = space.bytesReserved
+  nextBlockBytes = space.nextBlockBytes
+  address = _take(space, total)
+  if address == 0 then file.close(); return error(1, "std.memory: allocation failed") end if
+  scratch = bytes(8, 0)
+  _writePointerAt(address, total, scratch)
+  by.writeU32LE(scratch, 0, 10)
+  by.writeU32LE(scratch, 4, size)
+  _copy(address + 8, scratch, 8)
+  result = try(_readIntoRegion(file, address + 16, size))
+  if typeof(result) == "error" then
+    file.close()
+    _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, void)
+    return result
+  end if
+  closed = try(file.close())
+  if typeof(closed) == "error" then
+    _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, void)
+    return closed
+  end if
+  value = nativeValueFromRaw(address + 8)
+  space.objectInfo.set(address + 8, ((8 + size) << 8) | 10)
+  space.index.set(name, value)
+  space.names.add(name)
+  return value
+end function
+
+function synchronized seal(space)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if space.sealed then return true end if
+  space.sealed = true
+  if space.blocks.len() > 0 then
+    for i = 0 to space.blocks.len() - 1
+      block = space.blocks.get(i)
+      if not _readOnly(block.address, block.capacity) then return error(1, "std.memory: read-only protection failed") end if
+    end for
+  end if
+  return true
+end function
+
+function synchronized close(space)
+  if not (space is Space) then return false end if
+  if space.closed then return true end if
+  space.closed = true
+  if _spaces != void then _spaces.remove(space.name) end if
+  ok = true
+  if space.blocks.len() > 0 then
+    for i = 0 to space.blocks.len() - 1
+      block = space.blocks.get(i)
+      if not _free(block.address, block.capacity) then ok = false end if
+    end for
+  end if
+  space.blocks.clear()
+  space.index.clear()
+  space.names.clear()
+  space.objectInfo.clear()
+  space.bytesUsed = 0
+  space.bytesReserved = 0
+  return ok
+end function
+
+/// Write a versioned snapshot of all named binary assets.
+function synchronized save(space, path)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if typeof(path) != "string" or len(path) == 0 then return error(1, "std.memory: invalid path") end if
+  count = space.names.len()
+  if count > 1000000 then return error(1, "std.memory: too many assets") end if
+  nameBytes = bytes(space.name)
+  if len(nameBytes) == 0 or len(nameBytes) > 65535 then return error(1, "std.memory: invalid space name length") end if
+  if count > 0 then
+    for i = 0 to count - 1
+      name = space.names.get(i)
+      value = space.index.get(name)
+      if not (value is Blob) then return saveGraph(space, path) end if
+      if len(bytes(name)) > 65535 or value.size > MAX_SNAPSHOT_ASSET_BYTES then return error(1, "std.memory: asset exceeds snapshot limit") end if
+    end for
+  end if
+  file = fileio.FileHandle.create(path)
+  if typeof(file) == "error" then return file end if
+  header = bytes(16, 0)
+  copyBytes(header, 0, bytes("MLSPACE1"), 0, 8)
+  by.writeU32LE(header, 8, count)
+  by.writeU32LE(header, 12, len(nameBytes))
+  position = 0
+  result = try(file.writeAt(position, header, 0, len(header)))
+  if typeof(result) == "error" then file.close(); return result end if
+  position = position + len(header)
+  result = try(file.writeAt(position, nameBytes, 0, len(nameBytes)))
+  if typeof(result) == "error" then file.close(); return result end if
+  position = position + len(nameBytes)
+  if count > 0 then
+  for i = 0 to count - 1
+    name = space.names.get(i)
+    blob = space.index.get(name)
+    assetName = bytes(name)
+    record = bytes(12, 0)
+    by.writeU32LE(record, 0, len(assetName))
+    by.writeU32LE(record, 4, blob.size & 0xFFFFFFFF)
+    by.writeU32LE(record, 8, blob.size >> 32)
+    result = try(file.writeAt(position, record, 0, 12))
+    if typeof(result) == "error" then file.close(); return result end if
+    position = position + 12
+    result = try(file.writeAt(position, assetName, 0, len(assetName)))
+    if typeof(result) == "error" then file.close(); return result end if
+    position = position + len(assetName)
+    offset = 0
+    while offset < blob.size
+      chunkSize = blob.size - offset
+      if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+      chunk = blob.read(offset, chunkSize)
+      if typeof(chunk) == "error" then file.close(); return chunk end if
+      result = try(file.writeAt(position, chunk, 0, chunkSize))
+      if typeof(result) == "error" then file.close(); return result end if
+      position = position + chunkSize
+      offset = offset + chunkSize
+    end while
+  end for
+  end if
+  closed = try(file.close())
+  if typeof(closed) == "error" then return closed end if
+  return position
+end function
+
+/// Restore a snapshot as a newly registered space.
+function fromFile(path)
+  file = fileio.FileHandle.openRead(path)
+  if typeof(file) == "error" then return file end if
+  total = try(file.size())
+  if typeof(total) == "error" then file.close(); return total end if
+  if total < 17 then file.close(); return error(1, "std.memory: truncated snapshot") end if
+  header = bytes(16, 0)
+  result = try(file.readExactAt(0, header, 0, 16))
+  if typeof(result) == "error" then file.close(); return result end if
+  if slice(header, 0, 8) == bytes("MLSPACE2") then file.close(); return fromGraphFile(path) end if
+  if slice(header, 0, 8) != bytes("MLSPACE1") then file.close(); return error(1, "std.memory: unsupported snapshot") end if
+  count = by.readU32LE(header, 8)
+  nameLength = by.readU32LE(header, 12)
+  if count > 1000000 or nameLength < 1 or nameLength > 65535 or nameLength > total - 16 then
+    file.close()
+    return error(1, "std.memory: invalid snapshot header")
+  end if
+  nameData = bytes(nameLength, 0)
+  result = try(file.readExactAt(16, nameData, 0, nameLength))
+  if typeof(result) == "error" then file.close(); return result end if
+  name = try(by.decodeUtf8OrError(nameData))
+  if typeof(name) == "error" then file.close(); return name end if
+  space = try(Space.new(name))
+  if typeof(space) == "error" then file.close(); return space end if
+  position = 16 + nameLength
+  if count > 0 then
+  for i = 0 to count - 1
+    if total - position < 12 then file.close(); space.close(); return error(1, "std.memory: truncated asset record") end if
+    record = bytes(12, 0)
+    result = try(file.readExactAt(position, record, 0, 12))
+    if typeof(result) == "error" then file.close(); space.close(); return result end if
+    position = position + 12
+    assetNameLength = by.readU32LE(record, 0)
+    payloadLow = by.readU32LE(record, 4)
+    payloadHigh = by.readU32LE(record, 8)
+    if assetNameLength < 1 or assetNameLength > 65535 or payloadHigh > 0 or payloadLow > MAX_SNAPSHOT_ASSET_BYTES or assetNameLength > total - position then
+      file.close(); space.close(); return error(1, "std.memory: invalid asset record")
+    end if
+    assetNameData = bytes(assetNameLength, 0)
+    result = try(file.readExactAt(position, assetNameData, 0, assetNameLength))
+    if typeof(result) == "error" then file.close(); space.close(); return result end if
+    position = position + assetNameLength
+    assetName = try(by.decodeUtf8OrError(assetNameData))
+    if typeof(assetName) == "error" then file.close(); space.close(); return assetName end if
+    if payloadLow > total - position then file.close(); space.close(); return error(1, "std.memory: truncated asset") end if
+    blob = try(_newBlob(space, assetName, payloadLow))
+    if typeof(blob) == "error" then file.close(); space.close(); return blob end if
+    offset = 0
+    while offset < payloadLow
+      chunkSize = payloadLow - offset
+      if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+      chunk = bytes(chunkSize, 0)
+      result = try(file.readExactAt(position, chunk, 0, chunkSize))
+      if typeof(result) == "error" then file.close(); space.close(); return result end if
+      _copy(blob.address + offset, chunk, chunkSize)
+      position = position + chunkSize
+      offset = offset + chunkSize
+    end while
+  end for
+  end if
+  file.close()
+  if position != total then space.close(); return error(1, "std.memory: trailing snapshot data") end if
+  return space
+end function
+
+function _snapshotVisit(space, raw, ids, objects)
+  if ids.has(raw) then return true end if
+  info = space.objectInfo.get(raw)
+  if typeof(info) != "int" then return error(1, "std.memory: graph contains an external pointer") end if
+  if objects.len() >= 1000000 then return error(1, "std.memory: too many objects") end if
+  storedKind = info & 255
+  if storedKind == 13 then
+    scratch = bytes(8, 0)
+    if (_readU32At(raw, scratch) & 255) == 2 then storedKind = 2 end if
+  end if
+  ids.set(raw, objects.len())
+  objects.add([raw, info >> 8, storedKind])
+  return true
+end function
+
+/// Write names, object payloads and relocations without copying whole assets.
+function synchronized saveGraph(space, path)
+  if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
+  if typeof(path) != "string" or len(path) == 0 then return error(1, "std.memory: invalid path") end if
+  count = space.names.len()
+  nameBytes = bytes(space.name)
+  if count > 1000000 or len(nameBytes) < 1 or len(nameBytes) > 65535 then return error(1, "std.memory: invalid snapshot dimensions") end if
+  ids = hm.HashMap.new()
+  objects = lists.List.new()
+  scratch = bytes(8, 0)
+  if count > 0 then
+  for i = 0 to count - 1
+    name = space.names.get(i)
+    value = space.index.get(name)
+    if len(bytes(name)) > 65535 then return error(1, "std.memory: asset name is too long") end if
+    if not (value is Blob) then
+      raw = nativeRawValue(value)
+      if raw != 0 and (raw & 7) == 0 then
+        result = try(_snapshotVisit(space, raw, ids, objects))
+        if typeof(result) == "error" then return result end if
+      end if
+    end if
+  end for
+  end if
+  cursor = 0
+  while cursor < objects.len()
+    obj = objects.get(cursor)
+    raw = obj[0]
+    payload = obj[1]
+    kind = obj[2]
+    if kind == 2 or kind == 5 or kind == 14 then
+      fieldCount = (payload - 8) div 8
+      if kind == 2 then fieldCount = _readU32At(raw + 4, scratch) end if
+      if kind == 14 then
+        fieldCount = 0
+        while nativeBinaryRefOffset(nativeValueFromRaw(raw), fieldCount) >= 0
+          fieldCount = fieldCount + 1
+        end while
+      end if
+      if fieldCount > 0 then
+      for i = 0 to fieldCount - 1
+        fieldOffset = 8 + i * 8
+        if kind == 14 then fieldOffset = 8 + nativeBinaryRefOffset(nativeValueFromRaw(raw), i) end if
+        childRaw = _readPointerAt(raw + fieldOffset, scratch)
+        if childRaw != 0 then
+          result = try(_snapshotVisit(space, childRaw, ids, objects))
+          if typeof(result) == "error" then return result end if
+        end if
+      end for
+      end if
+    end if
+    cursor = cursor + 1
+  end while
+  file = fileio.FileHandle.create(path)
+  if typeof(file) == "error" then return file end if
+  header = bytes(20, 0)
+  copyBytes(header, 0, bytes("MLSPACE2"), 0, 8)
+  by.writeU32LE(header, 8, count)
+  by.writeU32LE(header, 12, len(nameBytes))
+  by.writeU32LE(header, 16, objects.len())
+  position = 0
+  result = try(file.writeAt(position, header, 0, 20))
+  if typeof(result) == "error" then file.close(); return result end if
+  position = position + 20
+  result = try(file.writeAt(position, nameBytes, 0, len(nameBytes)))
+  if typeof(result) == "error" then file.close(); return result end if
+  position = position + len(nameBytes)
+  if count > 0 then
+  for i = 0 to count - 1
+    name = space.names.get(i)
+    nameData = bytes(name)
+    value = space.index.get(name)
+    record = bytes(16, 0)
+    by.writeU32LE(record, 0, len(nameData))
+    if value is Blob then
+      by.writeU32LE(record, 4, 2)
+      by.writeU32LE(record, 8, value.size)
+    else
+      raw = nativeRawValue(value)
+      if raw != 0 and (raw & 7) == 0 then
+        by.writeU32LE(record, 4, 1)
+        by.writeU32LE(record, 8, ids.get(raw))
+      else
+        by.writeU32LE(record, 8, raw & 0xFFFFFFFF)
+        high = raw >> 32
+        if raw < 0 then high = 4294967295 end if
+        by.writeU32LE(record, 12, high)
+      end if
+    end if
+    result = try(file.writeAt(position, record, 0, 16))
+    if typeof(result) == "error" then file.close(); return result end if
+    position = position + 16
+    result = try(file.writeAt(position, nameData, 0, len(nameData)))
+    if typeof(result) == "error" then file.close(); return result end if
+    position = position + len(nameData)
+    if value is Blob then
+      offset = 0
+      while offset < value.size
+        chunkSize = value.size - offset
+        if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+        chunk = try(value.read(offset, chunkSize))
+        if typeof(chunk) == "error" then file.close(); return chunk end if
+        result = try(file.writeAt(position, chunk, 0, chunkSize))
+        if typeof(result) == "error" then file.close(); return result end if
+        position = position + chunkSize
+        offset = offset + chunkSize
+      end while
+    end if
+  end for
+  end if
+  if objects.len() > 0 then
+  for i = 0 to objects.len() - 1
+    obj = objects.get(i)
+    raw = obj[0]
+    payload = obj[1]
+    kind = obj[2]
+    relocs = lists.List.new()
+    if kind == 2 or kind == 5 or kind == 14 then
+      fieldCount = (payload - 8) div 8
+      if kind == 2 then fieldCount = _readU32At(raw + 4, scratch) end if
+      if kind == 14 then
+        fieldCount = 0
+        while nativeBinaryRefOffset(nativeValueFromRaw(raw), fieldCount) >= 0
+          fieldCount = fieldCount + 1
+        end while
+      end if
+      if fieldCount > 0 then
+      for j = 0 to fieldCount - 1
+        fieldOffset = 8 + j * 8
+        if kind == 14 then fieldOffset = 8 + nativeBinaryRefOffset(nativeValueFromRaw(raw), j) end if
+        childRaw = _readPointerAt(raw + fieldOffset, scratch)
+        if childRaw != 0 then relocs.add([fieldOffset, ids.get(childRaw)]) end if
+      end for
+      end if
+    end if
+    record = bytes(12, 0)
+    by.writeU32LE(record, 0, payload)
+    by.writeU32LE(record, 4, kind)
+    by.writeU32LE(record, 8, relocs.len())
+    result = try(file.writeAt(position, record, 0, 12))
+    if typeof(result) == "error" then file.close(); return result end if
+    position = position + 12
+    offset = 0
+    relocIndex = 0
+    while offset < payload
+      chunkSize = payload - offset
+      if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+      chunk = bytes(chunkSize, 0)
+      _copyNative(nativeBytesPtr(chunk), raw + offset, chunkSize)
+      while relocIndex < relocs.len() and relocs.get(relocIndex)[0] < offset + chunkSize
+        localOffset = relocs.get(relocIndex)[0] - offset
+        by.writeU32LE(chunk, localOffset, 0)
+        by.writeU32LE(chunk, localOffset + 4, 0)
+        relocIndex = relocIndex + 1
+      end while
+      result = try(file.writeAt(position, chunk, 0, chunkSize))
+      if typeof(result) == "error" then file.close(); return result end if
+      position = position + chunkSize
+      offset = offset + chunkSize
+    end while
+    if relocs.len() > 0 then
+      for j = 0 to relocs.len() - 1
+        entry = relocs.get(j)
+        record = bytes(8, 0)
+        by.writeU32LE(record, 0, entry[0])
+        by.writeU32LE(record, 4, entry[1])
+        result = try(file.writeAt(position, record, 0, 8))
+        if typeof(result) == "error" then file.close(); return result end if
+        position = position + 8
+      end for
+    end if
+  end for
+  end if
+  closed = try(file.close())
+  if typeof(closed) == "error" then return closed end if
+  return position
+end function
+
+/// Restore MLSPACE2 records and patch every managed reference after loading.
+function fromGraphFile(path)
+  file = fileio.FileHandle.openRead(path)
+  if typeof(file) == "error" then return file end if
+  total = try(file.size())
+  if typeof(total) == "error" then file.close(); return total end if
+  if total < 21 then file.close(); return error(1, "std.memory: truncated graph snapshot") end if
+  header = bytes(20, 0)
+  result = try(file.readExactAt(0, header, 0, 20))
+  if typeof(result) == "error" then file.close(); return result end if
+  if slice(header, 0, 8) != bytes("MLSPACE2") then file.close(); return error(1, "std.memory: unsupported graph snapshot") end if
+  rootCount = by.readU32LE(header, 8)
+  nameLength = by.readU32LE(header, 12)
+  objectCount = by.readU32LE(header, 16)
+  if rootCount > 1000000 or objectCount > 1000000 or nameLength < 1 or nameLength > 65535 or nameLength > total - 20 then
+    file.close(); return error(1, "std.memory: invalid graph snapshot header")
+  end if
+  nameData = bytes(nameLength, 0)
+  result = try(file.readExactAt(20, nameData, 0, nameLength))
+  if typeof(result) == "error" then file.close(); return result end if
+  name = try(by.decodeUtf8OrError(nameData))
+  if typeof(name) == "error" then file.close(); return name end if
+  space = try(Space.new(name))
+  if typeof(space) == "error" then file.close(); return space end if
+  position = 20 + nameLength
+  roots = lists.List.new()
+  seen = hm.HashMap.new()
+  if rootCount > 0 then
+  for i = 0 to rootCount - 1
+    if total - position < 16 then file.close(); space.close(); return error(1, "std.memory: truncated root record") end if
+    record = bytes(16, 0)
+    result = try(file.readExactAt(position, record, 0, 16))
+    if typeof(result) == "error" then file.close(); space.close(); return result end if
+    position = position + 16
+    assetNameLength = by.readU32LE(record, 0)
+    rootType = by.readU32LE(record, 4)
+    dataLow = by.readU32LE(record, 8)
+    dataHigh = by.readU32LE(record, 12)
+    if assetNameLength < 1 or assetNameLength > 65535 or assetNameLength > total - position then
+      file.close(); space.close(); return error(1, "std.memory: invalid root name")
+    end if
+    assetNameData = bytes(assetNameLength, 0)
+    result = try(file.readExactAt(position, assetNameData, 0, assetNameLength))
+    if typeof(result) == "error" then file.close(); space.close(); return result end if
+    position = position + assetNameLength
+    assetName = try(by.decodeUtf8OrError(assetNameData))
+    if typeof(assetName) == "error" then file.close(); space.close(); return assetName end if
+    if seen.has(assetName) then file.close(); space.close(); return error(1, "std.memory: duplicate root name") end if
+    seen.set(assetName, true)
+    if rootType == 2 then
+      if dataHigh != 0 or dataLow > MAX_SNAPSHOT_ASSET_BYTES or dataLow > total - position then
+        file.close(); space.close(); return error(1, "std.memory: invalid blob length")
+      end if
+      address = _take(space, dataLow)
+      if dataLow > 0 and address == 0 then file.close(); space.close(); return error(1, "std.memory: allocation failed") end if
+      offset = 0
+      while offset < dataLow
+        chunkSize = dataLow - offset
+        if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+        chunk = bytes(chunkSize, 0)
+        result = try(file.readExactAt(position, chunk, 0, chunkSize))
+        if typeof(result) == "error" then file.close(); space.close(); return result end if
+        _copy(address + offset, chunk, chunkSize)
+        position = position + chunkSize
+        offset = offset + chunkSize
+      end while
+      roots.add([assetName, 2, Blob(space, address, dataLow)])
+    else
+      if rootType == 1 then
+        if dataHigh != 0 or dataLow >= objectCount then file.close(); space.close(); return error(1, "std.memory: invalid object root") end if
+        roots.add([assetName, 1, dataLow])
+      else
+        if rootType != 0 then file.close(); space.close(); return error(1, "std.memory: invalid root type") end if
+        if dataHigh >= 2147483648 then dataHigh = dataHigh - 4294967296 end if
+        raw = dataLow + dataHigh * 4294967296
+        if raw == 0 or (raw & 7) == 0 then file.close(); space.close(); return error(1, "std.memory: invalid immediate root") end if
+        roots.add([assetName, 0, raw])
+      end if
+    end if
+  end for
+  end if
+  objects = lists.List.new()
+  relocationSets = lists.List.new()
+  scratch = bytes(8, 0)
+  if objectCount > 0 then
+  for i = 0 to objectCount - 1
+    if total - position < 12 then file.close(); space.close(); return error(1, "std.memory: truncated object record") end if
+    record = bytes(12, 0)
+    result = try(file.readExactAt(position, record, 0, 12))
+    if typeof(result) == "error" then file.close(); space.close(); return result end if
+    position = position + 12
+    payload = by.readU32LE(record, 0)
+    kind = by.readU32LE(record, 4)
+    relocationCount = by.readU32LE(record, 8)
+    if payload < 8 or payload > MAX_SNAPSHOT_ASSET_BYTES - 8 or payload > total - position or relocationCount > payload div 8 then
+      file.close(); space.close(); return error(1, "std.memory: invalid object dimensions")
+    end if
+    if kind != 1 and kind != 2 and kind != 4 and kind != 5 and kind != 10 and kind != 13 and kind != 14 then
+      file.close(); space.close(); return error(1, "std.memory: invalid object kind")
+    end if
+    if kind != 2 and kind != 5 and kind != 14 and relocationCount != 0 then file.close(); space.close(); return error(1, "std.memory: unexpected relocation") end if
+    allocationSize = ((payload + 15) div 8) * 8
+    address = _take(space, allocationSize)
+    if address == 0 then file.close(); space.close(); return error(1, "std.memory: allocation failed") end if
+    _writePointerAt(address, allocationSize, scratch)
+    raw = address + 8
+    offset = 0
+    while offset < payload
+      chunkSize = payload - offset
+      if chunkSize > SNAPSHOT_CHUNK_BYTES then chunkSize = SNAPSHOT_CHUNK_BYTES end if
+      chunk = bytes(chunkSize, 0)
+      result = try(file.readExactAt(position, chunk, 0, chunkSize))
+      if typeof(result) == "error" then file.close(); space.close(); return result end if
+      _copy(raw + offset, chunk, chunkSize)
+      position = position + chunkSize
+      offset = offset + chunkSize
+    end while
+    actualKind = kind
+    if kind == 14 then actualKind = 5 end if
+    if (_readU32At(raw, scratch) & 255) != actualKind then file.close(); space.close(); return error(1, "std.memory: mismatched object kind") end if
+    if kind == 14 and (not nativeIsBinaryStruct(nativeValueFromRaw(raw)) or payload != ((nativeBinarySize(nativeValueFromRaw(raw)) + 15) div 8) * 8) then
+      file.close(); space.close(); return error(1, "std.memory: incompatible binary struct")
+    end if
+    if kind == 1 and payload != 9 + _readU32At(raw + 4, scratch) then file.close(); space.close(); return error(1, "std.memory: invalid string object") end if
+    if kind == 10 and payload != 8 + _readU32At(raw + 4, scratch) then file.close(); space.close(); return error(1, "std.memory: invalid bytes object") end if
+    if (kind == 2 or kind == 13) and (payload - 8) div 8 != _readU32At(raw + 4, scratch) then file.close(); space.close(); return error(1, "std.memory: invalid array object") end if
+    if kind == 4 and payload != 16 then file.close(); space.close(); return error(1, "std.memory: invalid float object") end if
+    if kind == 5 and (payload < 8 or (payload & 7) != 0) then file.close(); space.close(); return error(1, "std.memory: invalid struct object") end if
+    if kind == 2 or kind == 5 or kind == 14 then
+      fieldCount = (payload - 8) div 8
+      if kind == 2 then fieldCount = _readU32At(raw + 4, scratch) end if
+      if kind == 14 then
+        fieldCount = 0
+        while nativeBinaryRefOffset(nativeValueFromRaw(raw), fieldCount) >= 0
+          fieldCount = fieldCount + 1
+        end while
+      end if
+      if fieldCount > 0 then
+      for j = 0 to fieldCount - 1
+        fieldOffset = 8 + j * 8
+        if kind == 14 then fieldOffset = 8 + nativeBinaryRefOffset(nativeValueFromRaw(raw), j) end if
+        if _readPointerAt(raw + fieldOffset, scratch) != 0 then file.close(); space.close(); return error(1, "std.memory: unrelocated pointer") end if
+      end for
+      end if
+    end if
+    if relocationCount * 8 > total - position then file.close(); space.close(); return error(1, "std.memory: truncated relocation table") end if
+    relocs = lists.List.new()
+    previousOffset = -1
+    if relocationCount > 0 then
+      for j = 0 to relocationCount - 1
+        record = bytes(8, 0)
+        result = try(file.readExactAt(position, record, 0, 8))
+        if typeof(result) == "error" then file.close(); space.close(); return result end if
+        position = position + 8
+        fieldOffset = by.readU32LE(record, 0)
+        targetId = by.readU32LE(record, 4)
+        if fieldOffset < 8 or fieldOffset + 8 > payload or ((fieldOffset - 8) & 7) != 0 or fieldOffset <= previousOffset or targetId >= objectCount then
+          file.close(); space.close(); return error(1, "std.memory: invalid relocation")
+        end if
+        if kind == 14 then
+          foundRef = false
+          refIndex = 0
+          refOffset = nativeBinaryRefOffset(nativeValueFromRaw(raw), refIndex)
+          while refOffset >= 0
+            if fieldOffset == 8 + refOffset then foundRef = true end if
+            refIndex = refIndex + 1
+            refOffset = nativeBinaryRefOffset(nativeValueFromRaw(raw), refIndex)
+          end while
+          if not foundRef then file.close(); space.close(); return error(1, "std.memory: invalid binary relocation") end if
+        end if
+        previousOffset = fieldOffset
+        relocs.add([fieldOffset, targetId])
+      end for
+    end if
+    objects.add([raw, payload, kind])
+    relocationSets.add(relocs)
+    space.objectInfo.set(raw, (payload << 8) | kind)
+  end for
+  end if
+  if position != total then file.close(); space.close(); return error(1, "std.memory: trailing snapshot data") end if
+  if objects.len() > 0 then
+  for i = 0 to objects.len() - 1
+    raw = objects.get(i)[0]
+    relocs = relocationSets.get(i)
+    if relocs.len() > 0 then
+      for j = 0 to relocs.len() - 1
+        entry = relocs.get(j)
+        _writePointerAt(raw + entry[0], objects.get(entry[1])[0], scratch)
+      end for
+    end if
+  end for
+  end if
+  if roots.len() > 0 then
+  for i = 0 to roots.len() - 1
+    root = roots.get(i)
+    value = void
+    if root[1] == 2 then value = root[2] end if
+    if root[1] == 1 then value = nativeValueFromRaw(objects.get(root[2])[0]) end if
+    if root[1] == 0 then value = nativeValueFromRaw(root[2]) end if
+    space.index.set(root[0], value)
+    space.names.add(root[0])
+  end for
+  end if
+  file.close()
+  return space
+end function

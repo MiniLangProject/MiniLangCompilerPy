@@ -4,6 +4,15 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.20 - 2026-12-02
+
+- Add named `std.memory.Space` regions with graph copying, direct byte loading,
+  global lookup, read-only sealing, bulk release and relocatable snapshots.
+- Add `binary struct` and `binary class` layouts with checked scalar fields and
+  traced `bytes`, `string` and array references, including typed arrays.
+- Add `--emit library` for separately compiled shared libraries on Windows,
+  Linux and MinUX, with tested native callers and Python/native byte parity.
+
 ## 1.3.19 - 2026-12-01
 
 - Maintain an allocation-aware index of central free ranges for the Windows x64

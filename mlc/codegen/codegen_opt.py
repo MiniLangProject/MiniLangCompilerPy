@@ -132,6 +132,8 @@ def scalar_candidates(cg, fn):
         if any(b.name == raw for b in bindings) or raw in fn.params:
             continue
         qname = cg._qualify_identifier(raw, call, kind='struct')
+        if (getattr(cg, 'extern_structs', {}).get(qname) or {}).get('binary'):
+            continue
         fields = cg.struct_fields.get(qname, [])
         if qname == 'error' or not 1 <= len(fields) <= 12 or len(call.args) != len(fields):
             continue

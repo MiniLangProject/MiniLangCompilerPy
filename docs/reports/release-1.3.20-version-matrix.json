@@ -1,0 +1,39 @@
+{
+  "version": "1.3.20",
+  "date": "2026-12-02",
+  "feature": "Named memory spaces, binary layouts with managed references, and native shared-library output",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.20",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.20"
+  },
+  "verification": {
+    "compilerVersion": "MiniLang Compiler 1.3.20 from Python and native Windows and Linux CLIs",
+    "windowsBuild": "Python bootstrap and native self-build passed with smoke execution",
+    "linuxBuild": "Python-bootstrap self-hosted build passed direct, object-pipeline and project smoke tests on Ubuntu under WSL",
+    "binaryLayouts": "Python and self-hosted binary-layout and managed-reference regressions passed on Windows; managed-reference test passed on Linux with both compilers",
+    "memorySpaces": "Named-space graph, edge, stress, binary-object and snapshot regressions passed",
+    "concurrentGc": "Binary-reference regression passed with Windows concurrent GC enabled for both compilers",
+    "sharedLibraries": "Native callers passed on Windows and Linux; Python and self-hosted library images were byte-identical on Windows, Linux and MinUX",
+    "minuxTarget": "Packed MinUX compiler image remained below the 16 MiB loader limit; MinUX guest execution was not performed"
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 72875520,
+      "sha256": "8daac9d996625fc73c45ee296871155036350e141be9d1f64f0600eaeed2d244"
+    },
+    "linuxX64": {
+      "bytes": 72898560,
+      "sha256": "b5f3fb0cad8aa85130489b5090e5b6f063d9716a4fe40411a9aaa731dd7a94ce"
+    },
+    "minuxX64Packed": {
+      "bytes": 16308680,
+      "sha256": "d3c3e4a303a02b25a8779ef677a75920f440256170261bc63c91894b872a615e"
+    }
+  },
+  "limits": [
+    "Closing a memory space invalidates retained values",
+    "Snapshots require compatible struct definitions and reject external pointers",
+    "Native GPU and audio handles are not serialized",
+    "MinUX guest execution was not performed"
+  ]
+}

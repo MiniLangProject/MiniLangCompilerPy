@@ -8,7 +8,11 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.19.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.20.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.20 adds named memory spaces, binary structs/classes with fixed
+layouts and managed asset references, and shared-library output. See the
+[1.3.20 release notes](RELEASE_NOTES_1.3.20.md).
 
 Version 1.3.19 reduces Windows x64 concurrent-GC allocation waits by copying
 an indexed free-range snapshot and coalescing smaller ranges after root capture.
@@ -85,6 +89,36 @@ selected target OS. Top-level statements also work without `main`; if present,
 `main(args)` runs after module initialization and its integer return value
 becomes the process exit code.
 
+### Build a native shared library
+
+Use `--emit library` with a separate MiniLang source file and an output name such as
+`miniadd.dll` for `windows-x64` or `libminiadd.so` for `linux-x64` and `minux-x64`.
+The default mode is `--emit program`.
+
+```minilang
+function add(left as i64, right as i64) returns i64
+  return left + right
+end function
+```
+
+```sh
+python3 mlc_win64.py add.ml libminiadd.so --target linux-x64 --emit library
+```
+
+In a separately compiled MiniLang program, declare the function using
+`extern function add(left as i64, right as i64) from "$ORIGIN/libminiadd.so" returns i64`.
+On Windows, use `"miniadd.dll"` and put the DLL next to the program. On MinUX,
+use the basename `"libminiadd.so"` and install the library under `/lib` or `/usr/lib`.
+
+This initial mode exports each top-level function by its declared name. Each
+export takes up to six required `i64` parameters, returns `i64`, and contains a
+single return expression using parameters, integer literals, addition,
+subtraction, multiplication or unary minus. Arithmetic runs on 64-bit values.
+The code uses a fixed number of volatile registers, so deeply right-nested
+expressions can exceed this mode's register limit. The library has no runtime
+dependency. Source imports, globals, function calls, program packing and the
+object pipeline are outside this mode.
+
 ## Language and runtime
 
 - Dynamic values with optional checked type annotations, functions, closures,
@@ -92,6 +126,8 @@ becomes the process exit code.
 - Classes with single inheritance, virtual methods, `override`, `super`,
   abstract and final members, constructors, visibility rules and inherited
   interfaces. See the [OOP guide](docs/OOP.md).
+- `binary struct` and `binary class` for fixed-width native layouts with traced `bytes`, `string` and `array` references.
+  See [binary layout](docs/LANGUAGE_REFERENCE.md#binary-layout).
 - Native threads, synchronization, managed tasks and a shared garbage-collected
   heap on both targets.
 - Standard-library modules under `std/`, native FFI, conditional compilation,
@@ -167,7 +203,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.19 verification report](docs/reports/release-1.3.19-version-matrix.json).
+[1.3.20 verification report](docs/reports/release-1.3.20-version-matrix.json).
 
 ## Documentation and development
 
@@ -175,6 +211,7 @@ see the [parity guide](COMPILER_PARITY.md) and
 | --- | --- |
 | Classes and interfaces | [OOP guide](docs/OOP.md) |
 | Language syntax, standard library and FFI | [Language reference](docs/LANGUAGE_REFERENCE.md) |
+| Named memory spaces for levels and assets | [API and lifetime guide](docs/MEMORY_SPACES.md) |
 | Incremental builds | [Guide](docs/INCREMENTAL_BUILDS.md) |
 | Compiler optimization measurements | [Allocation and emission](docs/reports/COMPILER_OPTIMIZATIONS_2026-11-04.md), [bounded concat, typed scalar replacement, and metadata](docs/reports/COMPILER_OPTIMIZATIONS_2026-11-06.md) |
 | Generated-program runtime and memory | [Measured codegen and GC experiments](docs/reports/GENERATED_RUNTIME_OPTIMIZATIONS_2026-11-20.md) · [Allocation and GC audit](docs/reports/MEMORY_AUDIT_2026-11-22.md) |

@@ -17,14 +17,14 @@ from typing import Any, Dict, List, Optional
 from mlc.codegen import Codegen
 from .errors import CompileError, Diagnostic, MultiCompileError
 from .frontend import load_minilang_frontend, parse_program, normalize_code_for_tokenizer
-from .minilang_parser import ParseError, parse_compile_define_specs
+from .minilang_parser import ParseError, parse_compile_define_specs, typed_array_code
 from .pe import PEBuilder, build_idata, KERNEL32, MSVCRT
 from .project import ProjectError, expand_project_args, fingerprint as project_fingerprint, restore as project_restore, store as project_store
 from .tools import u32, u64, extern_library_label_token
-from . import packing
+from . import library, packing
 
 
-COMPILER_VERSION = "1.3.19"
+COMPILER_VERSION = "1.3.20"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -924,6 +924,8 @@ _EXTERN_STRUCT_FIELD_TYPES = {
     "ptr", "pointer",
 }
 
+_BINARY_FIELD_TYPES = {"i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32", "f64", "bytes", "string", "array"}
+
 _EXTERN_STRUCT_FIELD_SIZE = {
     "i8": 1, "u8": 1,
     "i16": 2, "u16": 2,
@@ -932,6 +934,8 @@ _EXTERN_STRUCT_FIELD_SIZE = {
     "i64": 8, "u64": 8,
     "int": 8,
     "ptr": 8, "pointer": 8,
+    "f32": 4, "f64": 8,
+    "bytes": 8, "string": 8, "array": 8,
 }
 
 def _extern_struct_layout(fields: list[tuple[str, str]]) -> dict[str, object]:
@@ -943,7 +947,7 @@ def _extern_struct_layout(fields: list[tuple[str, str]]) -> dict[str, object]:
     align = 1
     for (nm, ty) in fields:
         t = _norm_abi_ty(ty)
-        sz = int(_EXTERN_STRUCT_FIELD_SIZE.get(t, 0) or 0)
+        sz = int(_EXTERN_STRUCT_FIELD_SIZE.get(t, 0) or (8 if typed_array_code(t) else 0))
         if sz <= 0:
             raise ValueError(f"invalid extern struct field type: {ty}")
         fa = min(sz, 8)
@@ -1086,6 +1090,10 @@ def validate_extern_sigs(
                 if nt in _EXTERN_ABI_TYPES:
                     continue
                 if ty in ext_structs:
+                    if ext_structs[ty].get('binary'):
+                        raise CompileError(
+                            f"extern function {qn}: binary struct '{ty}' cannot be an out parameter; "
+                            "use ptr and nativeBinaryPtr(value)", pos=pos, filename=fn)
                     continue
                 raise CompileError(
                     f"extern function {qn}: unsupported out parameter type '{ty}' (expected scalar ABI type or extern struct)",
@@ -1235,8 +1243,9 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
 
         st_cls = getattr(ml, "StructDef", None)
         if n == "StructDef" or (st_cls is not None and isinstance(st, st_cls)):
-            tys = getattr(st, "_extern_field_types", None)
-            if not isinstance(tys, list) or not tys:
+            binary = bool(getattr(st, "is_binary", False))
+            tys = list(getattr(st, "field_types", []) or []) if binary else getattr(st, "_extern_field_types", None)
+            if not isinstance(tys, list) or (not tys and not binary):
                 return
             nm = getattr(st, "name", None)
             if not isinstance(nm, str) or not nm:
@@ -1245,14 +1254,18 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
             fields = list(getattr(st, "fields", []) or [])
             if len(fields) != len(tys):
                 raise CompileError(f"extern struct {qn}: field/type count mismatch", pos=_node_pos(st), filename=_node_filename(st))
+            if binary and getattr(st, "base", None):
+                raise CompileError(f"binary class {qn}: inheritance is not supported", pos=_node_pos(st), filename=_node_filename(st))
 
             # Validate field types + compute layout.
             ft: list[tuple[str, str]] = []
             for f, t in zip(fields, tys):
                 nt = _norm_abi_ty(t)
-                if nt not in _EXTERN_STRUCT_FIELD_TYPES:
+                allowed = _BINARY_FIELD_TYPES if binary else _EXTERN_STRUCT_FIELD_TYPES
+                optionals = list(getattr(st, "field_optional", []) or [])
+                if (nt not in allowed and not (binary and typed_array_code(nt))) or (binary and len(ft) < len(optionals) and bool(optionals[len(ft)])):
                     raise CompileError(
-                        f"extern struct {qn}: unsupported field type '{t}' (supported: {', '.join(sorted(_EXTERN_STRUCT_FIELD_TYPES))})",
+                        f"{'binary' if binary else 'extern'} struct {qn}: unsupported or optional field type '{t}' (supported: {', '.join(sorted(allowed))})",
                         pos=_node_pos(st),
                         filename=_node_filename(st),
                     )
@@ -1268,6 +1281,7 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
 
             out[qn] = {
                 **layout,
+                "binary": binary,
                 "pos": _node_pos(st),
                 "filename": _node_filename(st),
             }
@@ -2072,6 +2086,8 @@ def main(argv: List[str]) -> int:
     parser.add_argument('input', help='input .ml file')
     parser.add_argument('output', help='output native image path')
     parser.add_argument('--pack', action='store_true', help='pack the compiled image without external tools')
+    parser.add_argument('--emit', choices=('program', 'library'), default='program',
+                        help='emit a program (default) or a native shared library')
     parser.add_argument('--strict-types', action='store_true',
                         help='reject provable type mismatches at direct calls and typed returns')
     parser.add_argument('--upx', metavar='PATH', help='optional legacy UPX executable')
@@ -2265,6 +2281,10 @@ def main(argv: List[str]) -> int:
         heap_config['gc_disable_periodic'] = True
 
     try:
+        if args.emit == 'library':
+            library.compile_library(inp, out, args.target, compile_defines)
+            print(f"OK: wrote {out} (native x64 shared library, MiniLang Python compiler {COMPILER_VERSION})")
+            return 0
         compile_to_exe(
             inp,
             out,
