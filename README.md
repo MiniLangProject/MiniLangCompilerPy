@@ -8,7 +8,13 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.20.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.21.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.21 adds MiniLang Modern (`.ml2`) alongside Classic (`.ml`):
+C/Java-style braces, type-first declarations, symbolic operators and both
+range and three-clause `for` loops. Both dialects share MiniLang semantics
+and can import one another. See the [Modern guide](docs/ML2.md) and
+[1.3.21 release notes](RELEASE_NOTES_1.3.21.md).
 
 Version 1.3.20 adds named memory spaces, binary structs/classes with fixed
 layouts and managed asset references, and shared-library output. See the
@@ -60,10 +66,10 @@ See the [MinUX guide](docs/MINUX.md) for setup, verified capabilities and limits
 
 ## Quick start
 
-The development sources support [MiniLang Modern (`.ml2`)](docs/ML2.md) alongside
+Both compilers support [MiniLang Modern (`.ml2`)](docs/ML2.md) alongside
 Classic `.ml`: braces, mandatory semicolons, type-first functions, `&&`/`||`/`!`,
 and both `for (int i = 0; i < 10; i++)` and inclusive range loops, with the same
-MiniLang semantics. This is an unreleased source feature; see
+MiniLang semantics. This is included since version 1.3.21; see
 [examples/hello.ml2](examples/hello.ml2) and the [dialect guide](docs/ML2.md).
 Mixed imports work, and `--syntax auto|classic|modern` can override the entry file.
 
@@ -210,7 +216,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.20 verification report](docs/reports/release-1.3.20-version-matrix.json).
+[1.3.21 verification report](docs/reports/release-1.3.21-version-matrix.json).
 
 ## Documentation and development
 

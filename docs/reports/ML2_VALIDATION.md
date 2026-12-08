@@ -1,7 +1,8 @@
 # MiniLang Modern implementation and local validation
 
 Date: 2026-12-08. Host: Linux x86-64. Feature branch:
-`feature/ml2-modern-syntax`. No GitHub Actions workflow was added or required.
+`feature/ml2-modern-syntax`, integrated into `main` for release 1.3.21.
+No GitHub Actions workflow was added or required.
 
 ## Baseline and implementation
 
@@ -174,11 +175,12 @@ limitation.
 The delivered change implements the two compiler frontends and their existing
 project/cache/tool integration. `mlfmt` formats both dialects; automatic
 Classic/Modern migration is a separate tool feature and is not exposed as a
-working `--to-modern`/`--to-classic` option here. The separate MiniDoc application
-is not part of either compiler source tree and has not been changed.
+working `--to-modern`/`--to-classic` option here. The separate MiniDoc application is maintained in its own repository;
+its Modern support is not part of the compiler packages.
 
-No release version was bumped. The feature is documented under Unreleased and
-can be built from source. Test commands and language examples are in
+The feature is released as 1.3.21 in both compiler repositories. The separate
+release version matrix records the final images and host limitations.
+Test commands and language examples are in
 [the Modern guide](../ML2.md); the complete syntax reference is
 [ML2_GRAMMAR.ebnf](../ML2_GRAMMAR.ebnf).
 

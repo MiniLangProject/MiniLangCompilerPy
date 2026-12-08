@@ -1,0 +1,90 @@
+{
+  "version": "1.3.21",
+  "date": "2026-12-08",
+  "buildHost": "Linux x86-64",
+  "feature": "Classic .ml and Modern .ml2 frontends, three-clause for loops and dialect-aware tools",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.21",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.21"
+  },
+  "verification": {
+    "compilerVersion": "Python and native Linux CLIs report MiniLang Compiler 1.3.21; the Windows image embeds the same version text",
+    "versionDirectives": {
+      "compilations": 12,
+      "linuxExecutions": 4,
+      "dialects": [
+        "classic",
+        "modern"
+      ],
+      "targets": [
+        "linux-x64",
+        "windows-x64",
+        "minux-x64"
+      ],
+      "compilers": [
+        "python",
+        "native-linux"
+      ]
+    },
+    "semanticMatrix": {
+      "primaryCompilations": 70,
+      "additionalMloCompilations": 28,
+      "linuxExecutions": 49,
+      "windowsPe32ImagesChecked": 49,
+      "staticFixturePairs": 6,
+      "includesOriginalSourceOriginChecks": true,
+      "includesUnchangedClassicBaseline": true
+    },
+    "pythonUnitSuite": {
+      "tests": 93,
+      "passed": 89,
+      "skipped": 3,
+      "preexistingFailures": 1,
+      "modernTestsPassed": 28,
+      "knownFailure": "test_asm_opcodes.TestAsmOpcodeVectors.test_vectors_match_golden: five missing baseline golden vectors"
+    },
+    "nativeParser": "Classic/Modern AST comparisons, increments, valid headers, 36 focused C-for negatives, original positions and recovery passed",
+    "integration": "Mixed imports, cycles, entry overrides, ambiguity, project/function/token caches and shared libraries passed for Python and native mono/MLO",
+    "formatter": "Modern Allman layout, C-for header semicolons, nested ASM, comments/literals/directives, idempotence and Linux execution passed",
+    "testTool": "Modern discovery, metadata/line numbers, generated Classic runner and callbacks passed with Python and native compiler",
+    "linuxBuild": "Native self-host build passed version, monolithic/MLO parity and project smoke execution",
+    "windowsBuild": "Cross-built on Linux; PE32+ x86-64 structure and embedded version checked; Windows/Wine execution unavailable",
+    "minuxBuild": "Cross-built and packed; image is below the 16 MiB loader limit; MinUX guest execution unavailable"
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 74548736,
+      "sha256": "b1e465f6718de417110705db76f9a47277193cf0d2072fa21cd98217dfb30307"
+    },
+    "linuxX64": {
+      "bytes": 74570224,
+      "sha256": "b007bef583c48e5a6f4a4494ce32a348fbce723be407822d885808ece582c34c"
+    },
+    "minuxX64Packed": {
+      "bytes": 16622054,
+      "sha256": "180276e4bb1c622089ad6166d6f8aa42e3852e9233b816d259038c86303c27d8"
+    }
+  },
+  "bundledTools": {
+    "windows-x64": [
+      "mlfmt.exe",
+      "mltest.exe"
+    ],
+    "linux-x64": [
+      "mlfmt",
+      "mltest"
+    ],
+    "minux-x64": []
+  },
+  "runtimeLibraries": {
+    "sourceRelease": "v1.3.20",
+    "sourceDiff": "native/video and native/minux unchanged",
+    "archiveAndLibraryHashesVerified": true
+  },
+  "limits": [
+    "Windows/Wine and MinUX guest execution were unavailable on the Linux build host",
+    "One pre-existing Python ASM golden-vector failure remains; three platform-dependent unit checks are skipped",
+    "MinUX package omits mlfmt/mltest: their current host metadata helpers support Windows/Linux",
+    "Classic/Modern migration conversion is not provided by mlfmt"
+  ]
+}

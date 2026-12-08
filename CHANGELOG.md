@@ -2,7 +2,7 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
-## Unreleased
+## 1.3.21 - 2026-12-08
 
 - Add three-clause Modern `for (init; condition; update)` alongside range-for,
   with ordered initializer/update lists, optional clauses and correct updates

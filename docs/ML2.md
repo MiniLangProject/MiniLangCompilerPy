@@ -1,6 +1,6 @@
 # MiniLang Modern (`.ml2`)
 
-The development versions of both MiniLang compilers accept two source dialects:
+MiniLang 1.3.21 and later accept two source dialects in both compilers:
 
 | Source | Dialect | Block syntax |
 | --- | --- | --- |
@@ -12,8 +12,8 @@ produce the existing AST, then use the same language lowering, name resolution,
 type checks, optimizer and native code generation. Its C/Java-style spelling
 does not introduce Java, C# or C runtime semantics. Classic remains supported.
 
-This feature is currently **unreleased**. Build from the development sources;
-existing 1.3.20 release executables do not gain it merely by renaming a file.
+Modern is included in the **1.3.21 release**. Use an updated compiler;
+existing 1.3.20 executables do not gain it merely by renaming a file.
 
 ## First program
 
