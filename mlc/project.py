@@ -247,7 +247,7 @@ def _collect_project_files(roots: Iterable[Path], excluded: Path, include_dirs: 
         if root.is_file():
             candidates: Iterable[Path] = [root]
         elif root.is_dir():
-            candidates = root.rglob("*.ml")
+            candidates = (path for path in root.rglob("*") if path.suffix.lower() in (".ml", ".ml2"))
         else:
             continue
         for path in candidates:

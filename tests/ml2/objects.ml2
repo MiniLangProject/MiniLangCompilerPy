@@ -1,0 +1,51 @@
+interface Speakable
+{
+    string speak();
+}
+
+interface Pet
+{
+    string category();
+}
+
+class Animal implements Speakable
+{
+    string name;
+    string speak() { return this.name; }
+}
+
+class Mammal extends Animal
+{
+    int age = 0;
+    string category() { return "mammal"; }
+}
+
+class Dog extends Mammal implements Pet
+{
+    string breed;
+    override string speak() { return super.speak() + "!"; }
+}
+
+class Rock {}
+
+string callAnimal(Animal value) { return value.speak(); }
+
+dynamic main(dynamic args)
+{
+    dynamic dog = new Dog(name: "Bello", breed: "Collie");
+    if (callAnimal(dog) != "Bello!") { return 1; }
+    if (dog.name != "Bello") { return 2; }
+    if (dog.breed != "Collie") { return 3; }
+    if (!(dog is Animal)) { return 4; }
+    if (!(dog is Speakable)) { return 5; }
+    if (!(dog is Pet)) { return 11; }
+    checked<Speakable> speaker = dog;
+    if (speaker.speak() != "Bello!") { return 6; }
+    if (dog.age != 0) { return 7; }
+    if (dog.category() != "mammal") { return 8; }
+    if (!(dog is Mammal)) { return 9; }
+    if (!(Animal(name: "Other") is Speakable)) { return 10; }
+    if (Rock() is Speakable) { return 12; }
+    print("[OK] classes, inheritance, overrides and runtime interfaces");
+    return 0;
+}

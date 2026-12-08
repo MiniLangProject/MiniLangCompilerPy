@@ -1,0 +1,4 @@
+package shared.modern;
+dynamic modern_value() {
+    return 88;
+}

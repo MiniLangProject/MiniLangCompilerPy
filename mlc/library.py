@@ -49,7 +49,7 @@ def _emit_expression(asm: Asm, expr: ml.Expr, params: list[str], arg_regs: tuple
 
 
 def compile_library(input_path: str, output_path: str, target: str,
-                    defines: dict[str, bool | int | str]) -> None:
+                    defines: dict[str, bool | int | str], *, syntax: str = "auto") -> None:
     """Emit each top-level function as an unqualified native export."""
     output = Path(output_path)
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', output.name):
@@ -57,7 +57,7 @@ def compile_library(input_path: str, output_path: str, target: str,
 
     ml.set_compile_target(target)
     ml.set_compile_defines(defines)
-    _, statements = parse_program(ml, input_path, apply_function_contracts=False)
+    _, statements = parse_program(ml, input_path, apply_function_contracts=False, syntax=syntax)
     asm = Asm()
     exports: list[tuple[str, int, int]] = []
     names: set[str] = set()

@@ -1,0 +1,3 @@
+package cycle_b;
+import cycle_a;
+dynamic bump() { return 2; }

@@ -2,7 +2,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-MiniLang compiles `.ml` programs directly to native **Windows x64 (PE32+)**,
+MiniLang compiles Classic `.ml` and Modern `.ml2` programs directly to native **Windows x64 (PE32+)**,
 **Linux x64 (ELF64)** and **MinUX x64 (ELF64)** executables. This repository contains the Python bootstrap
 and reference compiler. The [self-hosted compiler](https://github.com/MiniLangProject/MiniLangCompilerML)
 is written in MiniLang and provides ready-to-run compiler packages.
@@ -59,6 +59,12 @@ including MinUX standard-library, TLS/crypto, file, terminal and media adapters.
 See the [MinUX guide](docs/MINUX.md) for setup, verified capabilities and limits.
 
 ## Quick start
+
+The development sources support [MiniLang Modern (`.ml2`)](docs/ML2.md) alongside
+Classic `.ml`: braces, mandatory semicolons, type-first functions and `&&`/`||`/`!`
+with the same MiniLang semantics. This is an unreleased source feature; see
+[examples/hello.ml2](examples/hello.ml2) and the [dialect guide](docs/ML2.md).
+Mixed imports work, and `--syntax auto|classic|modern` can override the entry file.
 
 Save this as `hello.ml`:
 

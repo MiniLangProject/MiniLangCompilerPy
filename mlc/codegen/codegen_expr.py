@@ -3708,6 +3708,161 @@ class CodegenExpr:
             return False
         return False
 
+    def _validate_modern_constructor_calls(self, program: List[Any]) -> None:
+        """Consume Modern's constructor-only syntax before optimization.
+
+        Calls use the ordinary shared qualified-name resolver. The temporary
+        lexical scopes contain storage-free bindings, so validation also sees
+        parameter/local/import-alias shadowing without emitting runtime code.
+        Every source branch and function is visited, including unused code.
+        """
+        from .codegen_scope import VarBinding
+        ml = self.ml
+
+        def children(node):
+            if isinstance(node, (list, tuple)):
+                return node
+            if not isinstance(node, (ml.Expr, ml.Stmt, ml.SwitchCase)):
+                return ()
+            return [value for key, value in vars(node).items() if not key.startswith('_')]
+
+        def contains(node):
+            return bool(getattr(node, '_modern_new', False)) or any(contains(child) for child in children(node))
+
+        if not contains(program):
+            return
+        attrs = ('_scope_stack', '_in_function', '_func_globals', '_func_global_map',
+                 '_current_fn_file', '_current_fn_qname', 'current_qname_prefix',
+                 'current_file_prefix')
+        saved = {name: getattr(self, name, None) for name in attrs}
+        self._scope_stack = [{}]
+        self._in_function = False
+        self._func_globals = set()
+        self._func_global_map = {}
+
+        def bind(name, node, *, fresh=False, kind=None):
+            if not fresh and self.resolve_binding_for_write(name) is not None:
+                return
+            if not fresh and self.in_function and name in self._func_globals:
+                global_name = self._func_global_map.get(name, name)
+                self._scope_stack[0][global_name] = VarBinding(
+                    0, global_name, 'global', None, None, 0, decl_node=node)
+                return
+            kind = kind or ('local' if self.in_function else 'global')
+            self._scope_stack[-1][name] = VarBinding(
+                0, name, kind, None, None, len(self._scope_stack) - 1, decl_node=node)
+
+        def expression(node):
+            if getattr(node, '_modern_new', False):
+                root = node.callee
+                while isinstance(root, ml.Member):
+                    root = root.target
+                binding = self.resolve_binding(root.name) if isinstance(root, ml.Var) else None
+                name = self._qname_of(node.callee)
+                if (name not in self.struct_fields or
+                        binding is not None and binding.kind != 'global'):
+                    raise self.error("'new' requires a statically resolved struct or class type", node)
+                delattr(node, '_modern_new')
+            for child in children(node):
+                expression(child)
+
+        def function(fn):
+            prior = {name: getattr(self, name, None) for name in attrs}
+            try:
+                qname = str(getattr(fn, 'name', '') or '')
+                if '.' not in qname and self.current_qname_prefix:
+                    qname = self.current_qname_prefix + qname
+                self._current_fn_qname = qname
+                self.current_qname_prefix = qname.rpartition('.')[0] + '.' if '.' in qname else ''
+                self._current_fn_file = getattr(fn, '_filename', None) or self._current_fn_file
+                self.current_file_prefix = self._file_prefix_map.get(self._current_fn_file, '')
+                # Defaults are evaluated in declaration context, before params.
+                expression(getattr(fn, 'param_defaults', []))
+                self._scope_stack = self._scope_stack + [{}]
+                self._in_function = True
+                self._func_globals = set()
+                self._func_global_map = {}
+                for param in fn.params:
+                    bind(param, fn, fresh=True, kind='param')
+                block(fn.body)
+            finally:
+                for name, value in prior.items():
+                    setattr(self, name, value)
+
+        def scoped(body, variable=None, node=None):
+            self._scope_stack.append({})
+            try:
+                if variable is not None:
+                    bind(variable, node, fresh=True, kind='local')
+                block(body)
+            finally:
+                self._scope_stack.pop()
+
+        def block(body, namespace=None):
+            for st in body:
+                if not self.in_function:
+                    self._current_fn_file = getattr(st, '_filename', None) or self._current_fn_file
+                    self.current_file_prefix = self._file_prefix_map.get(self._current_fn_file, '')
+                    self.current_qname_prefix = namespace if namespace is not None else self.current_file_prefix
+                    self._current_fn_qname = (self.current_qname_prefix + '__toplevel__'
+                                              if self.current_qname_prefix else None)
+                if isinstance(st, ml.NamespaceDef):
+                    block(st.body, self.current_qname_prefix + st.name + '.')
+                elif isinstance(st, ml.FunctionDef):
+                    if self.in_function:
+                        bind(st.name, st)
+                    function(st)
+                elif isinstance(st, ml.StructDef):
+                    expression(st.field_defaults)
+                    # Method bodies share the hoisted FunctionDef objects' body
+                    # lists and are checked with their actual qualified names.
+                    for method in self.user_functions.values():
+                        if method.name.startswith(st.name + '.'):
+                            function(method)
+                elif isinstance(st, ml.GlobalDecl):
+                    self._func_globals.update(st.names)
+                    for name in st.names:
+                        self._func_global_map[name] = self._qualify_identifier(name, st)
+                elif isinstance(st, (ml.Assign, ml.ConstDecl)):
+                    expression(st.expr)
+                    bind(st.name, st)
+                elif isinstance(st, ml.If):
+                    expression(st.cond)
+                    scoped(st.then_body)
+                    for cond, branch in st.elifs:
+                        expression(cond)
+                        scoped(branch)
+                    scoped(st.else_body)
+                elif isinstance(st, ml.While):
+                    expression(st.cond)
+                    scoped(st.body)
+                elif isinstance(st, ml.DoWhile):
+                    scoped(st.body)
+                    expression(st.cond)
+                elif isinstance(st, ml.For):
+                    expression((st.start, st.end))
+                    scoped(st.body, st.var, st)
+                elif isinstance(st, ml.ForEach):
+                    expression(st.iterable)
+                    scoped(st.body, st.var, st)
+                elif isinstance(st, ml.Switch):
+                    expression(st.expr)
+                    for case in st.cases:
+                        expression((case.values, case.range_start, case.range_end))
+                        scoped(case.body)
+                    scoped(st.default_body)
+                elif isinstance(st, ml.SynchronizedBlock):
+                    expression(st.lock)
+                    scoped(st.body)
+                else:
+                    expression(st)
+
+        try:
+            block(program)
+        finally:
+            for name, value in saved.items():
+                setattr(self, name, value)
+
     def _qname_with_prefixes(self, qn: str) -> List[str]:
         """Try exact, function-namespace and source-package names in that order."""
         cands: List[str] = [qn]

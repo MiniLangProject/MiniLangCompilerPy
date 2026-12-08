@@ -6113,6 +6113,7 @@ class CodegenStmt:
         # Keep CodegenCore package-resolution helpers in sync.
         self._file_prefix_map = file_prefix_map
         self.current_file_prefix = ''
+        self._validate_modern_constructor_calls(program)
         self._dead_functions = codegen_opt.unused_functions(self)
 
         # Step 10.0: materialize boxed string constants for typeName(x).

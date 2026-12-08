@@ -1,0 +1,7 @@
+import bridge;
+import "shared/modern.ml2" as modern_alias;
+
+dynamic main(dynamic args) {
+    print(bridge.value());
+    print(modern_alias.modern_value());
+}

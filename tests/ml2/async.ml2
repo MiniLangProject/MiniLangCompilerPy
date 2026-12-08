@@ -1,0 +1,19 @@
+async int doubled(int value) { return value * 2; }
+
+iterator int numbers(int limit)
+{
+    for (i in 0..=limit) { yield i; }
+}
+
+dynamic main(dynamic args)
+{
+    dynamic one = doubled(10);
+    dynamic two = doubled(value: 11);
+    dynamic winner = select(one, two);
+    if (winner < 0 || winner > 1) { return 1; }
+    if (await one != 20 || await two != 22) { return 2; }
+    dynamic values = numbers(4);
+    if (len(values) != 5 || values[4] != 4) { return 3; }
+    print("[OK] ML2 async and iterator");
+    return 0;
+}

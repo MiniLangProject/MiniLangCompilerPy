@@ -94,6 +94,11 @@ class Token:
     kind: str
     value: str
     pos: int
+    # Modern lexing preserves escaped identifier and operator provenance.
+    # Defaults keep Classic's three-argument Token constructor/cache compatible.
+    end: Optional[int] = None
+    escaped: bool = False
+    modern_spelling: str = ""
 
 
 KEYWORDS = {"print", "if", "then", "else", "end", "while", "loop", "true", "false", "and", "or", "not", "function",
@@ -791,10 +796,13 @@ class Parser:
 
         return items
 
+    def _is_type_name_token(self, token: Token) -> bool:
+        return token.kind in ("IDENT", "KW")
+
     def parse_type_ref(self) -> tuple[str, bool]:
         """Parse a qualified type name followed by an optional `?` marker."""
         tok = self.peek()
-        if tok.kind not in ("IDENT", "KW"):
+        if not self._is_type_name_token(tok):
             raise ParseError("Expected type name", tok.pos)
         parts = [self.advance().value]
         while self.match("DOT"):
@@ -2215,14 +2223,13 @@ class Parser:
             if op == "is":
                 is_start = tok.pos
                 is_not = False
-                if self.peek().kind == "KW" and self.peek().value == "not":
+                if self._parse_type_test_negation():
                     is_not = True
-                    self.advance()
                     self.skip_newlines()
 
                 # Parse a type name token sequence (IDENT/KW with optional dotted segments)
                 ty_tok = self.peek()
-                if ty_tok.kind not in ("IDENT", "KW"):
+                if not self._is_type_name_token(ty_tok):
                     raise ParseError("Expected type name after 'is'", ty_tok.pos)
                 parts = [str(ty_tok.value)]
                 self.advance()
@@ -2271,6 +2278,10 @@ class Parser:
                 left = self._attach_pos(Bin(left, op, right), start_pos)
 
         return left
+
+    def _parse_type_test_negation(self) -> bool:
+        """Consume the optional negation marker of an `is` type test."""
+        return self.match("KW", "not")
 
     def parse_unary(self) -> Expr:
         """Parse unary expressions (prefix operators) or fall back to postfix parsing."""
@@ -3949,16 +3960,16 @@ def _compile_eval(text: str, env: dict[str, bool | int | str], filename: str,
     return _eval_compile_expression(expr, env, filename, base_pos)
 
 
-def _scan_compile_block_comment(line: str, in_block: bool) -> bool:
-    """Track active-code block comments so commented directives stay inert."""
+def _scan_compile_line_state(line: str, in_block: bool,
+                             in_string: bool = False) -> tuple[bool, bool]:
+    """Track active-code comments and multiline strings between physical lines."""
     i = 0
-    in_string = False
     escaped = False
     while i < len(line):
         if in_block:
             end = line.find("*/", i)
             if end < 0:
-                return True
+                return True, in_string
             in_block = False
             i = end + 2
             continue
@@ -3977,20 +3988,27 @@ def _scan_compile_block_comment(line: str, in_block: bool) -> bool:
             i += 1
             continue
         if line.startswith("//", i):
-            return False
+            return False, False
         if line.startswith("/*", i):
             in_block = True
             i += 2
             continue
         i += 1
-    return in_block
+    return in_block, in_string
 
 
-def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
+def _scan_compile_block_comment(line: str, in_block: bool) -> bool:
+    """Backward-compatible comment-state helper."""
+    return _scan_compile_line_state(line, in_block)[0]
+
+
+def preprocess_compile_directives(code: str, filename: str = "<source>", *,
+                                  expression_parser=None,
+                                  modern_options: bool = False) -> str:
     """Evaluate typed line directives and preserve every original source offset."""
     # Most source files do not use conditional compilation. Avoid allocating a
     # second full-size source string on that overwhelmingly common path.
-    if re.search(r"(?m)^[ \t]*#", code) is None:
+    if re.search(r"(?m)^(?:\ufeff)?[ \t]*#", code) is None:
         return code
     env: dict[str, bool | int | str] = dict(_COMPILE_PREDEFINED)
     env.update(_compile_external_defines)
@@ -4000,22 +4018,32 @@ def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
     output: list[str] = []
     line_start = 0
     in_block_comment = False
+    in_multiline_string = False
+
+    def evaluate(text: str, pos: int):
+        # Both frontends share the evaluator and configuration environment;
+        # only the source grammar of expressions and #option differs.
+        if expression_parser is None:
+            return _compile_eval(text, env, filename, pos)
+        return _eval_compile_expression(expression_parser(text, filename, pos),
+                                        env, filename, pos)
 
     def active() -> bool:
         return bool(frames[-1]["active"]) if frames else True
 
     for physical in code.splitlines(keepends=True):
-        ending = "\n" if physical.endswith("\n") else ""
-        line = physical[:-1] if ending else physical
-        stripped = line.lstrip(" \t")
+        ending = "\r\n" if physical.endswith("\r\n") else ("\n" if physical.endswith("\n") else "")
+        line = physical[:-len(ending)] if ending else physical
+        stripped = line.lstrip("\ufeff \t" if line_start == 0 else " \t")
         hash_column = len(line) - len(stripped)
-        is_directive = stripped.startswith("#") and (not active() or not in_block_comment)
+        is_directive = stripped.startswith("#") and (not active() or not (in_block_comment or in_multiline_string))
         blank = " " * len(line) + ending
 
         if not is_directive:
             if active():
                 output.append(physical)
-                in_block_comment = _scan_compile_block_comment(line, in_block_comment)
+                in_block_comment, in_multiline_string = _scan_compile_line_state(
+                    line, in_block_comment, in_multiline_string)
             else:
                 output.append(blank)
             line_start += len(physical)
@@ -4033,7 +4061,7 @@ def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
             parent_active = active()
             condition = False
             if parent_active:
-                value = _compile_eval(argument, env, filename, argument_pos)
+                value = evaluate(argument, argument_pos)
                 if not isinstance(value, bool):
                     raise ParseError("#if expression must produce bool", argument_pos)
                 condition = value
@@ -4047,7 +4075,7 @@ def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
                 raise ParseError("#elif is not allowed after #else", directive_pos)
             condition = False
             if frame["parent"] and not frame["taken"]:
-                value = _compile_eval(argument, env, filename, argument_pos)
+                value = evaluate(argument, argument_pos)
                 if not isinstance(value, bool):
                     raise ParseError("#elif expression must produce bool", argument_pos)
                 condition = value
@@ -4073,16 +4101,21 @@ def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
         elif command in ("option", "const", "error"):
             if active():
                 if command == "option":
-                    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(bool|int|string)\s*=\s*(.+)", argument)
+                    pattern = (r"(bool|int|string)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)" if modern_options
+                               else r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(bool|int|string)\s*=\s*(.+)")
+                    match = re.fullmatch(pattern, argument)
                     if match is None:
-                        raise ParseError("#option expects NAME: bool|int|string = expression", argument_pos)
+                        syntax = "bool|int|string NAME" if modern_options else "NAME: bool|int|string"
+                        raise ParseError(f"#option expects {syntax} = expression", argument_pos)
                     name, declared_type, default_text = match.groups()
+                    if modern_options:
+                        name, declared_type = declared_type, name
                     if name in _COMPILE_PREDEFINED:
                         raise ParseError(f"predefined compile value {name} cannot be declared as an option", argument_pos)
                     if name in option_types:
                         raise ParseError(f"duplicate compile option: {name}", argument_pos)
                     default_pos = line_start + line.find(default_text)
-                    default_value = _compile_eval(default_text, env, filename, default_pos)
+                    default_value = evaluate(default_text, default_pos)
                     option_types[name] = declared_type
                     value = env[name] if name in external_names else default_value
                     if _compile_value_type(value) != declared_type:
@@ -4096,9 +4129,9 @@ def preprocess_compile_directives(code: str, filename: str = "<source>") -> str:
                     if name in env:
                         raise ParseError(f"compile-time value already defined: {name}", argument_pos)
                     value_pos = line_start + line.find(value_text)
-                    env[name] = _compile_eval(value_text, env, filename, value_pos)
+                    env[name] = evaluate(value_text, value_pos)
                 else:
-                    value = _compile_eval(argument, env, filename, argument_pos)
+                    value = evaluate(argument, argument_pos)
                     if not isinstance(value, str):
                         raise ParseError("#error expects a string expression", argument_pos)
                     raise ParseError(value, directive_pos)

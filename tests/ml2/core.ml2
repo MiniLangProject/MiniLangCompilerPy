@@ -1,0 +1,83 @@
+// This is an independently maintained Classic/Modern semantic pair.
+calls = 0;
+trace = "";
+
+dynamic bound(dynamic value)
+{
+    global calls;
+    calls += 1;
+    return value;
+}
+
+dynamic log(dynamic value)
+{
+    global trace;
+    trace = trace + str(value);
+}
+
+dynamic deferred()
+{
+    dynamic value = 1;
+    defer log(value);
+    value = 2;
+    if (true)
+    {
+        defer log(value);
+    }
+    log(3);
+    return 7;
+}
+
+int sum(int first, int second = 2, dynamic ...rest)
+{
+    dynamic value = first + second;
+    foreach (item in rest)
+    {
+        value += item;
+    }
+    return value;
+}
+
+dynamic main(dynamic args)
+{
+    dynamic total = 0;
+    for (i in bound(3)..=bound(1))
+    {
+        if (i == 2) { continue; }
+        total += i;
+    }
+    if (calls != 2 || total != 4) { return 1; }
+    total = 0;
+    for (i in 0..=-1) { total += 1; }
+    if (total != 2) { return 2; }
+    dynamic i = 0;
+    do { i += 1; } while (i < 3);
+    while (i < 5) { i += 1; }
+    if (i != 5) { return 3; }
+    switch (i)
+    {
+        case 1, 2: { return 4; }
+        case 3..=5: { total = 10; }
+        default: { return 5; }
+    }
+    if (total != 10) { return 6; }
+    checked<int> value = 4;
+    value = "dynamic afterwards";
+    int fixed = 6;
+    fixed += 1;
+    if (value != "dynamic afterwards" || fixed != 7) { return 7; }
+    array<int> values = array<int>([2, 3]);
+    values[0] = values[0] + 5;
+    if (values[0] != 7) { return 8; }
+    string? nullable = null;
+    if ((nullable ?? "fallback") != "fallback") { return 9; }
+    dynamic twice = int (int x) => x * 2;
+    if (twice(9) != 18) { return 10; }
+    if (sum(second: 4, first: 5) != 9 || sum(1, 2, 3, 4) != 10) { return 11; }
+    if (deferred() != 7 || trace != "321") { return 12; }
+    if (!(fixed is int) || fixed is not int) { return 13; }
+    dynamic text = "braces { } and // not a comment; \\ \q";
+    if (len(text) < 10) { return 14; }
+    print("[OK] ML2 core");
+    return 0;
+}

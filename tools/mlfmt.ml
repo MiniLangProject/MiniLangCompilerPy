@@ -1115,6 +1115,145 @@ end function
 // Batch formatting helpers (portable recursive directory walk)
 // ------------------------------------------------------------
 
+// Modern layout uses a lexical scanner, not the Classic keyword indenter.
+// Strings and comments are copied as complete slices. In particular, literal
+// newlines, escapes, CRLF bytes and braces in comments never become layout.
+// Expression spacing remains conservative: only existing whitespace is
+// normalized, so adjacent operator characters can never acquire new meaning.
+function format_modern_source(src, indentSize, maxBlankLines)
+  b = bytes(src)
+  bb = bb_new(len(b) + 128)
+  i = 0
+  depth = 0
+  lineStart = true
+  pendingSpace = false
+  pendingBreak = false
+  physicalStart = true
+  blanks = 0
+  if len(b) >= 3 and b[0] == 239 and b[1] == 187 and b[2] == 191 then i = 3 end if
+
+  while i < len(b)
+    c = b[i]
+    if _isWS(c) then
+      if not lineStart then pendingSpace = true end if
+      i = i + 1
+      continue
+    end if
+    if c == 10 then
+      if not lineStart then
+        bb = bb_trimRightSpaces(bb)
+        bb = bb_pushByte(bb, 10)
+        blanks = 0
+      else if physicalStart then
+        if maxBlankLines < 0 or blanks < maxBlankLines then
+          bb = bb_pushByte(bb, 10)
+          blanks = blanks + 1
+        end if
+      end if
+      lineStart = true
+      physicalStart = true
+      pendingSpace = false
+      pendingBreak = false
+      i = i + 1
+      continue
+    end if
+
+    // Directives remain line based, including inactive branch text. Their
+    // expression spelling and leading # are not passed through either parser.
+    if c == 35 and physicalStart then
+      if not lineStart then bb = bb_pushByte(bb_trimRightSpaces(bb), 10) end if
+      j = i
+      while j < len(b) and b[j] != 10
+        j = j + 1
+      end while
+      bb = bb_pushBytes(bb, slice(b, i, j - i))
+      lineStart = false
+      pendingBreak = true
+      physicalStart = false
+      pendingSpace = false
+      i = j
+      continue
+    end if
+
+    lineComment = c == 47 and i + 1 < len(b) and b[i + 1] == 47
+    blockComment = c == 47 and i + 1 < len(b) and b[i + 1] == 42
+    if pendingBreak and not lineComment and not blockComment and c != 59 and c != 44 then
+      if not lineStart then bb = bb_pushByte(bb_trimRightSpaces(bb), 10) end if
+      lineStart = true
+      pendingSpace = false
+      pendingBreak = false
+    end if
+
+    if c == 123 or c == 125 then
+      if not lineStart then bb = bb_pushByte(bb_trimRightSpaces(bb), 10) end if
+      if c == 125 and depth > 0 then depth = depth - 1 end if
+      bb = _emitIndent(bb, depth, indentSize)
+      bb = bb_pushByte(bb, c)
+      if c == 123 then depth = depth + 1 end if
+      lineStart = false
+      pendingBreak = true
+      pendingSpace = false
+      physicalStart = false
+      blanks = 0
+      i = i + 1
+      continue
+    end if
+
+    if lineStart then
+      bb = _emitIndent(bb, depth, indentSize)
+      lineStart = false
+    else if pendingSpace or ((lineComment or blockComment) and pendingBreak) then
+      if bb.n > 0 and bb.buf[bb.n - 1] != 32 then bb = bb_pushByte(bb, 32) end if
+    end if
+    pendingSpace = false
+    physicalStart = false
+    blanks = 0
+
+    if c == 34 then
+      start = i
+      i = i + 1
+      while i < len(b)
+        if b[i] == 92 then
+          i = i + 2
+        else if b[i] == 34 then
+          i = i + 1
+          break
+        else
+          i = i + 1
+        end if
+      end while
+      if i > len(b) then i = len(b) end if
+      bb = bb_pushBytes(bb, slice(b, start, i - start))
+      continue
+    end if
+    if lineComment then
+      j = i + 2
+      while j < len(b) and b[j] != 10
+        j = j + 1
+      end while
+      bb = bb_pushBytes(bb, slice(b, i, j - i))
+      pendingBreak = true
+      i = j
+      continue
+    end if
+    if blockComment then
+      j = i + 2
+      while j + 1 < len(b) and not (b[j] == 42 and b[j + 1] == 47)
+        j = j + 1
+      end while
+      if j + 1 < len(b) then j = j + 2 else j = len(b) end if
+      bb = bb_pushBytes(bb, slice(b, i, j - i))
+      i = j
+      continue
+    end if
+    bb = bb_pushByte(bb, c)
+    if c == 59 then pendingBreak = true end if
+    i = i + 1
+  end while
+  if not lineStart then bb = bb_pushByte(bb_trimRightSpaces(bb), 10) end if
+  return decode(bb_toBytes(bb))
+end function
+
 #if TARGET_OS == "windows"
 extern function _formatterGetFileAttributesW(path as wstr) from "kernel32.dll" symbol "GetFileAttributesW" returns u32
 #else
@@ -1140,7 +1279,15 @@ function _isDirectoryLink(pathValue)
 #endif
 end function
 
+function _isModernFile(name)
+  b = bytes(name)
+  if len(b) < 4 then return false end if
+  i = len(b) - 4
+  return b[i] == 46 and (b[i + 1] == 109 or b[i + 1] == 77) and (b[i + 2] == 108 or b[i + 2] == 76) and b[i + 3] == 50
+end function
+
 function _isMlFile(name)
+  if _isModernFile(name) then return true end if
   b = bytes(name)
   if len(b) < 3 then return false end if
   i = len(b) - 3
@@ -1250,7 +1397,15 @@ function _formatOneFile(path, outPath, indentSize, maxBlankLines, addApache, aut
     print "readAllText failed: " + path + " error: " + src.message
     return false
   end if
-  formatted = format_source(src, indentSize, maxBlankLines)
+  actualIndent = indentSize
+  formatted = ""
+  if _isModernFile(path) then
+    if actualIndent < 0 then actualIndent = 4 end if
+    formatted = format_modern_source(src, actualIndent, maxBlankLines)
+  else
+    if actualIndent < 0 then actualIndent = 2 end if
+    formatted = format_source(src, actualIndent, maxBlankLines)
+  end if
 
   if addApache and _hasApacheHeader(src) == false then
     formatted = _apacheHeader(author, year) + _nl2() + formatted
@@ -1351,13 +1506,13 @@ function _usage()
   print "  mlfmt <path> [output.ml] [--inplace] [--indent N] [--max-blank N] [--apache AUTHOR] [--author AUTHOR] [--help]"
   print ""
   print "Notes:"
-  print "  - If <path> is a directory, mlfmt formats all *.ml files recursively IN-PLACE."
+  print "  - If <path> is a directory, mlfmt formats all *.ml and *.ml2 files recursively IN-PLACE."
   print "  - [output.ml] is only valid when <path> is a single file."
   print "  - Lines touching a multiline string are preserved verbatim, including their code."
   print "  - --max-blank never changes blank lines inside multiline strings."
   print ""
   print "Defaults:"
-  print "  --indent 2"
+  print "  --indent 2 (Classic), 4 (Modern .ml2, Allman braces)"
   print "  --max-blank 2 (use -1 for unlimited)"
   print ""
   print "Examples:"
@@ -1368,7 +1523,7 @@ function _usage()
 end function
 
 function main(args)
-  indentSize = 2
+  indentSize = -1
   maxBlankLines = 2
   inplace = false
   addApache = false

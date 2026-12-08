@@ -1,0 +1,5 @@
+package leaf;
+import "shared/legacy.ml" as legacy;
+dynamic value() {
+    return legacy.value() + 1;
+}

@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from mlc.codegen import Codegen
 from .errors import CompileError, Diagnostic, MultiCompileError
-from .frontend import load_minilang_frontend, parse_program, normalize_code_for_tokenizer
+from .frontend import load_minilang_frontend, parse_program, parse_program_keepgoing, read_source
 from .minilang_parser import ParseError, parse_compile_define_specs, typed_array_code
 from .pe import PEBuilder, build_idata, KERNEL32, MSVCRT
 from .project import ProjectError, expand_project_args, fingerprint as project_fingerprint, restore as project_restore, store as project_store
@@ -198,7 +198,7 @@ def _is_abs_like(p: str) -> bool:
 
 
 
-def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str]) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
+def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], module: Optional[str] = None) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
     """Resolve an import to an absolute path.
 
     Search order:
@@ -223,14 +223,21 @@ def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str]) -
             tried.append(ap)
             origins[ap] = (kind, root)
 
-    if _is_abs_like(requested):
-        add_cand(requested, kind="abs", root=None)
-    else:
-        base_abs = os.path.realpath(os.path.abspath(base_dir))
-        add_cand(os.path.join(base_abs, requested), kind="rel", root=base_abs)
-        for inc in include_dirs:
-            inc_abs = os.path.realpath(os.path.abspath(inc))
-            add_cand(os.path.join(inc_abs, requested), kind="include", root=inc_abs)
+    # A dotted module has no surface-language preference. Explicit quoted
+    # filenames retain their exact spelling, including the requested suffix.
+    candidates = [requested]
+    if module:
+        stem = module.replace(".", os.sep)
+        candidates = [stem + ".ml", stem + ".ml2"]
+    for candidate in candidates:
+        if _is_abs_like(candidate):
+            add_cand(candidate, kind="abs", root=None)
+        else:
+            base_abs = os.path.realpath(os.path.abspath(base_dir))
+            add_cand(os.path.join(base_abs, candidate), kind="rel", root=base_abs)
+            for inc in include_dirs:
+                inc_abs = os.path.realpath(os.path.abspath(inc))
+                add_cand(os.path.join(inc_abs, candidate), kind="include", root=inc_abs)
 
     matches = [ap for ap in tried if os.path.exists(ap)]
     resolved = matches[0] if matches else None
@@ -247,7 +254,7 @@ def _path_to_package(rel_path: str) -> Optional[str]:
     if rp.startswith('../') or '/..' in rp:
         return None
     base, ext = os.path.splitext(rp)
-    if ext.lower() == '.ml':
+    if ext.lower() in ('.ml', '.ml2'):
         rp = base
     if not rp:
         return None
@@ -431,6 +438,7 @@ def load_modules_recursive(
     include_dirs: Optional[List[str]] = None,
     keep_going: bool = False,
     max_errors: int = 20,
+    syntax: str = "auto",
 ) -> tuple[str, List[Any], Dict[str, str], Dict[str, Optional[str]]]:
     """Load entry file + all transitive imports.
 
@@ -613,7 +621,19 @@ def load_modules_recursive(
 
         try:
             try:
-                code, prog = parse_program(ml, ap)
+                module_syntax = syntax if ap == entry_abs else "auto"
+                if keep_going:
+                    code, prog, parse_errors = parse_program_keepgoing(
+                        ml, ap, max_errors=max_errors - len(diags), syntax=module_syntax)
+                    if parse_errors:
+                        for parse_error in parse_errors:
+                            _record_exc(parse_error, default_filename=ap, default_source=code)
+                        failed.add(ap)
+                        cache[ap] = []
+                        order.append(ap)
+                        return
+                else:
+                    code, prog = parse_program(ml, ap, syntax=module_syntax)
             except Exception as e:
                 if keep_going:
                     _record_exc(e, default_filename=ap)
@@ -668,6 +688,7 @@ def load_modules_recursive(
                     rel,
                     base_dir=base_dir,
                     include_dirs=include_dirs_norm,
+                    module=getattr(st, "module", None),
                 )
 
                 if not resolved:
@@ -855,12 +876,19 @@ def load_modules_recursive(
 
     if any(_contains_async(st) for stmts in cache.values() for st in stmts):
         async_module = os.path.join("std", "concurrent", "thread_pool.ml")
-        resolved, tried, _, _, _ = _resolve_import(
-            async_module, base_dir=entry_root, include_dirs=include_dirs_norm)
+        resolved, tried, matches, _, _ = _resolve_import(
+            async_module, base_dir=entry_root, include_dirs=include_dirs_norm,
+            module="std.concurrent.thread_pool")
         if not resolved:
             tried_s = "\n".join("  - " + path for path in tried)
             raise CompileError(
                 f"Async support module not found: {async_module}\nSearched:\n{tried_s}",
+                filename=entry_abs,
+            )
+        if len(matches) > 1:
+            matches_s = "\n".join("  - " + path for path in matches)
+            raise CompileError(
+                f"Ambiguous async support module: std.concurrent.thread_pool\nMatches:\n{matches_s}",
                 filename=entry_abs,
             )
         load_one(resolved, is_main=False)
@@ -1466,6 +1494,7 @@ def compile_to_exe(
     target: str = "windows-x64",
     compile_defines: Optional[Dict[str, bool | int | str]] = None,
     incremental_cache: Optional[str] = None,
+    syntax: str = "auto",
 ) -> None:
     """Compile one MiniLang entry file and its imports to a native x64 image."""
 
@@ -1480,7 +1509,7 @@ def compile_to_exe(
     configure_defines = getattr(ml, "set_compile_defines", None)
     if callable(configure_defines):
         configure_defines(compile_defines or {})
-    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors)
+    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax)
     # Validate interface contracts and lower lambdas, iterators and async sugar
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
@@ -1516,7 +1545,7 @@ def compile_to_exe(
     if incremental_cache and not asm_listing and not dump_labels_out and not debug_info:
         from .incremental import FunctionCache
         cg._incremental_cache = FunctionCache(incremental_cache,
-            (target, subsystem, heap_config, call_profile, trace_calls, compile_defines, include_dirs),
+            (target, subsystem, heap_config, call_profile, trace_calls, compile_defines, include_dirs, syntax),
             source_ids=ml._incremental_source_ids, frontend_path=ml.__file__)
 
     asm_listing_path: Optional[str] = None
@@ -2083,7 +2112,9 @@ def main(argv: List[str]) -> int:
         description=f'MiniLang native compiler {COMPILER_VERSION} (Windows/Linux x64)',
     )
     parser.add_argument('-version', '--version', action='version', version=COMPILER_VERSION_TEXT)
-    parser.add_argument('input', help='input .ml file')
+    parser.add_argument('input', help='input .ml (Classic) or .ml2 (Modern) file')
+    parser.add_argument('--syntax', choices=('auto', 'classic', 'modern'), default='auto',
+                        help='entry grammar; auto selects by extension (imports always select by extension)')
     parser.add_argument('output', help='output native image path')
     parser.add_argument('--pack', action='store_true', help='pack the compiled image without external tools')
     parser.add_argument('--emit', choices=('program', 'library'), default='program',
@@ -2282,7 +2313,7 @@ def main(argv: List[str]) -> int:
 
     try:
         if args.emit == 'library':
-            library.compile_library(inp, out, args.target, compile_defines)
+            library.compile_library(inp, out, args.target, compile_defines, syntax=args.syntax)
             print(f"OK: wrote {out} (native x64 shared library, MiniLang Python compiler {COMPILER_VERSION})")
             return 0
         compile_to_exe(
@@ -2308,6 +2339,7 @@ def main(argv: List[str]) -> int:
             subsystem=int(getattr(args, "subsystem", 3) or 3),
             target=str(getattr(args, "target", "windows-x64") or "windows-x64"),
             compile_defines=compile_defines,
+            syntax=args.syntax,
             incremental_cache=(str(project_build.cache_dir) if project_build is not None else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )
@@ -2326,8 +2358,7 @@ def main(argv: List[str]) -> int:
                 try:
                     src = d.source
                     if not isinstance(src, str):
-                        src = open(fn, "r", encoding="utf-8").read()
-                        src = normalize_code_for_tokenizer(src)
+                        src = read_source(fn, syntax=args.syntax if os.path.realpath(fn) == os.path.realpath(inp) else "auto")
                     print(fmt(src, fn, pos, d.message, d.kind))
                     continue
                 except Exception:
@@ -2353,9 +2384,7 @@ def main(argv: List[str]) -> int:
             fn = getattr(e, "filename", None) or inp
             pos = getattr(e, "pos", None)
             if callable(fmt) and pos is not None:
-                src = open(fn, "r", encoding="utf-8").read()
-                # Positions are computed on the normalized source (see frontend.normalize_code_for_tokenizer).
-                src = normalize_code_for_tokenizer(src)
+                src = read_source(fn, syntax=args.syntax if os.path.realpath(fn) == os.path.realpath(inp) else "auto")
                 print(fmt(src, fn, pos, str(e), "CompileError"))
             else:
                 # still show something useful even without caret formatting
@@ -2389,8 +2418,7 @@ def main(argv: List[str]) -> int:
                     # prefer that; otherwise normalize the on-disk text so caret positions match.
                     src = getattr(e, "source", None)
                     if not isinstance(src, str):
-                        src = open(fn, "r", encoding="utf-8").read()
-                        src = normalize_code_for_tokenizer(src)
+                        src = read_source(fn, syntax=args.syntax if os.path.realpath(fn) == os.path.realpath(inp) else "auto")
                     print(fmt(src, fn, pos, str(e), kind))
                     return 2
             except Exception:

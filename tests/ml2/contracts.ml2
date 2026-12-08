@@ -1,0 +1,124 @@
+// This mirrors the existing typed-binding regression, including its failures.
+dynamic dynamicValue(dynamic value) { return value; }
+
+int sharedValue = 4;
+blockOK = false;
+if (sharedValue == 4)
+{
+    int scoped = 1;
+    scoped += sharedValue;
+    blockOK = scoped == 5;
+}
+
+namespace typeFixture { string? shared = null; }
+
+dynamic writeShared(dynamic value)
+{
+    global sharedValue;
+    sharedValue = value;
+}
+
+dynamic writeQualified(dynamic value) { typeFixture.shared = value; }
+
+int updateParameter(int value, dynamic replacement)
+{
+    value = replacement;
+    return value;
+}
+
+inline int bypassable(int value, dynamic replacement)
+{
+    int localValue = value;
+    localValue = replacement;
+    return localValue;
+}
+
+dynamic localLoop(dynamic replacement)
+{
+    int value = 0;
+    for (i in 1..=5) { value += i; }
+    if (value != 15) { return -1; }
+    foreach (value in ["shadow"])
+    {
+        if (value != "shadow") { return -2; }
+    }
+    value = replacement;
+    return value;
+}
+
+dynamic closureProbe()
+{
+    int value = 12;
+    dynamic intermediate()
+    {
+        dynamic write(dynamic replacement)
+        {
+            if (value == 0) { return false; }
+            value = replacement;
+            return true;
+        }
+        return write;
+    }
+    dynamic write = intermediate();
+    if (!write(15)) { return -1; }
+    dynamic invalid = try(write("wrong"));
+    if (!isContractError(invalid)) { return -2; }
+    return value;
+}
+
+lazy iterator int values(dynamic replacement)
+{
+    int value = 2;
+    yield value;
+    value = replacement;
+    yield value;
+}
+
+dynamic isContractError(dynamic result)
+{
+    return typeof(result) == "error" && result.code == 1308;
+}
+
+dynamic storeError(dynamic value)
+{
+    error? caught = null;
+    caught = try(value());
+    return caught.code;
+}
+
+dynamic raiseError() { return error(42, "caught payload"); }
+
+dynamic copyText(dynamic left, dynamic right)
+{
+    string source = left;
+    string destination = right;
+    if (len(source) > 0) { destination = source; }
+    return destination;
+}
+
+dynamic main(dynamic args)
+{
+    if (updateParameter(1, 3) != 3) { return 1; }
+    if (!isContractError(try(updateParameter("wrong", 1)))) { return 2; }
+    if (bypassable(1, 3) != 3) { return 3; }
+    if (!isContractError(try(bypassable(1, "wrong")))) { return 4; }
+    if (localLoop(99) != 99) { return 5; }
+    if (!isContractError(try(localLoop("wrong")))) { return 6; }
+    if (closureProbe() != 15) { return 7; }
+    writeShared(8);
+    if (!isContractError(try(writeShared("wrong"))) || sharedValue != 8) { return 8; }
+    writeQualified("ok");
+    if (!isContractError(try(writeQualified(42))) || typeFixture.shared != "ok") { return 9; }
+    writeQualified(null);
+    if (typeFixture.shared != null) { return 10; }
+    dynamic nextValue = values("wrong");
+    if (nextValue() != 2) { return 11; }
+    if (!isContractError(try(nextValue()))) { return 12; }
+    if (dynamicValue(9) != 9) { return 13; }
+    if (!blockOK) { return 14; }
+    if (storeError(raiseError) != 42) { return 15; }
+    if (!isContractError(try(storeError(dynamic () => 1)))) { return 16; }
+    if (copyText("new", "old") != "new" || copyText("", "old") != "old") { return 17; }
+    print("TYPED BINDINGS [OK]");
+    return 0;
+}

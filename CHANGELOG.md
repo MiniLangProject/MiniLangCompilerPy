@@ -4,6 +4,17 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+- Add MiniLang Modern (`.ml2`) alongside Classic (`.ml`): C/Java-style braces,
+  semicolons, type-first declarations, symbolic logical operators, range-for,
+  foreach, named arguments and the full existing language feature set.
+- Parse both dialects into the shared AST and reuse MiniLang's contracts,
+  lowerers, name resolution and backends. Preserve original Modern source
+  positions and reject `new` targets that do not resolve to struct/class types.
+- Add per-entry `--syntax`, mixed-dialect imports with ambiguity diagnostics,
+  project discovery, dialect-aware caches, library parsing and keep-going checks.
+- Add Modern formatting and test discovery, paired runtime regressions and
+  parser parity checks. See `docs/ML2.md` for syntax and local verification.
+
 ## 1.3.20 - 2026-12-02
 
 - Add named `std.memory.Space` regions with graph copying, direct byte loading,

@@ -1,0 +1,7 @@
+import cycle_a;
+import "cycle_a.ml" as again;
+import cycle_b;
+dynamic main(dynamic args) {
+    print(cycle_a.value());
+    print(again.value());
+}

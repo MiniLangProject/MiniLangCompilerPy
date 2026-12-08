@@ -1,0 +1,19 @@
+// MiniLang Modern: same runtime and type contracts as Classic.
+int add(int left, int right)
+{
+    return left + right;
+}
+
+dynamic main(dynamic args)
+{
+    int total = 0;
+    for (i in 1..=5)
+    {
+        total += i;
+    }
+    if (total == 15)
+    {
+        print("Hello from MiniLang Modern! " + add(total, 2));
+    }
+    return 0;
+}

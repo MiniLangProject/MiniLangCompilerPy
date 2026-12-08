@@ -1,0 +1,54 @@
+#option bool ENABLE = true
+#const COUNT = 2 + 3
+#if !ENABLE || COUNT != 5
+#error "unexpected options"
+#endif
+
+#if TARGET_OS == "windows"
+extern u64 length(cstr text) from "msvcrt.dll" symbol "strlen";
+#else
+extern u64 length(cstr text) from "libc.so.6" symbol "strlen";
+#endif
+
+binary struct Record
+{
+    u8 code;
+    i32 amount;
+}
+
+enum Color { Red = 4, Blue }
+
+struct Count
+{
+    int value;
+    inline Count operator +(Count left, Count right)
+    {
+        return Count(left.value + right.value);
+    }
+}
+
+int compute(int value)
+{
+    return asm x64<int>(in int value)
+    {
+        mov result, value;
+        and result, 15;
+        add result, 2;
+    };
+}
+
+dynamic main(dynamic args)
+{
+    dynamic r = new Record(7, -21);
+    if (r.code != 7 || r.amount != -21) { return 1; }
+    if (nativeBinarySize(r) != 8 || nativeBinaryOffset(r, "amount") != 4) { return 2; }
+    if (Color.Blue != 5) { return 3; }
+    checked<Count> left = Count(2);
+    checked<Count> right = Count(3);
+    dynamic result = left + right;
+    if (result.value != 5) { return 4; }
+    if (compute(19) != 5) { return 5; }
+    if (length("hello") != 5) { return 6; }
+    print("[OK] ML2 native interop");
+    return 0;
+}

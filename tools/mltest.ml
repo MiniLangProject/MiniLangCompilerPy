@@ -94,6 +94,22 @@ function _take(items, count)
   return result
 end function
 
+// Paths need an explicit bytewise comparator: the language's relational
+// operators compare numbers and cannot order two filesystem strings.
+function _sourcePathLess(left, right)
+  lhs = bytes(left)
+  rhs = bytes(right)
+  limit = len(lhs)
+  if len(rhs) < limit then limit = len(rhs) end if
+  if limit > 0 then
+    for i = 0 to limit - 1
+      if lhs[i] < rhs[i] then return true end if
+      if lhs[i] > rhs[i] then return false end if
+    end for
+  end if
+  return len(lhs) < len(rhs)
+end function
+
 function _collectSources(root)
   files = array(16)
   file_count = 0
@@ -115,7 +131,7 @@ function _collectSources(root)
             directories[directory_count] = full
             directory_count = directory_count + 1
           end if
-        else if strings.toLowerAscii(path.extension(entries[i])) == ".ml" then
+        else if strings.toLowerAscii(path.extension(entries[i])) == ".ml" or strings.toLowerAscii(path.extension(entries[i])) == ".ml2" then
           if file_count == len(files) then files = _grow(files, file_count + 1) end if
           files[file_count] = full
           file_count = file_count + 1
@@ -124,7 +140,7 @@ function _collectSources(root)
     end if
   end while
   result = _take(files, file_count)
-  sorting.sort(result)
+  sorting.sortBy(result, _sourcePathLess)
   return result
 end function
 
@@ -266,7 +282,292 @@ function _assignHook(suite, role, target)
   return true
 end function
 
+// A lightweight declaration lexer keeps strings/comments inert and preserves
+// original line numbers. Discovery does not require the compiler or evaluate
+// user code; braces and multiline signatures are recognized structurally.
+struct ModernDiscoveryToken
+  kind,
+  value,
+  line,
+end struct
+
+struct ModernDiscoveryScope
+  kind,
+  name,
+end struct
+
+function _modernWordByte(ch)
+  return (ch >= 65 and ch <= 90) or (ch >= 97 and ch <= 122) or ch == 95
+end function
+
+function _modernTokens(text)
+  raw = bytes(text)
+  tokens = array(64)
+  count = 0
+  i = 0
+  line = 1
+  while i < len(raw)
+    ch = raw[i]
+    if ch == 10 then line = line + 1; i = i + 1; continue end if
+    if ch == 32 or ch == 9 or ch == 13 then i = i + 1; continue end if
+    if i == 0 and len(raw) >= 3 and raw[0] == 239 and raw[1] == 187 and raw[2] == 191 then i = 3; continue end if
+    start = i
+    token_line = line
+    kind = "symbol"
+    value = ""
+    if ch == 47 and i + 1 < len(raw) and raw[i + 1] == 47 then
+      i = i + 2
+      is_doc = i < len(raw) and raw[i] == 47
+      if is_doc then i = i + 1 end if
+      content_start = i
+      while i < len(raw) and raw[i] != 10 i = i + 1 end while
+      if is_doc then
+        kind = "doc"
+        value = strings.substr(text, content_start, i - content_start)
+      else
+        continue
+      end if
+    else if ch == 47 and i + 1 < len(raw) and raw[i + 1] == 42 then
+      is_doc = i + 2 < len(raw) and raw[i + 2] == 42
+      content_start = i + 2
+      if is_doc then content_start = content_start + 1 end if
+      i = i + 2
+      while i + 1 < len(raw) and not (raw[i] == 42 and raw[i + 1] == 47)
+        if raw[i] == 10 then line = line + 1 end if
+        i = i + 1
+      end while
+      if i + 1 >= len(raw) then return error(1, "line " + token_line + ": unterminated block comment") end if
+      if is_doc then
+        content = ""
+        if i > content_start then content = strings.substr(text, content_start, i - content_start) end if
+        doc_lines = strings.split(content, "\n")
+        if len(doc_lines) > 0 then
+          for di = 0 to len(doc_lines) - 1
+            doc_text = strings.trim(doc_lines[di])
+            if strings.startsWith(doc_text, "*") then doc_text = strings.trim(strings.substr(doc_text, 1, len(doc_text) - 1)) end if
+            if count == len(tokens) then tokens = _grow(tokens, count + 1) end if
+            tokens[count] = ModernDiscoveryToken("doc", doc_text, token_line + di)
+            count = count + 1
+          end for
+        end if
+      end if
+      i = i + 2
+      continue
+    else if ch == 34 then
+      i = i + 1
+      closed = false
+      while i < len(raw)
+        if raw[i] == 34 then i = i + 1; closed = true; break end if
+        if raw[i] == 10 then line = line + 1 end if
+        if raw[i] == 92 and i + 1 < len(raw) then
+          if raw[i + 1] == 10 then line = line + 1 end if
+          i = i + 2
+        else
+          i = i + 1
+        end if
+      end while
+      if not closed then return error(1, "line " + token_line + ": unterminated string literal") end if
+      kind = "literal"
+    else if ch == 35 then
+      // Directives are not declarations. A caller can discover declarations
+      // without selecting one compile-time branch or mutating option state.
+      while i < len(raw) and raw[i] != 10 i = i + 1 end while
+      continue
+    else if _modernWordByte(ch) or (ch == 64 and i + 1 < len(raw) and _modernWordByte(raw[i + 1])) then
+      if ch == 64 then i = i + 1 end if
+      word_start = i
+      i = i + 1
+      while i < len(raw) and (_modernWordByte(raw[i]) or (raw[i] >= 48 and raw[i] <= 57)) i = i + 1 end while
+      kind = "word"
+      if ch == 64 then kind = "escaped" end if
+      value = strings.substr(text, word_start, i - word_start)
+    else
+      value = strings.substr(text, i, 1)
+      i = i + 1
+    end if
+    if count == len(tokens) then tokens = _grow(tokens, count + 1) end if
+    tokens[count] = ModernDiscoveryToken(kind, value, token_line)
+    count = count + 1
+  end while
+  return _take(tokens, count)
+end function
+
+function _modernFunctionParts(header)
+  opening = -1
+  if len(header) < 3 then return end if
+  for i = 0 to len(header) - 1
+    if header[i].value == "(" then opening = i; break end if
+  end for
+  if opening < 2 then return end if
+  if header[opening - 1].kind != "word" and header[opening - 1].kind != "escaped" then return end if
+  if header[opening - 2].value == "." then return end if
+  before_name = header[0].value
+  if header[0].kind == "word" and (before_name == "return" or before_name == "new" or before_name == "throw" or before_name == "defer") then return end if
+  is_static = false
+  is_async = false
+  for i = 0 to opening - 2
+    token = header[i]
+    if token.value == "=" or token.value == ";" or token.kind == "literal" then return end if
+    if token.kind == "word" and token.value == "static" then is_static = true end if
+    if token.kind == "word" and (token.value == "async" or token.value == "iterator") then is_async = true end if
+  end for
+  depth = 1
+  closing = opening + 1
+  while closing < len(header)
+    if header[closing].value == "(" then depth = depth + 1 end if
+    if header[closing].value == ")" then depth = depth - 1 end if
+    if depth == 0 then break end if
+    closing = closing + 1
+  end while
+  if depth != 0 then return end if
+  parameters = ""
+  if closing > opening + 1 then parameters = "parameters" end if
+  return [header[opening - 1].value, parameters, is_static, is_async]
+end function
+
+function _modernName(header, first)
+  name = ""
+  if first >= len(header) then return name end if
+  for i = first to len(header) - 1 name = name + header[i].value end for
+  return name
+end function
+
+function _scanModernFile(root, file_name)
+  text = fs.readAllText(file_name)
+  if typeof(text) == "error" then return text end if
+  source = _relative(root, file_name)
+  tokens = _modernTokens(text)
+  if typeof(tokens) == "error" then return error(1, source + ": " + tokens.message) end if
+  suite = DiscoveredSuite("", source, _absolute(file_name), [], "", "", "", "")
+  package_name = ""
+  namespace_parts = []
+  type_parts = []
+  scopes = []
+  header = []
+  pending_tags = []
+  parens = 0
+  brackets = 0
+  header_braces = 0
+  ignored_depth = 0
+  if len(tokens) > 0 then
+    for ti = 0 to len(tokens) - 1
+      token = tokens[ti]
+      value = token.value
+      if ignored_depth > 0 then
+        if token.kind == "symbol" and value == "{" then ignored_depth = ignored_depth + 1 end if
+        if token.kind == "symbol" and value == "}" then ignored_depth = ignored_depth - 1 end if
+        continue
+      end if
+      if token.kind == "doc" then
+        if len(header) == 0 then pending_tags = _appendDocLine(pending_tags, value, token.line) end if
+        continue
+      end if
+      if value == "(" then parens = parens + 1 end if
+      if value == ")" then parens = parens - 1 end if
+      if value == "[" then brackets = brackets + 1 end if
+      if value == "]" then brackets = brackets - 1 end if
+      if value == "{" and (parens > 0 or brackets > 0 or header_braces > 0) then
+        header_braces = header_braces + 1
+        header = header + [token]
+        continue
+      end if
+      if value == "}" and header_braces > 0 then
+        header_braces = header_braces - 1
+        header = header + [token]
+        continue
+      end if
+      if value == "}" then
+        if len(scopes) > 0 then
+          frame = scopes[len(scopes) - 1]
+          scopes = _take(scopes, len(scopes) - 1)
+          if frame.kind == "namespace" then namespace_parts = _take(namespace_parts, len(namespace_parts) - 1) end if
+          if frame.kind == "type" then type_parts = _take(type_parts, len(type_parts) - 1) end if
+        end if
+        header = []
+        pending_tags = []
+        parens = 0
+        brackets = 0
+        continue
+      end if
+      if (value == "{" or value == ";") and parens == 0 and brackets == 0 then
+        if len(header) > 0 then
+          if value == ";" and header[0].kind == "word" and header[0].value == "package" then
+            package_name = _modernName(header, 1)
+            if suite.name == "" then suite.name = package_name end if
+          else if value == "{" and header[0].kind == "word" and header[0].value == "namespace" then
+            namespace_name = _modernName(header, 1)
+            namespace_parts = namespace_parts + [namespace_name]
+            scopes = scopes + [ModernDiscoveryScope("namespace", namespace_name)]
+          else
+            type_name = ""
+            for hi = 0 to len(header) - 1
+              word = header[hi].value
+              if header[hi].kind == "word" and (word == "struct" or word == "class" or word == "interface") then
+                if hi + 1 < len(header) then type_name = header[hi + 1].value end if
+                break
+              end if
+            end for
+            if value == "{" and type_name != "" then
+              type_parts = type_parts + [type_name]
+              scopes = scopes + [ModernDiscoveryScope("type", type_name)]
+            else
+              parts = _modernFunctionParts(header)
+              if typeof(parts) == "array" then
+                registered = _registerDeclaration(suite, source, package_name, namespace_parts, strings.join(type_parts, "."), parts, pending_tags, header[0].line)
+                if typeof(registered) == "error" then return registered end if
+              end if
+              if value == "{" then ignored_depth = 1 end if
+            end if
+          end if
+        else
+          if value == "{" then ignored_depth = 1 end if
+        end if
+        header = []
+        pending_tags = []
+        continue
+      end if
+      header = header + [token]
+    end for
+  end if
+  if len(suite.tests) == 0 and suite.before_all == "" and suite.after_all == "" and suite.before_each == "" and suite.after_each == "" then return end if
+  if suite.name == "" then suite.name = source end if
+  return suite
+end function
+
+// Classic and Modern declarations share the same lifecycle validation.
+function _registerDeclaration(suite, source, package_name, namespace_parts, struct_name, parts, tags, line_number)
+  role = _role(tags)
+  if typeof(role) == "error" then return error(1, source + ":" + line_number + ": " + role.message) end if
+  has_test_metadata = _hasTag(tags, "skip") or _hasTag(tags, "timeout") or _hasTag(tags, "category") or _hasTag(tags, "covers")
+  if has_test_metadata and role != "testmethod" then return error(1, source + ":" + line_number + ": @skip, @timeout, @category, and @covers require @testmethod") end if
+  if role != "" then
+    if package_name == "" then return error(1, source + ":" + line_number + ": discovered test files must declare a package") end if
+    if parts[1] != "" then return error(1, source + ":" + line_number + ": test and fixture functions must have zero parameters") end if
+    if parts[3] then return error(1, source + ":" + line_number + ": async and iterator functions cannot be test callbacks") end if
+    if struct_name != "" and not parts[2] then return error(1, source + ":" + line_number + ": test methods inside structs must be static") end if
+    target = _qualifiedTarget(namespace_parts, struct_name, parts[0])
+    if role == "testmethod" then
+      if _hasTag(tags, "category") and len(_tagValues(tags, "category")) == 0 then return error(1, source + ":" + line_number + ": @category requires a value") end if
+      if _hasTag(tags, "covers") and len(_tagValues(tags, "covers")) == 0 then return error(1, source + ":" + line_number + ": @covers requires a value") end if
+      display_name = _tagValue(tags, "testmethod")
+      if display_name == "" then display_name = target end if
+      timeout = 0
+      timeout_text = _tagValue(tags, "timeout")
+      if _hasTag(tags, "timeout") then
+        timeout = _parseInteger(timeout_text)
+        if timeout is void or timeout <= 0 then return error(1, source + ":" + line_number + ": @timeout expects positive milliseconds") end if
+      end if
+      suite.tests = suite.tests + [DiscoveredTest(display_name, target, source, line_number, _hasTag(tags, "skip"), _tagValue(tags, "skip"), timeout, _tagValues(tags, "category"), _tagValues(tags, "covers"))]
+    else
+      assigned = _assignHook(suite, role, target)
+      if typeof(assigned) == "error" then return assigned end if
+    end if
+  end if
+  return true
+end function
+
 function _scanFile(root, file_name)
+  if strings.toLowerAscii(path.extension(file_name)) == ".ml2" then return _scanModernFile(root, file_name) end if
   lines = fs.readAllLines(file_name)
   if typeof(lines) == "error" then return lines end if
   source = _relative(root, file_name)
@@ -330,7 +631,7 @@ function _scanFile(root, file_name)
         continue
       end if
       if strings.startsWith(trimmed, "end namespace") then
-        if len(namespace_parts) > 0 then namespace_parts = slice(namespace_parts, 0, len(namespace_parts) - 1) end if
+        if len(namespace_parts) > 0 then namespace_parts = _take(namespace_parts, len(namespace_parts) - 1) end if
         pending_tags = []
         continue
       end if
@@ -349,33 +650,8 @@ function _scanFile(root, file_name)
       parts = _functionParts(trimmed)
       if typeof(parts) == "error" then return error(1, source + ":" + line_number + ": " + parts.message) end if
       if typeof(parts) == "array" then
-        role = _role(pending_tags)
-        if typeof(role) == "error" then return error(1, source + ":" + line_number + ": " + role.message) end if
-        has_test_metadata = _hasTag(pending_tags, "skip") or _hasTag(pending_tags, "timeout") or _hasTag(pending_tags, "category") or _hasTag(pending_tags, "covers")
-        if has_test_metadata and role != "testmethod" then return error(1, source + ":" + line_number + ": @skip, @timeout, @category, and @covers require @testmethod") end if
-        if role != "" then
-          if package_name == "" then return error(1, source + ":" + line_number + ": discovered test files must declare a package") end if
-          if parts[1] != "" then return error(1, source + ":" + line_number + ": test and fixture functions must have zero parameters") end if
-          if parts[3] then return error(1, source + ":" + line_number + ": async and iterator functions cannot be test callbacks") end if
-          if struct_name != "" and not parts[2] then return error(1, source + ":" + line_number + ": test methods inside structs must be static") end if
-          target = _qualifiedTarget(namespace_parts, struct_name, parts[0])
-          if role == "testmethod" then
-            if _hasTag(pending_tags, "category") and len(_tagValues(pending_tags, "category")) == 0 then return error(1, source + ":" + line_number + ": @category requires a value") end if
-            if _hasTag(pending_tags, "covers") and len(_tagValues(pending_tags, "covers")) == 0 then return error(1, source + ":" + line_number + ": @covers requires a value") end if
-            display_name = _tagValue(pending_tags, "testmethod")
-            if display_name == "" then display_name = target end if
-            timeout = 0
-            timeout_text = _tagValue(pending_tags, "timeout")
-            if _hasTag(pending_tags, "timeout") then
-              timeout = _parseInteger(timeout_text)
-              if timeout is void or timeout <= 0 then return error(1, source + ":" + line_number + ": @timeout expects positive milliseconds") end if
-            end if
-            suite.tests = suite.tests + [DiscoveredTest(display_name, target, source, line_number, _hasTag(pending_tags, "skip"), _tagValue(pending_tags, "skip"), timeout, _tagValues(pending_tags, "category"), _tagValues(pending_tags, "covers"))]
-          else
-            assigned = _assignHook(suite, role, target)
-            if typeof(assigned) == "error" then return assigned end if
-          end if
-        end if
+        registered = _registerDeclaration(suite, source, package_name, namespace_parts, struct_name, parts, pending_tags, line_number)
+        if typeof(registered) == "error" then return registered end if
         pending_tags = []
         function_depth = 1
         continue

@@ -1,0 +1,467 @@
+(*
+  MiniLang Modern (.ml2), syntax specification draft 1.0
+  Date: 2026-12-07
+  Baseline: MiniLang semantics 1.3.20; Python main
+            bf7dec4c9ef2993b37e02e3de82b21d42928d2e2.
+
+  Notation: ISO-style EBNF. Comma = concatenation; | = alternatives;
+            [ ] = optional; { } = repetition; ? ... ? = lexical/context rule.
+  Quoted text denotes exact source tokens, not case-insensitive keywords.
+  Unquoted INTEGER_LITERAL, FLOAT_LITERAL, STRING_LITERAL, IDENTIFIER,
+  ESCAPED_IDENTIFIER, NEWLINE and EOF are lexer token classes.
+
+  Apply the lexical and context rules in minilang_ml2_grammar_notes.md.
+  This grammar describes source syntax; it neither changes the shared type
+  system nor relaxes target, runtime, ABI or compiler-mode restrictions.
+  Comments and whitespace are trivia outside directives and asm subparsing.
+  Preprocessing occurs before the main grammar and preserves source offsets.
+*)
+
+
+(* ---------- Files, declarations and executable statement lists ---------- *)
+
+program = { empty_stmt }, [ package_decl ], { file_item }, EOF ;
+
+file_item = import_decl
+          | namespace_decl
+          | extern_function_decl
+          | extern_struct_decl
+          | interface_decl
+          | statement ;
+
+package_decl = "package", qualified_name, ";" ;
+
+import_decl = "import", ( STRING_LITERAL | qualified_name ),
+              [ "as", identifier ], ";" ;
+
+namespace_decl = "namespace", qualified_name, "{",
+                   { namespace_member },
+                 "}" ;
+
+namespace_member = empty_stmt
+                 | namespace_decl
+                 | function_decl
+                 | struct_decl
+                 | class_decl
+                 | interface_decl
+                 | enum_decl
+                 | extern_function_decl
+                 | extern_struct_decl
+                 | binding_stmt
+                 | namespace_assignment_stmt
+                 | const_stmt ;
+
+namespace_assignment_stmt = identifier, ( "=" | compound_assignment_op ),
+                           expression, ";" ;
+
+(* A block exists only as the body of an explicit enclosing construct.
+   In particular, block is not an alternative of statement. *)
+block = "{", { statement }, "}" ;
+
+statement = empty_stmt
+          | binding_stmt
+          | assignment_stmt
+          | const_stmt
+          | synchronized_binding_stmt
+          | call_stmt
+          | print_stmt
+          | return_stmt
+          | yield_stmt
+          | break_stmt
+          | continue_stmt
+          | global_stmt
+          | defer_stmt
+          | asm_stmt
+          | if_stmt
+          | while_stmt
+          | do_while_stmt
+          | range_for_stmt
+          | foreach_stmt
+          | switch_stmt
+          | synchronized_block
+          | function_decl
+          | struct_decl
+          | class_decl
+          | enum_decl ;
+
+(* Empty semicolons are trivia-like statements and produce no AST node.
+   This also accepts a trailing ; after a type or other structured body. *)
+empty_stmt = ";" ;
+
+
+(* ---------- Bindings and assignments ---------- *)
+
+binding_stmt = fixed_binding_stmt
+             | dynamic_binding_stmt
+             | checked_assignment_stmt ;
+
+fixed_binding_stmt = type_ref, identifier, "=", expression, ";" ;
+
+(* dynamic introduces no persistent type contract and retains the ordinary
+   MiniLang Assign name-resolution rules. It is not a C# dynamic runtime. *)
+dynamic_binding_stmt = "dynamic", identifier, "=", expression, ";" ;
+
+(* Exactly one annotated assignment; may target an existing binding.
+   It does not have the lifetime contract of fixed_binding_stmt. *)
+checked_assignment_stmt = "checked", "<", type_ref, ">",
+                          identifier, "=", expression, ";" ;
+
+assignment_stmt = assignable, "=", expression, ";"
+                | identifier, compound_assignment_op, expression, ";" ;
+
+(* assignable is syntactically a chain, but its final AST node must be
+   Var, Member or Index. SafeMember, Call and any other final node are invalid.
+   The initial identifier rule preserves Classic statement admissibility. *)
+assignable = identifier, { postfix_suffix } ;
+
+compound_assignment_op = "+=" | "-=" | "*=" | "/=" | "%="
+                       | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
+
+const_stmt = "const", identifier, "=", expression, ";" ;
+
+synchronized_binding_stmt = "synchronized", identifier,
+                            "=", expression, ";" ;
+
+
+(* ---------- Simple statements ---------- *)
+
+(* The resulting source call statement must have outer AST kind Call after
+   constructor sugar is removed. Calls may also occur earlier in its chain. *)
+call_stmt = statement_postfix_expression, ";" ;
+statement_postfix_expression = ( identifier | constructor_expression ),
+                               { postfix_suffix } ;
+
+print_stmt = "print", "(", expression, ")", ";" ;
+return_stmt = "return", [ expression ], ";" ;
+yield_stmt = "yield", [ expression ], ";" ;
+break_stmt = "break", [ INTEGER_LITERAL ], ";" ;
+continue_stmt = "continue", ";" ;
+global_stmt = "global", identifier, { ",", identifier }, [ "," ], ";" ;
+defer_stmt = "defer", call_expression, ";" ;
+asm_stmt = asm_expression, ";" ;
+
+(* The resulting expression must have outer AST kind Call. This context
+   rule is also used by Classic defer; constructors obey shared constraints. *)
+call_expression = expression ;
+
+
+(* ---------- Control flow ---------- *)
+
+if_stmt = "if", "(", expression, ")", block,
+          { "else", "if", "(", expression, ")", block },
+          [ "else", block ] ;
+
+while_stmt = "while", "(", expression, ")", block ;
+do_while_stmt = "do", block, "while", "(", expression, ")", ";" ;
+
+(* Inherits inclusive ascending/descending Classic For semantics.
+   The range notation is not a first-class range-valued expression. *)
+range_for_stmt = "for", "(", identifier, "in", expression, "..=",
+                expression, ")", block ;
+
+foreach_stmt = "foreach", "(", identifier, "in", expression, ")", block ;
+
+switch_stmt = ( "switch" | "match" ), "(", expression, ")", "{",
+                { switch_arm },
+              "}" ;
+
+switch_arm = "case", case_selector, ":", block
+           | "default", ":", block ;
+
+case_selector = expression,
+                ( "..=", expression
+                | { ",", expression }, [ "," ] ) ;
+
+synchronized_block = "synchronized", "(", expression, ")", block ;
+
+
+(* ---------- Functions, signatures and expression lambdas ---------- *)
+
+function_decl = { function_modifier }, return_spec, identifier,
+                parameter_group, block ;
+
+function_modifier = "inline" | "synchronized" | "async" | "iterator" | "lazy" ;
+
+return_spec = "dynamic" | type_ref ;
+parameter_type = "dynamic" | type_ref ;
+
+parameter_group = "(", [ parameter_list ], ")" ;
+parameter_list = parameter, { ",", parameter }, [ "," ] ;
+parameter = parameter_type, [ "..." ], identifier, [ "=", expression ] ;
+
+(* A variadic parameter is last and has no default. A required non-variadic
+   parameter cannot follow a defaulted parameter. Names must be unique. *)
+
+lambda_expression = [ return_spec ], lambda_parameter_group, "=>", expression ;
+lambda_parameter_group = "(", [ lambda_parameter_list ], ")" ;
+lambda_parameter_list = lambda_parameter, { ",", lambda_parameter }, [ "," ] ;
+lambda_parameter = parameter_type, identifier ;
+
+(* The canonical printer always emits return_spec, including dynamic.
+   Parameters always include a type or dynamic. No lambda defaults, variadic
+   parameters or statement bodies are introduced by this grammar. *)
+
+
+(* ---------- Structs, classes, interfaces and enums ---------- *)
+
+struct_decl = [ "binary" ], "struct", identifier, [ implements_clause ],
+              "{", { struct_member }, "}" ;
+
+struct_member = empty_stmt | field_decl | struct_method_decl | operator_decl ;
+
+class_decl = [ "binary" ], [ "abstract" | "final" ], "class", identifier,
+             [ "extends", qualified_name ], [ implements_clause ],
+             "{", { class_member }, "}" ;
+
+class_member = empty_stmt
+             | [ visibility ], field_decl
+             | class_method_decl
+             | operator_decl ;
+
+implements_clause = "implements", qualified_name, { ",", qualified_name } ;
+visibility = "public" | "protected" | "private" ;
+
+field_decl = parameter_type, identifier, [ "=", expression ], ";" ;
+
+struct_method_decl = { struct_method_modifier }, return_spec, identifier,
+                     parameter_group, block ;
+struct_method_modifier = "static" | "inline" | "synchronized" ;
+
+class_method_decl = { class_method_modifier }, return_spec, identifier,
+                    parameter_group, ( block | ";" ) ;
+class_method_modifier = visibility | "static" | "inline" | "synchronized"
+                      | "override" | "abstract" | "final" ;
+
+(* A semicolon-only class method must be abstract; an abstract method must
+   not have a block. Other modifier restrictions use shared semantics. *)
+
+operator_decl = [ "public" ], [ "inline" ], type_ref, "operator",
+                overloadable_operator, operator_parameter_group, block ;
+
+overloadable_operator = "+" | "-" | "!" | "~"
+                      | "*" | "/" | "%" | "==" | "!="
+                      | "<" | "<=" | ">" | ">="
+                      | "&" | "|" | "^" | "<<" | ">>" ;
+
+operator_parameter_group = "(", operator_parameter,
+                           [ ",", operator_parameter ], [ "," ], ")" ;
+operator_parameter = type_ref, identifier ;
+
+interface_decl = "interface", identifier,
+                 [ "extends", qualified_name, { ",", qualified_name } ],
+                 "{", { interface_method_decl | empty_stmt }, "}" ;
+
+interface_method_decl = return_spec, identifier, interface_parameter_group, ";" ;
+interface_parameter_group = "(", [ interface_parameter_list ], ")" ;
+interface_parameter_list = interface_parameter,
+                           { ",", interface_parameter }, [ "," ] ;
+interface_parameter = parameter_type, [ "..." ], identifier ;
+
+enum_decl = "enum", identifier, "{", { empty_stmt },
+            [ enum_member_list ], "}" ;
+enum_member_list = enum_member, { empty_stmt },
+                   { ",", { empty_stmt }, enum_member, { empty_stmt } },
+                   [ ",", { empty_stmt } ] ;
+enum_member = identifier, [ "=", expression ] ;
+
+
+(* ---------- Native extern declarations ---------- *)
+
+extern_function_decl = "extern", abi_type, identifier,
+                       "(", [ extern_parameter_list ], ")",
+                       "from", STRING_LITERAL,
+                       [ "symbol", STRING_LITERAL ], ";" ;
+
+extern_parameter_list = extern_parameter,
+                        { ",", extern_parameter }, [ "," ] ;
+extern_parameter = [ "out" ], abi_type, [ identifier ] ;
+
+extern_struct_decl = "extern", "struct", identifier,
+                     "{", { extern_field_decl | empty_stmt }, "}" ;
+extern_field_decl = abi_type, identifier, ";" ;
+
+(* ABI names are identifiers or existing type-keyword spellings.
+   The shared FFI validator, not this production, decides valid names and
+   context-dependent parameter/return/layout support. No pointers such as
+   T*, no arrays, nullable suffixes, defaults or byref semantics are added. *)
+abi_type = identifier | builtin_type_keyword ;
+
+
+(* ---------- Types ---------- *)
+
+type_ref = type_atom, [ "?" ] ;
+type_atom = typed_array_type | builtin_type_keyword | qualified_name ;
+
+typed_array_type = "array", "<", typed_array_element, [ "?" ], ">" ;
+typed_array_element = "int" | "integer" | "float" | "bool" | "boolean"
+                    | "string" | "str" | "bytes" ;
+
+builtin_type_keyword = "int" | "integer" | "float" | "bool" | "boolean"
+                     | "string" | "str" | "array" | "bytes" | "function"
+                     | "struct" | "enum" | "error" | "thread" | "void"
+                     | "unknown" ;
+
+(* Qualified user types, binary-layout types and library-mode i64 can be
+   syntactically name-like. Semantic validity is inherited from the relevant
+   shared compiler context. No generic user types are implied. *)
+
+
+(* ---------- Expressions: syntax stream plus mandatory Pratt reduction ---------- *)
+
+expression = unary_expression, { expression_tail } ;
+expression_tail = binary_operator, unary_expression
+                | "is", [ "not" ], test_type ;
+
+binary_operator = "??" | "||" | "&&" | "|" | "^" | "&"
+                | "==" | "!=" | ">" | "<" | ">=" | "<="
+                | "<<" | ">>" | "+" | "-" | "*" | "/" | "%" | "div" ;
+
+(* This flat syntax stream is reduced by the exact Classic Pratt algorithm,
+   not an unspecified equal-precedence fold. The mandatory notes specify:
+     0 ??; 1 ||; 2 &&; 3 |; 4 ^; 5 &; 6 == != is;
+     7 > < >= <=; 8 << >>; 9 + -; 10 * / % div.
+   Ordinary binaries recurse on the right with min_prec = prec + 1 and
+   therefore associate left. is consumes a type, updates the accumulated
+   left expression and continues the CURRENT Pratt loop. Consequently
+   x is Foo < y parses as (x is Foo) < y, despite the table's numeric tiers.
+   A conventional nested precedence EBNF would incorrectly reject that
+   existing source form. Do not silently substitute such a grammar. *)
+
+(* is accepts the existing type test, not a C# arbitrary pattern.
+   The Classic type-test syntax has no outer nullable marker. *)
+test_type = typed_array_type | builtin_type_keyword | qualified_name ;
+
+unary_expression = ( "+" | "-" | "!" | "~" | "await" ), unary_expression
+                 | postfix_expression ;
+
+postfix_expression = primary_expression, { postfix_suffix } ;
+postfix_suffix = argument_group
+               | "[", expression, "]"
+               | ".", identifier
+               | "?.", identifier ;
+
+primary_expression = INTEGER_LITERAL
+                   | FLOAT_LITERAL
+                   | STRING_LITERAL
+                   | "true"
+                   | "false"
+                   | "null"
+                   | identifier
+                   | "(", expression, ")"
+                   | array_literal
+                   | typed_array_copy
+                   | lambda_expression
+                   | constructor_expression
+                   | asm_expression ;
+
+array_literal = "[", [ expression_list ], "]" ;
+expression_list = expression, { ",", expression }, [ "," ] ;
+
+typed_array_copy = typed_array_type, "(", expression, ")" ;
+
+constructor_expression = "new", qualified_name, argument_group ;
+
+argument_group = "(", [ argument_list ], ")" ;
+argument_list = argument, { ",", argument }, [ "," ] ;
+argument = [ identifier, ":" ], expression ;
+
+(* After the first named argument, every argument must be named. Named
+   support still depends on shared direct-call/constructor resolution.
+   try(expression) and select(arguments) retain their compiler special-form
+   semantics; spelling like a call does not turn them into eager functions. *)
+
+
+(* ---------- Symbolic inline assembly: separate restricted subgrammar ---------- *)
+
+asm_expression = "asm", [ "unsafe" ], "x64", [ "<", type_ref, ">" ],
+                 "(", [ asm_parameter_list ], ")",
+                 "{", { asm_instruction }, "}" ;
+
+asm_parameter_list = asm_parameter, { ",", asm_parameter } ;
+asm_parameter = ( "in" | "inout" | "scratch" ), type_ref, identifier ;
+
+asm_instruction = asm_mnemonic,
+                  [ asm_operand, [ ",", asm_operand ] ], ";" ;
+
+asm_mnemonic = ? one case-sensitive symbolic instruction word; the shared
+                 instruction validator restricts allowed mnemonics ? ;
+
+asm_operand = asm_symbol
+            | [ "-" ], INTEGER_LITERAL
+            | asm_memory_operand ;
+
+asm_symbol = ? one existing symbolic operand or local label name, including
+               result when a non-void result is declared; escapes preserve
+               exactly the underlying Classic-compatible identifier ? ;
+
+asm_memory_operand = ( "byte" | "dword" ), "[",
+                     asm_symbol, ".", "data", "+", asm_symbol, "]" ;
+
+(* These are symbolic operand strings, never MiniLang expression ASTs.
+   Instruction-specific arity, label validity, unsafe access, operand types,
+   initialization and return-flow checks are all inherited from Classic. *)
+
+
+(* ---------- Line-oriented preprocessing, before the main token grammar ---------- *)
+
+directive_line = horizontal_trivia, directive, horizontal_trivia,
+                 ( NEWLINE | EOF ) ;
+
+directive = "#option", compile_option_type, compile_name, "=", compile_expression
+          | "#const", compile_name, "=", compile_expression
+          | "#if", compile_expression
+          | "#elif", compile_expression
+          | "#else"
+          | "#endif"
+          | "#error", compile_expression ;
+
+compile_option_type = "bool" | "int" | "string" ;
+compile_name = ? ASCII [A-Za-z_][A-Za-z0-9_]* read by the directive scanner;
+                 preserves the existing option/constant name rules even if
+                 the spelling is a runtime-language keyword. No @ prefix
+                 is part of the stored name ? ;
+compile_expression = expression ;
+
+(* compile_expression is confined to this physical line and evaluated by
+   the unchanged typed compile-expression evaluator. Only its supported
+   bool/int/string literals, names, defined(name|string) special form and
+   operators are semantically valid. No trailing semicolon is accepted.
+   Directives may occur at eligible line starts between source fragments;
+   inactive source is never parsed by the main grammar. *)
+
+
+(* ---------- Lexical interfaces ---------- *)
+
+qualified_name = identifier, { ".", identifier } ;
+identifier = IDENTIFIER | ESCAPED_IDENTIFIER ;
+
+IDENTIFIER = ? ASCII [A-Za-z_][A-Za-z0-9_]* that is allowed as a name in
+              this Modern context; comparison is case-sensitive ? ;
+
+ESCAPED_IDENTIFIER = ? @ immediately followed by an ASCII name that is a
+                      valid Classic identifier. @ is removed without any
+                      renaming. Classic reserved keywords remain invalid
+                      identifier names even when prefixed by @ ? ;
+
+INTEGER_LITERAL = ? 0[xX][0-9A-Fa-f]+ | 0[bB][01]+ | [0-9]+;
+                    no sign, separators, suffix or exponent ? ;
+
+FLOAT_LITERAL = ? [0-9]+[.][0-9]+; no sign, separator, suffix or exponent ? ;
+
+STRING_LITERAL = ? double-quoted string with the exact existing MiniLang
+                   escape decoder; quote/backslash escapes, Unicode text
+                   and embedded character values preserve Classic meaning ? ;
+
+horizontal_trivia = ? zero or more spaces and tabs ? ;
+NEWLINE = ? normalized physical newline ? ;
+EOF = ? end of source ? ;
+
+(*
+  Longest-match tokens include ..=, ..., ?., ??, =>, compound assignments,
+  shifts and comparison operators. In a type-closing context only, split
+  >> into two > tokens when needed for checked<array<int>> or equivalent
+  header nesting. Never split the expression shift operator.
+
+  Mandatory contextual restrictions and disambiguation notes are in the
+  accompanying minilang_ml2_grammar_notes.md; they are part of this draft.
+*)
