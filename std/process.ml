@@ -46,49 +46,77 @@ extern function SetCurrentDirectoryW(path as wstr) from "kernel32.dll" returns b
 #if TARGET_OS == "minux"
 extern function _getpid() from "libc.so.1" symbol "getpid" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _getpid() from "/usr/lib/libSystem.B.dylib" symbol "getpid" returns i32
+#else
 extern function _getpid() from "libc.so.6" symbol "getpid" returns i32
+#endif
 #endif
 /// Returns readlink.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _readlink(path as cstr, output as ptr, size as u64) from "libc.so.1" symbol "readlink" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _readlink(path as cstr, output as ptr, size as u64) from "/usr/lib/libSystem.B.dylib" symbol "readlink" returns i64
+#else
 extern function _readlink(path as cstr, output as ptr, size as u64) from "libc.so.6" symbol "readlink" returns i64
+#endif
 #endif
 /// Returns getenv.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _getenv(name as cstr) from "libc.so.1" symbol "getenv" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _getenv(name as cstr) from "/usr/lib/libSystem.B.dylib" symbol "getenv" returns ptr
+#else
 extern function _getenv(name as cstr) from "libc.so.6" symbol "getenv" returns ptr
+#endif
 #endif
 /// Provide the strlen operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _strlen(value as ptr) from "libc.so.1" symbol "strlen" returns u64
 #else
+#if TARGET_OS == "macos"
+extern function _strlen(value as ptr) from "/usr/lib/libSystem.B.dylib" symbol "strlen" returns u64
+#else
 extern function _strlen(value as ptr) from "libc.so.6" symbol "strlen" returns u64
+#endif
 #endif
 /// Provide the copy from native operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memcpy" returns ptr
+#else
 extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+#endif
 #endif
 /// Returns getcwd.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _getcwd(output as bytes, size as u64) from "libc.so.1" symbol "getcwd" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _getcwd(output as bytes, size as u64) from "/usr/lib/libSystem.B.dylib" symbol "getcwd" returns ptr
+#else
 extern function _getcwd(output as bytes, size as u64) from "libc.so.6" symbol "getcwd" returns ptr
+#endif
 #endif
 /// Provide the chdir operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _chdir(path as cstr) from "libc.so.1" symbol "chdir" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _chdir(path as cstr) from "/usr/lib/libSystem.B.dylib" symbol "chdir" returns i32
+#else
 extern function _chdir(path as cstr) from "libc.so.6" symbol "chdir" returns i32
+#endif
 #endif
 #endif
 
@@ -105,6 +133,11 @@ end function
 #if TARGET_OS == "minux"
 extern function _minuxExecutablePath() from "__minilang_minux_runtime" symbol "minux_executable_path" returns cstr
 #endif
+#if TARGET_OS == "macos"
+// dyld.h: uint32_t *capacity is both input capacity and required output size.
+extern function _executablePath(output as bytes, capacity as bytes) from "/usr/lib/libSystem.B.dylib" symbol "_NSGetExecutablePath" returns i32
+extern function _realpath(path as cstr, output as bytes) from "/usr/lib/libSystem.B.dylib" symbol "realpath" returns ptr
+#endif
 function executablePath()
 #if TARGET_OS == "minux"
   return _minuxExecutablePath()
@@ -115,11 +148,22 @@ function executablePath()
   if actual == 0 or actual >= MAX_PATH_BYTES then return _error("cannot read executable path") end if
   return decode16Z(raw)
 #else
+#if TARGET_OS == "macos"
+  raw = bytes(MAX_PATH_BYTES, 0)
+  capacity = bytes(4, 0)
+  capacity[0] = MAX_PATH_BYTES & 255
+  capacity[1] = (MAX_PATH_BYTES >> 8) & 255
+  if _executablePath(raw, capacity) != 0 then return _error("cannot read executable path") end if
+  resolved = bytes(MAX_PATH_BYTES, 0)
+  if _realpath(decodeZ(raw), resolved) == 0 then return _error("cannot resolve executable path") end if
+  return decodeZ(resolved)
+#else
   raw = bytes(MAX_PATH_BYTES, 0)
   actual = _readlink("/proc/self/exe", nativeBytesPtr(raw), MAX_PATH_BYTES - 1)
   if actual <= 0 or actual >= MAX_PATH_BYTES then return _error("cannot read executable path") end if
   raw[actual] = 0
   return decodeZ(raw)
+#endif
 #endif
 #endif
 end function

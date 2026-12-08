@@ -81,35 +81,56 @@ extern function WideCharToMultiByte(codePage as u32, flags as u32, wideText as b
 #if TARGET_OS == "minux"
 extern function _isatty(fd as int) from "libc.so.1" symbol "isatty" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _isatty(fd as int) from "/usr/lib/libSystem.B.dylib" symbol "isatty" returns i32
+#else
 extern function _isatty(fd as int) from "libc.so.6" symbol "isatty" returns i32
+#endif
 #endif
 /// Returns getpass.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _readSecret(prompt as cstr, output as bytes, capacity as u64) from "libminilang_minux.so" symbol "mlc_read_secret" returns i64
 #else
+#if TARGET_OS == "macos"
+// Apple Libc readpassphrase.h; RPP_REQUIRE_TTY avoids echo on redirected input.
+extern function _readPassphrase(prompt as cstr, output as bytes, capacity as u64, flags as i32) from "/usr/lib/libSystem.B.dylib" symbol "readpassphrase" returns ptr
+#else
 extern function _getpass(prompt as cstr) from "libc.so.6" symbol "getpass" returns ptr
+#endif
 #endif
 /// Provide the strlen operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _strlen(value as ptr) from "libc.so.1" symbol "strlen" returns u64
 #else
+#if TARGET_OS == "macos"
+extern function _strlen(value as ptr) from "/usr/lib/libSystem.B.dylib" symbol "strlen" returns u64
+#else
 extern function _strlen(value as ptr) from "libc.so.6" symbol "strlen" returns u64
+#endif
 #endif
 /// Provide the copy from native operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memcpy" returns ptr
+#else
 extern function _copyFromNative(output as bytes, value as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+#endif
 #endif
 /// Provide the wipe native operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _wipeNative(value as ptr, count as u64) from "libminilang_minux.so" symbol "mlc_explicit_bzero" returns void
 #else
+#if TARGET_OS == "macos"
+// macOS reads directly into a rooted byte buffer and erases it with wipe().
+#else
 extern function _wipeNative(value as ptr, count as u64) from "libc.so.6" symbol "explicit_bzero" returns void
+#endif
 #endif
 #endif
 
@@ -193,6 +214,15 @@ function readSecret(prompt, maximumBytes)
   result = slice(output, 0, count)
   wipe(output)
   return result
+#elif TARGET_OS == "macos"
+  // One extra data byte detects truncated over-limit input; another is NUL.
+  temporary = bytes(maximumBytes + 2, 0)
+  if _readPassphrase(prompt, temporary, len(temporary), 2) == 0 then wipe(temporary); return _error("secret input failed") end if
+  count = _strlen(nativeBytesPtr(temporary))
+  if count > maximumBytes then wipe(temporary); return _error("secret exceeds configured limit") end if
+  output = slice(temporary, 0, count)
+  wipe(temporary)
+  return output
 #else
   value = _getpass(prompt)
   if value == 0 then return _error("secret input failed") end if

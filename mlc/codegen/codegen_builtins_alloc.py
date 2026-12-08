@@ -986,6 +986,37 @@ Returns:
     # Debug helpers: heap_count(), heap_bytes_used()
     # ------------------------------------------------------------------
 
+    def emit_box_native_pointer_function(self) -> None:
+        """Preserve all 64 pointer bits, using an int only when lossless.
+
+        Native pointers do not own their referents. The optional box is a GC
+        leaf; its payload is deliberately never traced as a MiniLang value.
+        """
+        from ..constants import OBJ_NATIVE_PTR
+        a = self.asm
+        a.mark('fn_box_native_pointer')
+        small = f'native_pointer_small_{self.new_label_id()}'
+        a.mov_r64_r64('r10', 'rax')
+        a.shl_r64_imm8('r10', 3)
+        a.sar_r64_imm8('r10', 3)
+        a.cmp_r64_r64('r10', 'rax')
+        a.jcc('e', small)
+        # This runtime helper has no root-frame entry for its raw spill.
+        a.sub_rsp_imm8(0x38)
+        a.mov_membase_disp_r64('rsp', 0x20, 'rax')
+        a.mov_rcx_imm32(16)
+        a.call('fn_alloc')
+        a.mov_r64_membase_disp('r10', 'rsp', 0x20)
+        a.mov_membase_disp_imm32('rax', 0, OBJ_NATIVE_PTR, qword=False)
+        a.mov_membase_disp_imm32('rax', 4, 0, qword=False)
+        a.mov_membase_disp_r64('rax', 8, 'r10')
+        a.add_rsp_imm8(0x38)
+        a.ret()
+        a.mark(small)
+        a.shl_rax_imm8(3)
+        a.or_rax_imm8(TAG_INT)
+        a.ret()
+
     def emit_box_float_function(self) -> None:
         """
         Emit fn_box_float(): box XMM0 into a heap OBJ_FLOAT.

@@ -145,6 +145,31 @@ extern function _videoError(handle as ptr, message as bytes, capacity as int) fr
 /// Native bridge cleanup operation.
 /// @internal
 extern function _videoClose(handle as ptr) from "minilang_video.dll" symbol "mlv_close" returns void
+#elif TARGET_OS == "macos"
+import std._macos_media as macmedia
+function _videoAbiVersion() return macmedia.abiVersion() end function
+function _videoBackend(message, capacity) return macmedia.backend(message, capacity) end function
+function _videoOpen(source, windowHandle, allowNetwork) return macmedia.open(source, windowHandle, allowNetwork) end function
+function _videoAttach(handle, windowHandle) return macmedia.attach(handle, windowHandle) end function
+function _videoPlay(handle) return macmedia.play(handle) end function
+function _videoPause(handle) return macmedia.pause(handle) end function
+function _videoStop(handle) return macmedia.stop(handle) end function
+function _videoSeek(handle, milliseconds) return macmedia.seek(handle, milliseconds) end function
+function _videoSetVolume(handle, volume) return macmedia.setVolume(handle, volume) end function
+function _videoSetMuted(handle, muted) return macmedia.setMuted(handle, muted) end function
+function _videoSetRate(handle, rate) return macmedia.setRate(handle, rate) end function
+function _videoSetLoop(handle, enabled) return macmedia.setLoop(handle, enabled) end function
+function _videoState(handle) return macmedia.state(handle) end function
+function _videoPosition(handle) return macmedia.position(handle) end function
+function _videoDuration(handle) return macmedia.duration(handle) end function
+function _videoHasAudio(handle) return macmedia.hasAudio(handle) end function
+function _videoHasVideo(handle) return macmedia.hasVideo(handle) end function
+function _videoWidth(handle) return macmedia.width(handle) end function
+function _videoHeight(handle) return macmedia.height(handle) end function
+function _videoPollEvent(handle, message, capacity) return macmedia.pollEvent(handle, message, capacity) end function
+function _videoEventCode(handle) return macmedia.eventCode(handle) end function
+function _videoError(handle, message, capacity) return macmedia.lastError(handle, message, capacity) end function
+function _videoClose(handle) return macmedia.close(handle) end function
 #else
 /// Native bridge ABI query.
 /// @internal
@@ -559,10 +584,19 @@ struct Player
   /// Multiple close calls are harmless.
   function close()
     if this.closed then return true end if
+#if TARGET_OS == "macos"
+    if not macmedia.isMainThread() then return _error("AVFoundation close requires the macOS main thread") end if
+#endif
     handle = this.handle
+#if TARGET_OS == "macos"
+    if _videoClose(handle) == 0 then return this._lastError("close") end if
+    this.handle = 0
+    this.closed = true
+#else
     this.handle = 0
     this.closed = true
     _videoClose(handle)
+#endif
     return true
   end function
 

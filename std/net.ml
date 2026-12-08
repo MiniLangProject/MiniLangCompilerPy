@@ -78,15 +78,35 @@ const SO_SNDTIMEO = 0x1005
 const SO_RCVTIMEO = 0x1006
 #else
 /// Track the sol socket value used by this standard-library module.
+#if TARGET_OS == "macos"
+const SOL_SOCKET = 0xFFFF
+#else
 const SOL_SOCKET = 1
+#endif
 /// Track the so reuseaddr value used by this standard-library module.
+#if TARGET_OS == "macos"
+const SO_REUSEADDR = 0x0004
+#else
 const SO_REUSEADDR = 2
+#endif
 /// Track the so keepalive value used by this standard-library module.
+#if TARGET_OS == "macos"
+const SO_KEEPALIVE = 0x0008
+#else
 const SO_KEEPALIVE = 9
+#endif
 /// Track the so sndtimeo value used by this standard-library module.
+#if TARGET_OS == "macos"
+const SO_SNDTIMEO = 0x1005
+#else
 const SO_SNDTIMEO = 21
+#endif
 /// Track the so rcvtimeo value used by this standard-library module.
+#if TARGET_OS == "macos"
+const SO_RCVTIMEO = 0x1006
+#else
 const SO_RCVTIMEO = 20
+#endif
 #endif
 /// Track the tcp nodelay value used by this standard-library module.
 const TCP_NODELAY = 1
@@ -185,133 +205,233 @@ extern function inet_addr(addr as cstr) from "ws2_32.dll" returns u32
 #if TARGET_OS == "minux"
 extern function socket(af as int, type as int, protocol as int) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _darwinsocket(af as int, type as int, protocol as int) from "/usr/lib/libSystem.B.dylib" symbol "socket" returns i32
+function socket(af, type, protocol)
+  handle = _darwinsocket(af, type, protocol)
+  if handle < 0 then return handle end if
+  option = bytes(4, 0)
+  option[0] = 1
+  if setsockopt(handle, SOL_SOCKET, 0x1022, option, 4) != 0 then closesocket(handle); return -1 end if
+  return handle
+end function
+#else
 extern function socket(af as int, type as int, protocol as int) from "libc.so.6" returns i32
+#endif
 #endif
 /// Releases or resets closesocket.
 /// @internal
 #if TARGET_OS == "minux"
 extern function closesocket(s as int) from "libc.so.1" symbol "close" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function closesocket(s as int) from "/usr/lib/libSystem.B.dylib" symbol "close" returns i32
+#else
 extern function closesocket(s as int) from "libc.so.6" symbol "close" returns i32
+#endif
 #endif
 /// Provide the connect operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function connect(s as int, addr as bytes, addrlen as u32) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function connect(s as int, addr as bytes, addrlen as u32) from "/usr/lib/libSystem.B.dylib" returns i32
+#else
 extern function connect(s as int, addr as bytes, addrlen as u32) from "libc.so.6" returns i32
+#endif
 #endif
 /// Provide the bind operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function bind(s as int, addr as bytes, addrlen as u32) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function bind(s as int, addr as bytes, addrlen as u32) from "/usr/lib/libSystem.B.dylib" returns i32
+#else
 extern function bind(s as int, addr as bytes, addrlen as u32) from "libc.so.6" returns i32
+#endif
 #endif
 /// Provide the listen operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function listen(s as int, backlog as int) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function listen(s as int, backlog as int) from "/usr/lib/libSystem.B.dylib" returns i32
+#else
 extern function listen(s as int, backlog as int) from "libc.so.6" returns i32
+#endif
 #endif
 /// Provide the accept operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function accept(s as int, addr as bytes, addrlen as bytes) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _darwinaccept(s as int, addr as bytes, addrlen as bytes) from "/usr/lib/libSystem.B.dylib" symbol "accept" returns i32
+function accept(s, addr, addrlen)
+  handle = _darwinaccept(s, addr, addrlen)
+  if handle < 0 then return handle end if
+  option = bytes(4, 0)
+  option[0] = 1
+  if setsockopt(handle, SOL_SOCKET, 0x1022, option, 4) != 0 then closesocket(handle); return -1 end if
+  return handle
+end function
+#else
 extern function accept(s as int, addr as bytes, addrlen as bytes) from "libc.so.6" returns i32
+#endif
 #endif
 /// Provide the accept no address operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function acceptNoAddress(s as int, addr as ptr, addrlen as ptr) from "libc.so.1" symbol "accept" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _darwinacceptNoAddress(s as int, addr as ptr, addrlen as ptr) from "/usr/lib/libSystem.B.dylib" symbol "accept" returns i32
+function acceptNoAddress(s, addr, addrlen)
+  handle = _darwinacceptNoAddress(s, addr, addrlen)
+  if handle < 0 then return handle end if
+  option = bytes(4, 0)
+  option[0] = 1
+  if setsockopt(handle, SOL_SOCKET, 0x1022, option, 4) != 0 then closesocket(handle); return -1 end if
+  return handle
+end function
+#else
 extern function acceptNoAddress(s as int, addr as ptr, addrlen as ptr) from "libc.so.6" symbol "accept" returns i32
+#endif
 #endif
 /// Provide the send operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function send(s as int, buf as bytes, len as u64, flags as int) from "libc.so.1" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function send(s as int, buf as bytes, len as u64, flags as int) from "/usr/lib/libSystem.B.dylib" returns i64
+#else
 extern function send(s as int, buf as bytes, len as u64, flags as int) from "libc.so.6" returns i64
+#endif
 #endif
 /// Send a checked interior byte-buffer range without allocating a slice.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _sendPointer(s as int, buf as ptr, len as u64, flags as int) from "libc.so.1" symbol "send" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _sendPointer(s as int, buf as ptr, len as u64, flags as int) from "/usr/lib/libSystem.B.dylib" symbol "send" returns i64
+#else
 extern function _sendPointer(s as int, buf as ptr, len as u64, flags as int) from "libc.so.6" symbol "send" returns i64
+#endif
 #endif
 /// Provide the recv operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function recv(s as int, buf as bytes, len as u64, flags as int) from "libc.so.1" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function recv(s as int, buf as bytes, len as u64, flags as int) from "/usr/lib/libSystem.B.dylib" returns i64
+#else
 extern function recv(s as int, buf as bytes, len as u64, flags as int) from "libc.so.6" returns i64
+#endif
 #endif
 /// Receive into a checked interior byte-buffer range.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _recvPointer(s as int, buf as ptr, len as u64, flags as int) from "libc.so.1" symbol "recv" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _recvPointer(s as int, buf as ptr, len as u64, flags as int) from "/usr/lib/libSystem.B.dylib" symbol "recv" returns i64
+#else
 extern function _recvPointer(s as int, buf as ptr, len as u64, flags as int) from "libc.so.6" symbol "recv" returns i64
+#endif
 #endif
 /// Provide the sendto operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function sendto(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as u32) from "libc.so.1" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function sendto(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as u32) from "/usr/lib/libSystem.B.dylib" returns i64
+#else
 extern function sendto(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as u32) from "libc.so.6" returns i64
+#endif
 #endif
 /// Provide the recvfrom operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function recvfrom(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as bytes) from "libc.so.1" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function recvfrom(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as bytes) from "/usr/lib/libSystem.B.dylib" returns i64
+#else
 extern function recvfrom(s as int, buf as bytes, len as u64, flags as int, addr as bytes, addrlen as bytes) from "libc.so.6" returns i64
+#endif
 #endif
 /// Receive a datagram into a checked interior byte-buffer range.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _recvfromPointer(s as int, buf as ptr, len as u64, flags as int, addr as bytes, addrlen as bytes) from "libc.so.1" symbol "recvfrom" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _recvfromPointer(s as int, buf as ptr, len as u64, flags as int, addr as bytes, addrlen as bytes) from "/usr/lib/libSystem.B.dylib" symbol "recvfrom" returns i64
+#else
 extern function _recvfromPointer(s as int, buf as ptr, len as u64, flags as int, addr as bytes, addrlen as bytes) from "libc.so.6" symbol "recvfrom" returns i64
+#endif
 #endif
 /// Provide the shutdown operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function shutdown(s as int, how as int) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function shutdown(s as int, how as int) from "/usr/lib/libSystem.B.dylib" returns i32
+#else
 extern function shutdown(s as int, how as int) from "libc.so.6" returns i32
+#endif
 #endif
 /// Updates setsockopt.
 /// @internal
 #if TARGET_OS == "minux"
 extern function setsockopt(s as int, level as int, optname as int, optval as bytes, optlen as u32) from "libc.so.1" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function setsockopt(s as int, level as int, optname as int, optval as bytes, optlen as u32) from "/usr/lib/libSystem.B.dylib" returns i32
+#else
 extern function setsockopt(s as int, level as int, optname as int, optval as bytes, optlen as u32) from "libc.so.6" returns i32
+#endif
 #endif
 /// Provide the inet addr operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function inet_addr(addr as cstr) from "libc.so.1" returns u32
 #else
+#if TARGET_OS == "macos"
+extern function inet_addr(addr as cstr) from "/usr/lib/libSystem.B.dylib" returns u32
+#else
 extern function inet_addr(addr as cstr) from "libc.so.6" returns u32
+#endif
 #endif
 /// Provide the errno location operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _errnoLocation() from "libminilang_minux.so" symbol "mlc_errno_location" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _errnoLocation() from "/usr/lib/libSystem.B.dylib" symbol "__error" returns ptr
+#else
 extern function _errnoLocation() from "libc.so.6" symbol "__errno_location" returns ptr
+#endif
 #endif
 /// Provide the copy errno operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _copyErrno(destination as bytes, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _copyErrno(destination as bytes, source as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memcpy" returns ptr
+#else
 extern function _copyErrno(destination as bytes, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+#endif
 #endif
 #endif
 
@@ -406,8 +526,14 @@ function _sockaddrIn(ipv4, port)
   a = bytes(SOCKADDR_IN_SIZE, 0)
 
   // sin_family (u16) in host order (little endian on supported x64 targets)
+#if TARGET_OS == "macos"
+  // Darwin sockaddr_in begins with uint8 sin_len, uint8 sin_family.
+  a[0] = SOCKADDR_IN_SIZE
+  a[1] = AF_INET
+#else
   a[0] = AF_INET
   a[1] = 0
+#endif
 
   // sin_port (u16) in network byte order (big endian)
   a[2] =(port >> 8) & 0xFF
@@ -598,8 +724,13 @@ function _setTimeout(sock, option, milliseconds, operation)
   _putU32(raw, 0, milliseconds)
 #else
   raw = bytes(16, 0)
+#if TARGET_OS == "macos"
+  _putI64(raw, 0, milliseconds div 1000)
+  _putU32(raw, 8, (milliseconds % 1000) * 1000)
+#else
   _putI64(raw, 0, milliseconds / 1000)
   _putI64(raw, 8, (milliseconds % 1000) * 1000)
+#endif
 #endif
   if setsockopt(sock, SOL_SOCKET, option, raw, len(raw)) != 0 then return _netErr(operation + ": setsockopt failed (" + lastError() + ")") end if
   return true

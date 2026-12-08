@@ -18,6 +18,8 @@ function operatingSystem()
 #else
 #if TARGET_OS == "windows"
   return "windows"
+#elif TARGET_OS == "macos"
+  return "macos"
 #else
   return "linux"
 #endif
@@ -26,7 +28,11 @@ end function
 
 /// Provide the architecture operation for this standard-library module.
 function architecture()
+#if TARGET_ARCH == "arm64"
+  return "arm64"
+#else
   return "x64"
+#endif
 end function
 
 /// Reports whether is windows.
@@ -78,6 +84,8 @@ end function
 function dynamicLibraryExtension()
 #if TARGET_OS == "windows"
   return ".dll"
+#elif TARGET_OS == "macos"
+  return ".dylib"
 #else
   return ".so"
 #endif
@@ -86,6 +94,15 @@ end function
 /// Whether the selected output platform is MinUX.
 function isMinux()
 #if TARGET_OS == "minux"
+  return true
+#else
+  return false
+#endif
+end function
+
+/// Whether the selected output platform is macOS.
+function isMacOS()
+#if TARGET_OS == "macos"
   return true
 #else
   return false

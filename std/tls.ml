@@ -16,6 +16,8 @@ import std.tls._schannel as native
 #else
 #if TARGET_OS == "minux"
 import std.tls._minux as native
+#elif TARGET_OS == "macos"
+import std.tls._macos as native
 #else
 import std.tls._openssl as native
 #endif
@@ -193,7 +195,8 @@ function providerWithRange(name, openClient, openServer, sendBytes, receiveBytes
   return active
 end function
 
-/// Return the target-native provider: Schannel on Windows or OpenSSL 3 on Linux.
+/// Return the target-native provider: Schannel, OpenSSL, MinUX or macOS SecureTransport.
+/// SecureTransport requires explicit TLS 1.2; TLS 1.3 requests fail without downgrade.
 function nativeProvider()
   return Provider(native.providerName(), native.openClient, native.openServer, native.sendBytes, native.receiveBytes, native.shutdownStream, native.closeStream, native.sendRange)
 end function

@@ -921,7 +921,7 @@ class ExternSig:
 # Keep in sync with CodegenExpr._emit_extern_arg_to_native / _emit_extern_ret_from_native.
 _EXTERN_ABI_TYPES = {
     "int", "i64", "u64", "i32", "u32", "i16", "u16", "i8", "u8",
-    "double",
+    "double", "f32",
     "bool",
     "ptr", "pointer",
     "cstr", "cstring",
@@ -934,7 +934,7 @@ _EXTERN_RET_TYPES = {
     "void", "none",
     "bool",
     "int", "i64", "u64", "i32", "u32", "i16", "u16", "i8", "u8",
-    "double",
+    "double", "f32",
     "ptr", "pointer",
     "cstr", "wstr",
 }
@@ -1008,7 +1008,7 @@ def _extern_physical_abi_class(t: Any, *, is_out: bool = False) -> str:
     nt = _norm_abi_ty(t)
     if nt in ("void", "none"):
         return "void"
-    return "xmm" if nt == "double" else "gpr"
+    return "xmm" if nt in ("double", "f32") else "gpr"
 
 
 def _resolve_dll_candidates(dll: str, *, out_dir: str, src_dir: str, include_dirs: List[str]) -> List[str]:
@@ -1071,7 +1071,7 @@ def validate_extern_sigs(
         native_library = str(sig.get("dll", "") or "").strip()
         if not native_library:
             raise CompileError(f"extern function {qn} missing native library name", pos=pos, filename=fn)
-        if str(target).lower() in ("linux-x64", "minux-x64") and native_library.lower().endswith(".dll"):
+        if str(target).lower() in ("linux-x64", "minux-x64", "macos-arm64") and native_library.lower().endswith(".dll"):
             raise CompileError(
                 f"extern function {qn}: Windows DLL '{native_library}' cannot be imported by the {target} target; "
                 "guard the declaration with TARGET_OS or use a target-native shared library",
@@ -1099,6 +1099,8 @@ def validate_extern_sigs(
                     filename=fn,
                 )
             norm_params.append((ty, is_out))
+            if nt == 'f32' and str(target).lower() != 'macos-arm64':
+                raise CompileError('extern f32 currently requires macos-arm64; use double on this target', pos=pos, filename=fn)
 
         # out-params must be trailing (for implicit omission at call sites)
         seen_out = False
@@ -1138,6 +1140,8 @@ def validate_extern_sigs(
                     )
 
         rt = _norm_abi_ty(sig.get("ret_ty", "")) or "void"
+        if rt == 'f32' and str(target).lower() != 'macos-arm64':
+            raise CompileError('extern f32 currently requires macos-arm64; use double on this target', pos=pos, filename=fn)
         if rt not in _EXTERN_RET_TYPES:
             raise CompileError(
                 f"extern function {qn}: unsupported return type '{sig.get('ret_ty')}' (supported: {', '.join(sorted(_EXTERN_RET_TYPES))})",
@@ -1145,17 +1149,24 @@ def validate_extern_sigs(
                 filename=fn,
             )
 
+        fixed = sig.get("variadic_fixed", -1)
+        if not isinstance(fixed, int) or fixed < -1 or fixed > len(params):
+            raise CompileError(f"extern function {qn}: invalid variadic fixed-argument count", pos=pos, filename=fn)
+
         param_classes = tuple(
             _extern_physical_abi_class(ty, is_out=is_out)
             for ty, is_out in norm_params
         )
         ret_class = _extern_physical_abi_class(rt)
         raw_symbol = str(sig.get("symbol", "") or str(qn).split(".")[-1])
-        if str(target).lower() in ("linux-x64", "minux-x64"):
+        if str(target).lower() in ("linux-x64", "minux-x64", "macos-arm64"):
             target_key = (str(sig.get("dll", "") or ""), raw_symbol)
         else:
             target_key = (native_library.lower(), raw_symbol)
-        physical = (param_classes, ret_class, str(qn))
+        if str(target).lower() == "macos-arm64":
+            from .darwin_abi import signature_key
+            target_key = (*target_key, signature_key(sig))
+        physical = (param_classes + ("variadic=" + str(fixed),), ret_class, str(qn))
         previous = physical_targets.get(target_key)
         if previous is not None and previous[:2] != physical[:2]:
             raise CompileError(
@@ -1431,6 +1442,7 @@ def collect_extern_sigs(ml: Any, program: List[Any], packages_by_file: Dict[str,
                 "symbol": sym,
                 "params": params,
                 "ret_ty": ret_ty,
+                "variadic_fixed": getattr(st, "variadic_fixed", -1),
                 # for better diagnostics (Step 3)
                 "pos": _node_pos(st),
                 "filename": _node_filename(st),
@@ -1503,9 +1515,7 @@ def compile_to_exe(
         for enabled, option in (
             (asm_listing or asm_out or asm_dump_data or asm_dump_pe, 'assembly listings'),
             (dump_labels_out, 'label dumps'), (debug_info or pdb or pdb_reference, 'debug information'),
-            (call_profile or trace_calls, 'call profiling/tracing'),
             (incremental_cache, 'native function caches'), (subsystem != 3, 'GUI subsystem'),
-            (set(heap_config or {}) - {'strict_types'}, 'heap/GC configuration'),
         ):
             if enabled:
                 unsupported.append(option)
@@ -1528,26 +1538,6 @@ def compile_to_exe(
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
         program = ml.prepare_language_features(program)
-
-    if target == 'macos-arm64':
-        from .macos_arm64 import compile_program
-        import tempfile
-        image = compile_program(ml, program, import_aliases, packages_by_file, input_ml)
-        # Publish only a completely built, validated image. Unsupported syntax
-        # must never truncate an existing executable.
-        parent = os.path.dirname(os.path.abspath(output_exe))
-        fd, staging = tempfile.mkstemp(prefix='.mlc-macos-', dir=parent)
-        try:
-            with os.fdopen(fd, 'wb') as stream:
-                stream.write(image)
-            if os.name != 'nt':
-                mode = stat.S_IMODE(os.stat(output_exe).st_mode) if os.path.exists(output_exe) else 0o600
-                os.chmod(staging, mode | ((mode & 0o444) >> 2))
-            os.replace(staging, output_exe)
-        finally:
-            if os.path.exists(staging):
-                os.unlink(staging)
-        return
 
     extern_sigs = collect_extern_sigs(ml, program, packages_by_file)
 
@@ -1592,6 +1582,10 @@ def compile_to_exe(
             show_text=asm_show_text,
         )
 
+    if target == 'macos-arm64':
+        from . import darwin_runtime
+        darwin_runtime.emit_startup(cg)
+
     if target in ('linux-x64', 'minux-x64'):
         from . import linux_runtime, minux_runtime
         runtime = minux_runtime if target == 'minux-x64' else linux_runtime
@@ -1599,6 +1593,24 @@ def compile_to_exe(
     cg.emit_program(program)
     if getattr(cg, '_incremental_cache', None) is not None:
         cg._incremental_cache.report()
+
+    if target == 'macos-arm64':
+        import tempfile
+        darwin_runtime.emit_runtime(cg)
+        image = darwin_runtime.build_image(cg)
+        parent = os.path.dirname(os.path.abspath(output_exe))
+        fd, staging = tempfile.mkstemp(prefix='.mlc-macos-', dir=parent)
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(image)
+            if os.name != 'nt':
+                mode = stat.S_IMODE(os.stat(output_exe).st_mode) if os.path.exists(output_exe) else 0o600
+                os.chmod(staging, mode | ((mode & 0o444) >> 2))
+            os.replace(staging, output_exe)
+        finally:
+            if os.path.exists(staging):
+                os.unlink(staging)
+        return
 
     if target in ('linux-x64', 'minux-x64'):
         from .elf import build_elf64, dynamic_size, plan_elf64

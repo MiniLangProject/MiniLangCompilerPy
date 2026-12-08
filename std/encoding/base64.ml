@@ -191,6 +191,7 @@ function fromBase64(text)
   bi = 0
   // Amortize the lookup table over larger inputs; leave the final padded
   // block to the validation path below.
+#if TARGET_ARCH == "x64"
   if n >= 256 then
     lookup = bytes(256, 255)
     alphabet = bytes(ALPHABET)
@@ -252,6 +253,7 @@ function fromBase64(text)
     bi = fullBlocks
     oi = fullBlocks * 3
   end if
+#endif
   while bi < blocks
     i = bi * 4
     c0 = t[i]

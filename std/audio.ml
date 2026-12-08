@@ -6,7 +6,7 @@ you may not use this file except in compliance with the License.
 */
 
 // Portable native audio playback built on the shared media bridge.
-//! Provides WAV, MP3 and MIDI playback on Windows and Linux.
+//! Provides native WAV, MP3 and MIDI playback through the selected OS media provider.
 
 package std.audio
 

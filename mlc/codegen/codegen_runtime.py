@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ..constants import (CALLSTAT_STRUCT_ID, ERROR_STRUCT_ID, GC_BLOCK_SIZE_MASK, GC_HEADER_SIZE, GC_OFF_BLOCK_SIZE,
                          OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BUILTIN, OBJ_BYTES, OBJ_CLOSURE, OBJ_FLOAT, OBJ_FUNCTION, OBJ_STRING, OBJ_STRUCT,
-                         OBJ_STRUCTTYPE, OBJ_THREAD, TAG_BOOL, TAG_ENUM, TAG_FLOAT, TAG_INT, TAG_PTR, TAG_VOID, )
+                         OBJ_STRUCTTYPE, OBJ_THREAD, OBJ_NATIVE_PTR, TAG_BOOL, TAG_ENUM, TAG_FLOAT, TAG_INT, TAG_PTR, TAG_VOID, )
 from ..tools import enc_bool, enc_int, enc_void
 from ..pe import KERNEL32
 
@@ -2436,6 +2436,7 @@ class CodegenRuntime:
         l_bytes = f"tof_bytes_{lid}"
         l_fun = f"tof_fun_{lid}"
         l_thread = f"tof_thread_{lid}"
+        l_nativeptr = f"tof_nativeptr_{lid}"
         l_sti = f"tof_sti_{lid}"
         l_stt = f"tof_stt_{lid}"
         l_unk = f"tof_unk_{lid}"
@@ -2504,6 +2505,8 @@ class CodegenRuntime:
         a.jcc('e', l_fun)
         a.cmp_r32_imm("edx", OBJ_THREAD)
         a.jcc('e', l_thread)
+        a.cmp_r32_imm("edx", OBJ_NATIVE_PTR)
+        a.jcc('e', l_nativeptr)
         a.cmp_r32_imm("edx", OBJ_STRUCT)
         a.jcc('e', l_sti)
 
@@ -2533,6 +2536,10 @@ class CodegenRuntime:
 
         a.mark(l_thread)
         a.lea_rax_rip('obj_type_thread')
+        a.ret()
+
+        a.mark(l_nativeptr)
+        a.lea_rax_rip('obj_type_pointer')
         a.ret()
 
         a.mark(l_sti)
@@ -2583,6 +2590,7 @@ class CodegenRuntime:
         l_bytes = f"tna_bytes_{lid}"
         l_fun = f"tna_fun_{lid}"
         l_thread = f"tna_thread_{lid}"
+        l_nativeptr = f"tna_nativeptr_{lid}"
         l_sti = f"tna_sti_{lid}"
         l_stt = f"tna_stt_{lid}"
         l_unk = f"tna_unk_{lid}"
@@ -2671,6 +2679,8 @@ class CodegenRuntime:
         a.jcc('e', l_fun)
         a.cmp_r32_imm("edx", OBJ_THREAD)
         a.jcc('e', l_thread)
+        a.cmp_r32_imm("edx", OBJ_NATIVE_PTR)
+        a.jcc('e', l_nativeptr)
         a.cmp_r32_imm("edx", OBJ_STRUCT)
         a.jcc('e', l_sti)
         a.cmp_r32_imm("edx", OBJ_STRUCTTYPE)
@@ -2699,6 +2709,10 @@ class CodegenRuntime:
 
         a.mark(l_thread)
         a.lea_rax_rip('obj_type_thread')
+        a.ret()
+
+        a.mark(l_nativeptr)
+        a.lea_rax_rip('obj_type_pointer')
         a.ret()
 
         a.mark(l_sti)
@@ -2913,6 +2927,8 @@ class CodegenRuntime:
         """Helper: strlen for NUL-terminated ascii/utf8. RCX=ptr, returns EDX=len."""
         a = self.asm
         a.mark('fn_strlen')
+        # Print's two float paths retain their original buffer in R11.
+        a.push_reg('r11')
         # Native C strings promise bytes only through their NUL. A vector load
         # may cross into a guard page even if the string is properly terminated.
         loop = f'strlen_loop_{self.new_label_id()}'
@@ -2926,6 +2942,7 @@ class CodegenRuntime:
         a.inc_r32('edx')
         a.jmp(loop)
         a.mark(done)
+        a.pop_reg('r11')
         a.ret()
 
     def emit_string_eq_function(self) -> None:
@@ -3329,8 +3346,14 @@ class CodegenRuntime:
         a.jcc('ne', l_false)  # not equal
         a.jmp(l_loop)
 
-        # unknown ptr types -> false (identity already handled)
+        # Opaque pointer wrappers compare the native bits, never their box addresses.
         a.mark(l_is_other)
+        a.cmp_r32_imm('eax', OBJ_NATIVE_PTR)
+        a.jcc('ne', l_type_mismatch)
+        a.mov_r64_membase_disp('rax', 'r10', 8)
+        a.mov_r64_membase_disp('rdx', 'r11', 8)
+        a.cmp_r64_r64('rax', 'rdx')
+        a.jcc('e', l_loop)
         a.mark(l_type_mismatch)
         a.jmp(l_false)
 

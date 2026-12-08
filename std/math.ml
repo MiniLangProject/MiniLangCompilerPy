@@ -41,13 +41,25 @@ extern function _nativeLn(value as double) from "libc.so.1" symbol "log" returns
 #else
 /// Native square-root entry point used by this package.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _nativeSqrt(value as double) from "/usr/lib/libSystem.B.dylib" symbol "sqrt" returns double
+#else
 extern function _nativeSqrt(value as double) from "libm.so.6" symbol "sqrt" returns double
+#endif
 /// Native exponential entry point used by this package.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _nativeExp(value as double) from "/usr/lib/libSystem.B.dylib" symbol "exp" returns double
+#else
 extern function _nativeExp(value as double) from "libm.so.6" symbol "exp" returns double
+#endif
 /// Native natural-logarithm entry point used by this package.
 /// @internal
+#if TARGET_OS == "macos"
+extern function _nativeLn(value as double) from "/usr/lib/libSystem.B.dylib" symbol "log" returns double
+#else
 extern function _nativeLn(value as double) from "libm.so.6" symbol "log" returns double
+#endif
 #endif
 
 // Numeric predicates, integer helpers and native transcendental functions.

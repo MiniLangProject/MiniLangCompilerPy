@@ -50,7 +50,8 @@ def linux_dynamic_imports(cg: Any) -> list[tuple[str, str, int]]:
         symbol = str(sig.get('symbol', '') or str(qname).split('.')[-1])
         if not library.strip() or not symbol.strip():
             continue
-        label = cg._extern_iat_label(library, symbol)
+        label = (cg._extern_iat_label(library, symbol, sig) if getattr(cg, "target", "") == "macos-arm64"
+                     else cg._extern_iat_label(library, symbol))
         thunk_label = f'linux_extern_thunk_{label[4:]}'
         if label not in cg.data.labels:
             cg.data.pad_align(8)
@@ -416,7 +417,7 @@ def emit_linux_runtime(cg: Any) -> None:
     a.mov_membase_disp_r64('r12', 24, 'r14')
     a.mov_r64_r64('rdi', 'r12')
     a.xor_r32_r32('esi', 'esi')
-    a.lea_rax_rip('linux_pthread_start')
+    a.lea_rax_rip('__darwin_pthread_entry' if cg.target == 'macos-arm64' else 'linux_pthread_start')
     a.mov_r64_r64('rdx', 'rax')
     a.mov_r64_r64('rcx', 'r12')
     a.call_rip_qword('elfiat_runtime_pthread_create')

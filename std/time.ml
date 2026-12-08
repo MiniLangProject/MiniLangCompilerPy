@@ -20,7 +20,7 @@ package std.time
 import std.string as s
 import std.fmt as fmt
 
-/// Monotonic timing, durations and calendar conversion on Windows and Linux.
+/// Monotonic timing, durations and calendar conversion on the selected OS target.
 const TIME_ERR = 300
 /// Track the max portable sleep ms value used by this standard-library module.
 const MAX_PORTABLE_SLEEP_MS = 2147483647
@@ -178,7 +178,11 @@ namespace linux
   /// Current clock realtime used by this routine.
   const CLOCK_REALTIME = 0
   /// Current clock monotonic used by this routine.
-  const CLOCK_MONOTONIC = 1
+  #if TARGET_OS == "macos"
+const CLOCK_MONOTONIC = 6
+#else
+const CLOCK_MONOTONIC = 1
+#endif
   /// Current timespec size used by this routine.
   const TIMESPEC_SIZE = 16
   /// Current tm size used by this routine.
@@ -189,28 +193,44 @@ namespace linux
   #if TARGET_OS == "minux"
   extern function clock_gettime(clockId as int, output as bytes) from "libc.so.1" returns i32
   #else
+  #if TARGET_OS == "macos"
+  extern function clock_gettime(clockId as int, output as bytes) from "/usr/lib/libSystem.B.dylib" returns i32
+  #else
   extern function clock_gettime(clockId as int, output as bytes) from "libc.so.6" returns i32
+  #endif
   #endif
   /// Provide nanosleep behavior for this standard-library module.
   /// @internal
   #if TARGET_OS == "minux"
   extern function nanosleep(request as bytes, remaining as ptr) from "libc.so.1" returns i32
   #else
+  #if TARGET_OS == "macos"
+  extern function nanosleep(request as bytes, remaining as ptr) from "/usr/lib/libSystem.B.dylib" returns i32
+  #else
   extern function nanosleep(request as bytes, remaining as ptr) from "libc.so.6" returns i32
+  #endif
   #endif
   /// Provide localtime r behavior for this standard-library module.
   /// @internal
   #if TARGET_OS == "minux"
   extern function localtime_r(timeValue as bytes, output as bytes) from "libc.so.1" returns ptr
   #else
+  #if TARGET_OS == "macos"
+  extern function localtime_r(timeValue as bytes, output as bytes) from "/usr/lib/libSystem.B.dylib" returns ptr
+  #else
   extern function localtime_r(timeValue as bytes, output as bytes) from "libc.so.6" returns ptr
+  #endif
   #endif
   /// Provide gmtime r behavior for this standard-library module.
   /// @internal
   #if TARGET_OS == "minux"
   extern function gmtime_r(timeValue as bytes, output as bytes) from "libc.so.1" returns ptr
   #else
+  #if TARGET_OS == "macos"
+  extern function gmtime_r(timeValue as bytes, output as bytes) from "/usr/lib/libSystem.B.dylib" returns ptr
+  #else
   extern function gmtime_r(timeValue as bytes, output as bytes) from "libc.so.6" returns ptr
+  #endif
   #endif
 
   /// Provide i32le behavior for this standard-library module.
@@ -224,6 +244,16 @@ namespace linux
   /// Provide i64le behavior for this standard-library module.
   /// @internal
   function _i64le(buffer, offset)
+#if TARGET_OS == "macos"
+    value = buffer[offset + 7]
+    if value >= 128 then value = value - 256 end if
+    i = 6
+    while i >= 0
+      value = (value << 8) | buffer[offset + i]
+      i = i - 1
+    end while
+    return value
+#else
     upperOffset = offset + 4
     return asm unsafe x64(in buffer as bytes, in offset as int, in upperOffset as int, scratch upper as int) returns int
       mov result, dword [buffer.data + offset]
@@ -231,11 +261,19 @@ namespace linux
       shl upper, 32
       or result, upper
     end asm
+#endif
   end function
 
   /// Provide put i64 behavior for this standard-library module.
   /// @internal
   function _putI64(buffer, offset, value)
+#if TARGET_OS == "macos"
+    i = 0
+    while i < 8
+      buffer[offset + i] = (value >> (i * 8)) & 255
+      i = i + 1
+    end while
+#else
     upperOffset = offset + 4
     asm unsafe x64(inout buffer as bytes, in offset as int, in upperOffset as int, in value as int, scratch upper as int)
       mov dword [buffer.data + offset], value
@@ -243,6 +281,7 @@ namespace linux
       shr upper, 32
       mov dword [buffer.data + upperOffset], upper
     end asm
+#endif
   end function
 
   /// Returns decode tm.

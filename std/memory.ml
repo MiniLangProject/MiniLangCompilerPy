@@ -8,6 +8,16 @@ import std.ds.list as lists
 import std.io.file as fileio
 import std.bytes as by
 
+#if TARGET_OS == "macos"
+// Query the OS page geometry instead of assuming Linux 4 KiB pages.
+extern function _getPageSize() from "/usr/lib/libSystem.B.dylib" symbol "getpagesize" returns i32
+
+function _roundPage(size)
+  pageSize = _getPageSize()
+  return ((size + pageSize - 1) div pageSize) * pageSize
+end function
+#endif
+
 const DEFAULT_BLOCK_BYTES = 1048576
 const MAX_BLOCK_BYTES = 16777216
 const MAX_SNAPSHOT_ASSET_BYTES = 1073741824
@@ -28,12 +38,36 @@ extern function _copy(destination as ptr, source as bytes, count as u64) from "l
 extern function _copyNative(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memmove" returns ptr
 extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pread" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _reserve(address as ptr, size as u64, protection as i32, flags as i32, file as i32, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "mmap" returns ptr
+#else
 extern function _reserve(address as ptr, size as u64, protection as i32, flags as i32, file as i32, offset as i64) from "libc.so.6" symbol "mmap" returns ptr
+#endif
+#if TARGET_OS == "macos"
+extern function _release(address as ptr, size as u64) from "/usr/lib/libSystem.B.dylib" symbol "munmap" returns i32
+#else
 extern function _release(address as ptr, size as u64) from "libc.so.6" symbol "munmap" returns i32
+#endif
+#if TARGET_OS == "macos"
+extern function _protect(address as ptr, size as u64, protection as i32) from "/usr/lib/libSystem.B.dylib" symbol "mprotect" returns i32
+#else
 extern function _protect(address as ptr, size as u64, protection as i32) from "libc.so.6" symbol "mprotect" returns i32
+#endif
+#if TARGET_OS == "macos"
+extern function _copy(destination as ptr, source as bytes, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memmove" returns ptr
+#else
 extern function _copy(destination as ptr, source as bytes, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+#endif
+#if TARGET_OS == "macos"
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memmove" returns ptr
+#else
 extern function _copyNative(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+#endif
+#if TARGET_OS == "macos"
+extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "pread" returns i64
+#else
 extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "libc.so.6" symbol "pread" returns i64
+#endif
 #endif
 
 struct Block
@@ -159,7 +193,11 @@ function synchronized createWithCapacity(name, minimumBytes)
   if typeof(minimumBytes) != "int" or minimumBytes < 1 or minimumBytes > MAX_SNAPSHOT_ASSET_BYTES then return error(1, "std.memory: invalid initial capacity") end if
   if _spaces == void then _spaces = hm.HashMap.new() end if
   if _spaces.has(name) then return error(1, "std.memory: duplicate space name") end if
+#if TARGET_OS == "macos"
+  capacity = _roundPage(minimumBytes)
+#else
   capacity = ((minimumBytes + 4095) div 4096) * 4096
+#endif
   space = Space(name, lists.List.new(), hm.HashMap.new(), lists.List.new(), hm.HashMap.new(), capacity, 0, 0, false, false)
   _spaces.set(name, space)
   return space
@@ -208,6 +246,9 @@ function _allocate(size)
   return _reserve(0, size, 0x3000, 0x04)
 #elif TARGET_OS == "minux"
   return _reserve(size)
+#elif TARGET_OS == "macos"
+  // XNU MAP_PRIVATE | MAP_ANON, PROT_READ | PROT_WRITE.
+  return _reserve(0, size, 3, 0x1002, -1, 0)
 #else
   return _reserve(0, size, 3, 0x22, -1, 0)
 #endif
@@ -250,7 +291,11 @@ function _take(space, size)
   end if
   capacity = space.nextBlockBytes
   if size > MAX_BLOCK_BYTES and size > capacity then
+#if TARGET_OS == "macos"
+    capacity = _roundPage(size)
+#else
     capacity = ((size + 4095) div 4096) * 4096
+#endif
   else
     while capacity < size
       capacity = capacity * 2

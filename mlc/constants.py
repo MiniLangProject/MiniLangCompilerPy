@@ -42,6 +42,7 @@ OBJ_CLOSURE = 11
 OBJ_ENV_LOCAL = 12
 OBJ_ARRAY_IMM = 13
 OBJ_THREAD = 14
+OBJ_NATIVE_PTR = 15  # Opaque full-width C pointer; u64 payload at +8, GC leaf.
 # ============================================================
 # Heap GC header (Mark/Sweep + Free-List)
 # ============================================================

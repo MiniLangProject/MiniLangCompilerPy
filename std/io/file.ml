@@ -293,21 +293,47 @@ const O_WRONLY = 1
 /// Track the o rdwr value used by this standard-library module.
 const O_RDWR = 2
 /// Track the o creat value used by this standard-library module.
+#if TARGET_OS == "macos"
+const O_CREAT = 0x0200
+#else
 const O_CREAT = 64
+#endif
 /// Track the o excl value used by this standard-library module.
+#if TARGET_OS == "macos"
+const O_EXCL = 0x0800
+#else
 const O_EXCL = 128
+#endif
 /// Track the o trunc value used by this standard-library module.
+#if TARGET_OS == "macos"
+const O_TRUNC = 0x0400
+#else
 const O_TRUNC = 512
+#endif
 /// Track the o dsync value used by this standard-library module.
 #if TARGET_OS == "minux"
 const O_DSYNC = 0
 #else
+#if TARGET_OS == "macos"
+const O_DSYNC = 0x00400000
+#else
 const O_DSYNC = 4096
 #endif
+#endif
 /// Track the o directory value used by this standard-library module.
+#if TARGET_OS == "macos"
+const O_DIRECTORY = 0x00100000
+#else
 const O_DIRECTORY = 65536
+#endif
 /// Track the o cloexec value used by this standard-library module.
+#if TARGET_OS == "macos"
+const O_CLOEXEC = 0x01000000
+const F_FULLFSYNC = 51
+const RENAME_EXCL = 4
+#else
 const O_CLOEXEC = 524288
+#endif
 /// Track the default file mode value used by this standard-library module.
 const DEFAULT_FILE_MODE = 0x1B6
 /// Track the default directory mode value used by this standard-library module.
@@ -321,7 +347,11 @@ const LOCK_NONBLOCKING = 4
 /// Track the lock unlock value used by this standard-library module.
 const LOCK_UNLOCK = 8
 /// Track the ewouldblock value used by this standard-library module.
+#if TARGET_OS == "macos"
+const EWOULDBLOCK = 35
+#else
 const EWOULDBLOCK = 11
+#endif
 /// These offsets follow the Linux x86-64 glibc stat ABI. Revisit them for another CPU architecture or libc implementation.
 #if TARGET_OS == "minux"
 const STAT_SIZE = 96
@@ -332,7 +362,11 @@ const STAT_SIZE = 144
 #if TARGET_OS == "minux"
 const STAT_FILE_SIZE_OFFSET = 0
 #else
+#if TARGET_OS == "macos"
+const STAT_FILE_SIZE_OFFSET = 96
+#else
 const STAT_FILE_SIZE_OFFSET = 48
+#endif
 #endif
 
 /// Provide the open operation for this standard-library module.
@@ -340,49 +374,77 @@ const STAT_FILE_SIZE_OFFSET = 48
 #if TARGET_OS == "minux"
 extern function _open(path as cstr, flags as int, mode as u32) from "libc.so.1" symbol "open" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _open(path as cstr, flags as i32, mode as u32) from "/usr/lib/libSystem.B.dylib" symbol "open" returns i32 variadic 2
+#else
 extern function _open(path as cstr, flags as int, mode as u32) from "libc.so.6" symbol "open" returns i32
+#endif
 #endif
 /// Provide the pread operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _pread(handle as int, output as bytes, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pread" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _pread(handle as int, output as bytes, count as u64, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "pread" returns i64
+#else
 extern function _pread(handle as int, output as bytes, count as u64, offset as i64) from "libc.so.6" symbol "pread" returns i64
+#endif
 #endif
 /// Read into a validated interior byte-buffer address.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _preadPointer(handle as int, output as ptr, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pread" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _preadPointer(handle as int, output as ptr, count as u64, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "pread" returns i64
+#else
 extern function _preadPointer(handle as int, output as ptr, count as u64, offset as i64) from "libc.so.6" symbol "pread" returns i64
+#endif
 #endif
 /// Provide the pwrite operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _pwrite(handle as int, input as bytes, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pwrite" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _pwrite(handle as int, input as bytes, count as u64, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "pwrite" returns i64
+#else
 extern function _pwrite(handle as int, input as bytes, count as u64, offset as i64) from "libc.so.6" symbol "pwrite" returns i64
+#endif
 #endif
 /// Write from a validated interior byte-buffer address.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _pwritePointer(handle as int, input as ptr, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pwrite" returns i64
 #else
+#if TARGET_OS == "macos"
+extern function _pwritePointer(handle as int, input as ptr, count as u64, offset as i64) from "/usr/lib/libSystem.B.dylib" symbol "pwrite" returns i64
+#else
 extern function _pwritePointer(handle as int, input as ptr, count as u64, offset as i64) from "libc.so.6" symbol "pwrite" returns i64
+#endif
 #endif
 /// Provide the fstat operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _fstat(handle as int, output as bytes) from "libc.so.1" symbol "fstat" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _fstat(handle as int, output as bytes) from "/usr/lib/libSystem.B.dylib" symbol "fstat" returns i32
+#else
 extern function _fstat(handle as int, output as bytes) from "libc.so.6" symbol "fstat" returns i32
+#endif
 #endif
 /// Provide the ftruncate operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _ftruncate(handle as int, size as i64) from "libc.so.1" symbol "ftruncate" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _ftruncate(handle as int, size as i64) from "/usr/lib/libSystem.B.dylib" symbol "ftruncate" returns i32
+#else
 extern function _ftruncate(handle as int, size as i64) from "libc.so.6" symbol "ftruncate" returns i32
+#endif
 #endif
 /// Provide the fsync operation for this standard-library module.
 /// @internal
@@ -398,56 +460,89 @@ extern function _dirfd(directory as ptr) from "libc.so.1" symbol "dirfd" returns
 /// @internal
 extern function _closedir(directory as ptr) from "libc.so.1" symbol "closedir" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _fsync(handle as int) from "/usr/lib/libSystem.B.dylib" symbol "fsync" returns i32
+extern function _fcntl(handle as i32, command as i32, value as i32) from "/usr/lib/libSystem.B.dylib" symbol "fcntl" returns i32 variadic 2
+#else
 extern function _fsync(handle as int) from "libc.so.6" symbol "fsync" returns i32
+#endif
 #endif
 /// Provide the flock operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _flock(handle as int, operation as int) from "libminilang_minux.so" symbol "mlc_flock" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _flock(handle as int, operation as int) from "/usr/lib/libSystem.B.dylib" symbol "flock" returns i32
+#else
 extern function _flock(handle as int, operation as int) from "libc.so.6" symbol "flock" returns i32
+#endif
 #endif
 /// Releases or resets close.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _close(handle as int) from "libc.so.1" symbol "close" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _close(handle as int) from "/usr/lib/libSystem.B.dylib" symbol "close" returns i32
+#else
 extern function _close(handle as int) from "libc.so.6" symbol "close" returns i32
+#endif
 #endif
 /// Provide the mkdir operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _mkdir(path as cstr, mode as u32) from "libc.so.1" symbol "mkdir" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _mkdir(path as cstr, mode as u32) from "/usr/lib/libSystem.B.dylib" symbol "mkdir" returns i32
+#else
 extern function _mkdir(path as cstr, mode as u32) from "libc.so.6" symbol "mkdir" returns i32
+#endif
 #endif
 /// Provide the rmdir operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _rmdir(path as cstr) from "libc.so.1" symbol "rmdir" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _rmdir(path as cstr) from "/usr/lib/libSystem.B.dylib" symbol "rmdir" returns i32
+#else
 extern function _rmdir(path as cstr) from "libc.so.6" symbol "rmdir" returns i32
+#endif
 #endif
 /// Provide the rename operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _rename(source as cstr, destination as cstr) from "libc.so.1" symbol "rename" returns i32
 #else
+#if TARGET_OS == "macos"
+extern function _renameExclusive(source as cstr, destination as cstr, flags as u32) from "/usr/lib/libSystem.B.dylib" symbol "renamex_np" returns i32
+#else
 extern function _rename(source as cstr, destination as cstr) from "libc.so.6" symbol "rename" returns i32
+#endif
 #endif
 /// Provide the errno location operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _errnoLocation() from "libminilang_minux.so" symbol "mlc_errno_location" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _errnoLocation() from "/usr/lib/libSystem.B.dylib" symbol "__error" returns ptr
+#else
 extern function _errnoLocation() from "libc.so.6" symbol "__errno_location" returns ptr
+#endif
 #endif
 /// Provide the copy errno operation for this standard-library module.
 /// @internal
 #if TARGET_OS == "minux"
 extern function _copyErrno(output as bytes, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+#if TARGET_OS == "macos"
+extern function _copyErrno(output as bytes, source as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memcpy" returns ptr
+#else
 extern function _copyErrno(output as bytes, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+#endif
 #endif
 #endif
 
@@ -624,7 +719,7 @@ function writeAt(file, fileOffset, source, sourceOffset, count)
     if actual <= 0 then return _error(FILE_ERR, "writeAt", "write made no progress") end if
     total = total + actual
   end while
-#if TARGET_OS == "minux"
+#if TARGET_OS == "minux" or TARGET_OS == "macos"
   if file.durable then
     flushed = flush(file)
     if typeof(flushed) == "error" then return flushed end if
@@ -684,6 +779,12 @@ function flush(file)
   if not file.writable then return true end if
 #if TARGET_OS == "windows"
   if not FlushFileBuffers(file.nativeHandle) then return _nativeFailure("flush") end if
+#elif TARGET_OS == "macos"
+  if file.durable then
+    if _fcntl(file.nativeHandle, F_FULLFSYNC, 0) != 0 then return _nativeFailure("flush.fullfsync") end if
+  else
+    if _fsync(file.nativeHandle) != 0 then return _nativeFailure("flush") end if
+  end if
 #else
   if _fsync(file.nativeHandle) != 0 then return _nativeFailure("flush") end if
 #endif
@@ -861,6 +962,10 @@ function atomicMove(source, destination, replaceExisting)
   flags = MOVEFILE_WRITE_THROUGH
   if replaceExisting then flags = flags | MOVEFILE_REPLACE_EXISTING end if
   if not MoveFileExW(source, destination, flags) then return _nativeFailure("atomicMove") end if
+#elif TARGET_OS == "macos"
+  flags = RENAME_EXCL
+  if replaceExisting then flags = 0 end if
+  if _renameExclusive(source, destination, flags) != 0 then return _nativeFailure("atomicMove") end if
 #else
   if _rename(source, destination) != 0 then return _nativeFailure("atomicMove") end if
 #endif
@@ -879,7 +984,7 @@ end function
 /// @param path Path to operate on.
 function syncDirectory(path)
   if typeof(path) != "string" or len(path) == 0 then return _error(FILE_ERR, "syncDirectory", "path must be non-empty") end if
-#if TARGET_OS == "linux"
+#if TARGET_OS == "linux" or TARGET_OS == "macos"
   handle = _open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0)
   if handle < 0 then return _nativeFailure("syncDirectory.open") end if
   result = _fsync(handle)

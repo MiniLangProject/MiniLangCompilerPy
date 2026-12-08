@@ -200,6 +200,20 @@ class Arm64:
     def b(self, label: str) -> None:
         self._fix(0x14000000, "branch26", label)
 
+    def jump(self, label: str, scratch: int = 16) -> None:
+        """Layout-stable branch with ADRP reach; the scratch GPR may change.
+
+        Reserve three words. Nearby targets become a single B followed by two
+        unreachable NOPs; distant targets use ADRP/ADD/BR. Ordinary B retains
+        its strict instruction semantics and never silently clobbers a GPR.
+        """
+        _reg(scratch)
+        if scratch == 31:
+            raise ValueError("jump scratch must be a GPR")
+        self._fix(0x90000000 | scratch, "jump", label)
+        self.nop()
+        self.nop()
+
     def bl(self, label: str) -> None:
         self._fix(0x94000000, "branch26", label)
 
@@ -317,6 +331,133 @@ class Arm64:
     def fcvtzs(self, rd: int, vn: int) -> None:
         self.emit_u32(0x9E780000 | (_vreg(vn) << 5) | _reg(rd))
 
+    def adr(self, rd: int, label: str, addend: int = 0) -> None:
+        if _reg(rd) == 31:
+            raise ValueError("ADR destination must be a GPR")
+        self._fix(0x10000000 | rd, "adr21", label, addend)
+
+    def mrs_nzcv(self, rd: int) -> None:
+        self.emit_u32(0xD53B4200 | _reg(rd))
+
+    def msr_nzcv(self, rn: int) -> None:
+        self.emit_u32(0xD51B4200 | _reg(rn))
+
+    def alu_reg(self, rd: int, rn: int, rm: int, kind: str,
+                width: int = 64, set_flags: bool = False) -> None:
+        words = {"add": 0x8B000000, "sub": 0xCB000000, "and": 0x8A000000,
+                 "orr": 0xAA000000, "eor": 0xCA000000}
+        if kind not in words or width not in (32, 64):
+            raise ValueError("invalid ARM64 arithmetic operation or width")
+        word = words[kind]
+        if set_flags:
+            if kind not in ("add", "sub", "and"):
+                raise ValueError("only ADD/SUB/AND have a flag-setting form")
+            word |= 0x60000000 if kind == "and" else 0x20000000
+        self._rrr(word & (0xFFFFFFFF if width == 64 else 0x7FFFFFFF), rd, rn, rm)
+
+    def bitfield(self, rd: int, rn: int, lsb: int, count: int,
+                 signed: bool = False, width: int = 64) -> None:
+        if width not in (32, 64) or lsb < 0 or count <= 0 or lsb + count > width:
+            raise ValueError("invalid ARM64 bitfield")
+        word = (0x93400000 if signed else 0xD3400000) if width == 64 else (0x13000000 if signed else 0x53000000)
+        self.emit_u32(word | (lsb << 16) | ((lsb + count - 1) << 10) | (_reg(rn) << 5) | _reg(rd))
+
+    def csel(self, rd: int, rn: int, rm: int, condition: str, width: int = 64) -> None:
+        if width not in (32, 64):
+            raise ValueError("CSEL width must be 32 or 64")
+        self._rrr((0x9A800000 if width == 64 else 0x1A800000) | (_condition(condition) << 12), rd, rn, rm)
+
+    def umulh(self, rd: int, rn: int, rm: int) -> None:
+        self._rrr(0x9BC07C00, rd, rn, rm)
+
+    def smulh(self, rd: int, rn: int, rm: int) -> None:
+        self._rrr(0x9B407C00, rd, rn, rm)
+
+    def clz(self, rd: int, rn: int, width: int = 64) -> None:
+        if width not in (32, 64):
+            raise ValueError("CLZ width must be 32 or 64")
+        self.emit_u32((0xDAC01000 if width == 64 else 0x5AC01000) | (_reg(rn) << 5) | _reg(rd))
+
+    def rbit(self, rd: int, rn: int, width: int = 64) -> None:
+        if width not in (32, 64):
+            raise ValueError("RBIT width must be 32 or 64")
+        self.emit_u32((0xDAC00000 if width == 64 else 0x5AC00000) | (_reg(rn) << 5) | _reg(rd))
+
+    def _fp_memory(self, load: bool, vt: int, rn: int, offset: int, size: int) -> None:
+        _vreg(vt); _reg(rn)
+        words = {4: 0xBD000000, 8: 0xFD000000, 16: 0x3D800000}
+        if size not in words:
+            raise ValueError("FP memory size must be 4, 8 or 16")
+        word = words[size] | (0x00400000 if load else 0)
+        if offset >= 0 and offset % size == 0 and offset // size <= 4095:
+            word |= (offset // size) << 10
+        elif -256 <= offset <= 255:
+            word = (word - 0x01000000) | ((offset & 511) << 12)
+        else:
+            raise ValueError("FP memory offset does not fit scaled imm12 or signed imm9")
+        self.emit_u32(word | (rn << 5) | vt)
+
+    def ldr_fp(self, vt: int, rn: int, offset: int = 0, size: int = 8) -> None:
+        self._fp_memory(True, vt, rn, offset, size)
+
+    def str_fp(self, vt: int, rn: int, offset: int = 0, size: int = 8) -> None:
+        self._fp_memory(False, vt, rn, offset, size)
+
+    def fmov(self, vd: int, vn: int, width: int = 64) -> None:
+        if width not in (32, 64):
+            raise ValueError("FMOV width must be 32 or 64")
+        self.emit_u32((0x1E604000 if width == 64 else 0x1E204000) | (_vreg(vn) << 5) | _vreg(vd))
+
+    def fmov_s_w(self, vd: int, rn: int) -> None:
+        self.emit_u32(0x1E270000 | (_reg(rn) << 5) | _vreg(vd))
+
+    def fmov_w_s(self, rd: int, vn: int) -> None:
+        self.emit_u32(0x1E260000 | (_vreg(vn) << 5) | _reg(rd))
+
+    def fcvt_s_d(self, vd: int, vn: int) -> None:
+        self.emit_u32(0x1E624000 | (_vreg(vn) << 5) | _vreg(vd))
+
+    def fcvt_d_s(self, vd: int, vn: int) -> None:
+        self.emit_u32(0x1E22C000 | (_vreg(vn) << 5) | _vreg(vd))
+
+    def fneg(self, vd: int, vn: int) -> None:
+        self.emit_u32(0x1E614000 | (_vreg(vn) << 5) | _vreg(vd))
+
+    def fabs(self, vd: int, vn: int) -> None:
+        self.emit_u32(0x1E60C000 | (_vreg(vn) << 5) | _vreg(vd))
+
+    def fsqrt(self, vd: int, vn: int) -> None:
+        self.emit_u32(0x1E61C000 | (_vreg(vn) << 5) | _vreg(vd))
+
+    def _atomic_load(self, opcode: int, rt: int, rn: int, size: int) -> None:
+        if size not in (4, 8):
+            raise ValueError("atomic width must be 4 or 8 bytes")
+        self.emit_u32((opcode if size == 8 else opcode & 0xBFFFFFFF) | (_reg(rn) << 5) | _reg(rt))
+
+    def ldar(self, rt: int, rn: int, size: int = 8) -> None:
+        self._atomic_load(0xC8DFFC00, rt, rn, size)
+
+    def stlr(self, rt: int, rn: int, size: int = 8) -> None:
+        self._atomic_load(0xC89FFC00, rt, rn, size)
+
+    def ldaxr(self, rt: int, rn: int, size: int = 8) -> None:
+        self._atomic_load(0xC85FFC00, rt, rn, size)
+
+    def stlxr(self, status: int, rt: int, rn: int, size: int = 8) -> None:
+        _reg(status)
+        if status != 31 and status in (rt, rn):
+            raise ValueError("STLXR status cannot overlap data or base")
+        self._atomic_load(0xC800FC00 | (status << 16), rt, rn, size)
+
+    def dmb_ish(self) -> None:
+        self.emit_u32(0xD5033BBF)
+
+    def clrex(self) -> None:
+        self.emit_u32(0xD5033F5F)
+
+    def yield_hint(self) -> None:
+        self.emit_u32(0xD503203F)
+
     def finish(self, base: int = 0, symbols: Mapping[str, int] | None = None) -> bytes:
         """Resolve into a copy. Invalid/unresolved references are hard errors."""
         if base < 0 or base % 4:
@@ -337,13 +478,29 @@ class Arm64:
                 raise ValueError("ARM64 fixup address must be nonnegative")
             pc = base + patch.offset
             word = struct.unpack_from("<I", result, patch.offset)[0]
-            if patch.kind in ("branch26", "branch19"):
+            if patch.kind == "jump":
+                distance = address - pc
+                if distance % 4:
+                    raise ValueError("ARM64 branch target must be word-aligned")
+                if -(1 << 27) <= distance < (1 << 27):
+                    word = 0x14000000 | ((distance // 4) & 0x3FFFFFF)
+                else:
+                    scratch = word & 31
+                    pages = _signed((address >> 12) - (pc >> 12), 21, "ARM64 far jump ADRP displacement")
+                    word |= ((pages & 3) << 29) | ((pages >> 2) << 5)
+                    struct.pack_into("<II", result, patch.offset + 4,
+                                     0x91000000 | ((address & 4095) << 10) | (scratch << 5) | scratch,
+                                     0xD61F0000 | (scratch << 5))
+            elif patch.kind in ("branch26", "branch19"):
                 distance = address - pc
                 if distance % 4:
                     raise ValueError("ARM64 branch target must be word-aligned")
                 bits = 26 if patch.kind == "branch26" else 19
                 encoded = _signed(distance // 4, bits, "ARM64 branch displacement")
                 word |= encoded if bits == 26 else encoded << 5
+            elif patch.kind == "adr21":
+                distance = _signed(address - pc, 21, "ARM64 ADR displacement")
+                word |= ((distance & 3) << 29) | ((distance >> 2) << 5)
             elif patch.kind == "page21":
                 pages = _signed((address >> 12) - (pc >> 12), 21, "ARM64 ADRP displacement")
                 word |= ((pages & 3) << 29) | ((pages >> 2) << 5)

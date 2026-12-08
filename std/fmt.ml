@@ -89,6 +89,7 @@ function quote(s)
 
   src = bytes(s)
   n = len(src)
+#if TARGET_ARCH == "x64"
   if n >= 256 and n <= 0x3FFFFFFE then
     escapes = asm unsafe x64(in src as bytes, in n as int, scratch i as int, scratch ch as int) returns int
       mov result, 0
@@ -156,6 +157,7 @@ function quote(s)
     output[n + escapes + 1] = 34
     return decode(output)
   end if
+#endif
   bld = sb.StringBuilder.withCapacity(n + 8)
   bld.appendString("\"")
   runStart = 0

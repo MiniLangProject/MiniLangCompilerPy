@@ -56,16 +56,32 @@ extern function MovePointers(destination as ptr, source as ptr, count as u64) fr
 #else
 /// Provide the native allocate operation for this standard-library module.
 /// @internal
+#if TARGET_OS == "macos"
+extern function NativeAllocate(size as u64) from "/usr/lib/libSystem.B.dylib" symbol "malloc" returns ptr
+#else
 extern function NativeAllocate(size as u64) from "libc.so.6" symbol "malloc" returns ptr
+#endif
 /// Provide the native free operation for this standard-library module.
 /// @internal
+#if TARGET_OS == "macos"
+extern function NativeFree(address as ptr) from "/usr/lib/libSystem.B.dylib" symbol "free" returns void
+#else
 extern function NativeFree(address as ptr) from "libc.so.6" symbol "free" returns void
+#endif
 /// Provide the move from bytes operation for this standard-library module.
 /// @internal
+#if TARGET_OS == "macos"
+extern function MoveFromBytes(destination as ptr, source as bytes, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memmove" returns ptr
+#else
 extern function MoveFromBytes(destination as ptr, source as bytes, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+#endif
 /// Provide the move pointers operation for this standard-library module.
 /// @internal
+#if TARGET_OS == "macos"
+extern function MovePointers(destination as ptr, source as ptr, count as u64) from "/usr/lib/libSystem.B.dylib" symbol "memmove" returns ptr
+#else
 extern function MovePointers(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
+#endif
 #endif
 
 /// Allocate a writable unmanaged block and return its native address.

@@ -22,6 +22,8 @@ import std.crypto._cng as cng
 #else
 #if TARGET_OS == "minux"
 import std.crypto._minux as cng
+#elif TARGET_OS == "macos"
+import std.crypto._macos as cng
 #else
 import std.crypto._openssl as cng
 #endif

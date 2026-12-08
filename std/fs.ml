@@ -19,9 +19,13 @@ limitations under the License.
 package std.fs
 
 // Portable high-level filesystem API. The target-specific implementations use
-// Win32 wide-character calls or glibc/POSIX file and directory operations.
-#if TARGET_OS == "linux" or TARGET_OS == "minux"
+// Win32 wide-character calls or target-native POSIX file and directory operations.
+#if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
+#if TARGET_OS == "macos"
+import std._macos_fs as linuxfs
+#else
 import std._linux_fs as linuxfs
+#endif
 
 /// Provide the fs err operation for this standard-library module.
 /// @internal

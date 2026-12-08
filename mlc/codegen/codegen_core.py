@@ -43,7 +43,8 @@ class CodegenCore:
         self.filename = filename
         self.target = str(target or 'windows-x64').lower()
         self.debug_info = bool(debug_info)
-        self.is_elf_target = is_elf_target(self.target)
+        # Historical name: the shared Unix runtime policy also serves Mach-O.
+        self.is_elf_target = is_elf_target(self.target) or self.target == "macos-arm64"
 
         # Root directory of the entry file (used for stable, short script paths).
         try:
@@ -97,7 +98,11 @@ class CodegenCore:
 
         # Heap/GC configuration passed from CLI (Step 2+)
         self.heap_config = heap_config or {}
-        self.asm = Asm()
+        if self.target == "macos-arm64":
+            from ..arm64_compat import Arm64Compat
+            self.asm = Arm64Compat()
+        else:
+            self.asm = Asm()
 
         # Track which internal runtime helpers (fn_*) are actually called.
         # This lets us emit only the helpers that are needed by the compiled program.
@@ -228,6 +233,7 @@ class CodegenCore:
         self.rdata.add_obj_string('obj_type_struct', 'struct')
         self.rdata.add_obj_string('obj_type_error', 'error')
         self.rdata.add_obj_string('obj_type_thread', 'thread')
+        self.rdata.add_obj_string('obj_type_pointer', 'pointer')
         self.rdata.add_obj_string('obj_type_unknown', 'unknown')
         # Hex lookup table (for hex()/fromHex())
         self.rdata.add_bytes('hex_tbl', b"0123456789abcdef")
@@ -814,7 +820,8 @@ class CodegenCore:
             return name_s
 
         fn_prefix = self._current_function_prefix()
-        pkg_prefix = self._current_file_package_prefix() or fn_prefix
+        file_package = self._current_file_package_prefix()
+        pkg_prefix = file_package or fn_prefix
 
         # Hoisted constructors are global bindings. A root constructor must not
         # shadow an equally named declaration in the function's own package.
@@ -839,6 +846,10 @@ class CodegenCore:
             if owner in (getattr(self, 'struct_fields', {}) or {}):
                 method_candidate = fn_prefix + name_s
                 owner_prefix = owner.rpartition('.')[0]
+                if not file_package:
+                    # A namespace-only source has no package fallback. Do not
+                    # reinsert the method owner ahead of root/builtin names.
+                    pkg_prefix = owner_prefix + '.' if owner_prefix else ''
                 owner_name = owner_prefix + '.' + name_s if owner_prefix else name_s
                 if owner_name not in cands:
                     cands.append(owner_name)
@@ -1546,6 +1557,7 @@ class CodegenCore:
             'fn_fill_bytes': getattr(self, 'emit_fill_bytes_function', None),
             'fn_fill_qwords': getattr(self, 'emit_fill_qwords_function', None),
             'fn_box_float': getattr(self, 'emit_box_float_function', None),
+            'fn_box_native_pointer': getattr(self, 'emit_box_native_pointer_function', None),
             'fn_value_to_string': getattr(self, 'emit_value_to_string_function', None),
             'fn_str_eq': getattr(self, 'emit_string_eq_function', None),
             'fn_string_slice': getattr(self, 'emit_string_slice_function', None),

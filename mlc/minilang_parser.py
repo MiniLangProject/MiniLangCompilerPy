@@ -599,6 +599,8 @@ class ExternFunctionDef(Stmt):
     dll: str
     symbol: Optional[str]
     ret_ty: str
+    # Number of fixed C arguments; -1 is a non-variadic declaration.
+    variadic_fixed: int = -1
 
 
 # ============================================================
@@ -1506,7 +1508,17 @@ class Parser:
                     raise ParseError("returns erwartet einen Typnamen", rt.pos)
                 ret_ty = self.advance().value
 
-            return self._attach_pos(ExternFunctionDef(name_tok.value, params, dll, symbol, ret_ty), start_pos)
+            variadic_fixed = -1
+            if self.peek().value == "variadic":
+                self.advance()
+                count = self.expect("NUMBER")
+                try:
+                    variadic_fixed = int(count.value, 0)
+                except ValueError:
+                    raise ParseError("variadic expects an integer fixed-argument count", count.pos)
+                if not 0 <= variadic_fixed <= len(params):
+                    raise ParseError("variadic fixed-argument count exceeds the declared parameters", count.pos)
+            return self._attach_pos(ExternFunctionDef(name_tok.value, params, dll, symbol, ret_ty, variadic_fixed), start_pos)
 
         # [async|iterator] function ... or contextual `lazy iterator function ...`.
         # `lazy` intentionally remains an identifier outside this exact header.

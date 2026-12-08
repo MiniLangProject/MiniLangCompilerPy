@@ -1,4 +1,4 @@
-"""Independent scalar/CLI regressions for the experimental macOS target.
+"""Independent scalar/CLI regressions for the managed macOS target.
 
 Run with ``python tests/test_macos_arm64.py`` on an x86-64 Linux host. The
 semantic tests use real Linux-x64 programs as the language oracle and the
@@ -813,19 +813,12 @@ class CLIContractTests(WorkspaceTest):
                 self.assertEqual(first, second)
                 self.assertEqual(struct.unpack_from("<II", first), (0xFEEDFACF, 0x0100000C))
 
-    def test_unsupported_source_preserves_output(self) -> None:
-        fixtures = ('print 1.5\n', 'values = [1, 2]\nprint values[0]\n',
-                    'print bytes(4)\n',
+    def test_rejected_source_preserves_output(self) -> None:
+        fixtures = ('print missingFunction(1)\n',
                     'function main()\n  return 0\nend function\n',
-                    '''
-                        function provided()
-                          return 7
-                        end function
-                        function receiver(value = provided())
-                          return value
-                        end function
-                        print receiver()
-                    ''')
+                    'extern function bad(x as vector128) from "/usr/lib/libSystem.B.dylib" returns int\nprint 1\n',
+                    'function f(x)\n return x\nend function\nprint nativeCallback(f, "c:aggregate->i32")\n',
+                    'print asm x64() returns int\n mov result, 1\nend asm\n')
         marker = b"existing output must survive a rejected source\0"
         for index, text in enumerate(fixtures):
             source = self.source(text, str(index))
@@ -836,7 +829,7 @@ class CLIContractTests(WorkspaceTest):
                     output.chmod(0o640)
                     result = invoke(compiler, source, output)
                     self.assertNotEqual(result.returncode, 0, diagnostic(result))
-                    self.assertIn("macos-arm64", diagnostic(result))
+                    self.assertIn("Error", diagnostic(result))
                     self.assertTrue(output.read_bytes() == marker,
                                     "rejected source replaced an existing output")
                     if os.name != "nt":
@@ -851,8 +844,7 @@ class CLIContractTests(WorkspaceTest):
         marker = b"existing output must survive rejected CLI options\0"
         options = [
             ("--pack",), ("--emit", "library"), ("--object-pipeline",),
-            ("--asm",), ("--debug-info",), ("--trace-calls",),
-            ("--profile-calls",), ("--heap-commit", "64k"),
+            ("--asm",), ("--debug-info",),
             ("--subsystem", "gui"),
         ]
         for compiler in self.backends:

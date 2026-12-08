@@ -5720,7 +5720,11 @@ class CodegenStmt:
             a.mark('__ml_entry')
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
-        self.native_threads_possible = self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
+        self.heap_config['darwin_callbacks'] = (self.target == 'macos-arm64' and
+                                                self._program_uses_native_threads(program, 'nativeCallback'))
+        self.native_threads_possible = (self._program_uses_native_threads(program) or
+                                        bool(self.heap_config.get('gc_concurrent')) or
+                                        self.heap_config['darwin_callbacks'])
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
@@ -7320,7 +7324,7 @@ class CodegenStmt:
             "copyStringBytes", "__ml_packed_i32_get", "__ml_packed_i32_set",
             "nativeCrc32c", "nativeCrc32", "bytesConstantTimeEquals",
             "runtimeCpuFeatures", "runtimeCpuActiveFeatures", "runtimeCpuSetMask",
-            "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback",
+            "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback", "nativePointerRead", "nativePointerWrite",
             "nativeIsBinaryStruct", "nativeBinaryPtr", "nativeBinarySize", "nativeBinaryOffset", "nativeBinaryRefOffset",
             "typeName", "heap_count", "heap_bytes_used", "heap_bytes_committed", "heap_bytes_reserved", "heap_free_bytes",
             "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_frame_step", "gc_set_limit", "gc_stat", "gc_lock_stat", "callStats" }

@@ -89,6 +89,10 @@ def _mark_bitmap_bytes_for_heap_bytes(heap_bytes: int) -> int:
 
 
 class CodegenMemory:
+    def _heap_page_size(self):
+        """VM commit, decommit and dead-page purge must share OS alignment."""
+        return 0x4000 if self.target == "macos-arm64" else MEM_PAGE_SIZE
+
     """Codegen mixin for low-level heap allocation and mark/sweep GC.
 
     This module emits the allocator, heap grow/shrink support, and the collector
@@ -134,7 +138,7 @@ class CodegenMemory:
 
         Notes:
         - reserve_bytes is aligned up to MEM_RESERVE_GRANULARITY (64 KiB).
-        - commit_bytes is aligned up to MEM_PAGE_SIZE (4 KiB).
+        - commit_bytes is aligned up to self._heap_page_size() (4 KiB).
         - If commit_bytes > reserve_bytes after alignment, commit is clamped to reserve.
         """
         self.ensure_gc_data()
@@ -157,15 +161,15 @@ class CodegenMemory:
 
         # Align per Windows requirements
         reserve_bytes = align_up(reserve_bytes, MEM_RESERVE_GRANULARITY)
-        commit_bytes = align_up(commit_bytes, MEM_PAGE_SIZE)
-        shrink_min_bytes = align_up(shrink_min_bytes, MEM_PAGE_SIZE)
+        commit_bytes = align_up(commit_bytes, self._heap_page_size())
+        shrink_min_bytes = align_up(shrink_min_bytes, self._heap_page_size())
         if commit_bytes > reserve_bytes:
             commit_bytes = reserve_bytes
         if shrink_min_bytes > commit_bytes:
             shrink_min_bytes = commit_bytes
 
         bitmap_reserve_bytes = align_up(_mark_bitmap_bytes_for_heap_bytes(reserve_bytes), MEM_RESERVE_GRANULARITY)
-        bitmap_commit_bytes = align_up(_mark_bitmap_bytes_for_heap_bytes(commit_bytes), MEM_PAGE_SIZE)
+        bitmap_commit_bytes = align_up(_mark_bitmap_bytes_for_heap_bytes(commit_bytes), self._heap_page_size())
 
         # ------------------------------------------------------------
         # 1) RESERVE: base = VirtualAlloc(NULL, reserve, MEM_RESERVE, PAGE_READWRITE)
@@ -2482,6 +2486,13 @@ class CodegenMemory:
             a.lea_rax_rip("main_thread_context")
             a.cmp_r64_r64("rdi", "rax")
             a.jcc("e", L_MARK_DONE + "_weak_next")
+            if self.target == 'macos-arm64':
+                # Temporarily attached foreign pthreads own native contexts.
+                # Their registry entry is removed explicitly before C returns;
+                # it must never be treated as an object in the heap bitmap.
+                a.mov_r32_membase_disp('eax', 'rdi', 0)
+                a.test_r32_r32('eax', 'eax')
+                a.jcc('e', L_MARK_DONE + '_weak_next')
             if concurrent_gc:
                 a.mov_rax_rip_qword("gc_concurrent_frontier")
                 a.cmp_r64_r64("rdi", "rax")
@@ -2674,11 +2685,11 @@ class CodegenMemory:
         a.mark(L_MARK_DONE + "_largest_done")
         # Discard full dead payload pages only; headers, links and live edges stay mapped.
         if shrink_enabled:
-            a.lea_r64_membase_disp("rcx", "rbx", 16 + 4095)
-            a.and_r64_imm("rcx", -4096)
+            a.lea_r64_membase_disp("rcx", "rbx", 16 + self._heap_page_size() - 1)
+            a.and_r64_imm("rcx", -self._heap_page_size())
             a.mov_r64_r64("rdx", "rbx")
             a.add_r64_r64("rdx", "r10")
-            a.and_r64_imm("rdx", -4096)
+            a.and_r64_imm("rdx", -self._heap_page_size())
             a.cmp_r64_r64("rdx", "rcx")
             a.jcc("be", L_MARK_DONE + "_purge_done")
             a.sub_r64_r64("rdx", "rcx")
@@ -2792,8 +2803,8 @@ class CodegenMemory:
             a.mov_r64_r64("r11", "rax")
             a.mov_rax_rip_qword(sweep_frontier_label)
             a.mov_r64_r64("r10", "rax")
-            a.add_r64_imm("r10", MEM_PAGE_SIZE - 1)
-            a.and_r64_imm("r10", -MEM_PAGE_SIZE)
+            a.add_r64_imm("r10", self._heap_page_size() - 1)
+            a.and_r64_imm("r10", -self._heap_page_size())
 
             a.mov_rax_rip_qword("heap_min_end")
             a.cmp_r64_r64("r10", "rax")
@@ -2828,8 +2839,8 @@ class CodegenMemory:
             a.sub_r64_r64("rax", "rdx")
             a.add_r64_imm("rax", 63)
             a.shr_r64_imm8("rax", 6)
-            a.add_r64_imm("rax", 4095)
-            a.and_r64_imm("rax", -4096)
+            a.add_r64_imm("rax", self._heap_page_size() - 1)
+            a.and_r64_imm("rax", -self._heap_page_size())
             a.mov_rdx_rip_qword("gc_mark_bits_base")
             a.add_r64_r64("rax", "rdx")
             a.mov_r64_r64("r13", "rax")
@@ -3587,7 +3598,7 @@ class CodegenMemory:
         grow_min = int(cfg.get('grow_min_bytes') or HEAP_GROW_MIN)
         if grow_min <= 0:
             grow_min = HEAP_GROW_MIN
-        grow_min = align_up(grow_min, MEM_PAGE_SIZE)
+        grow_min = align_up(grow_min, self._heap_page_size())
 
         # Win64 ABI: save non-volatiles and keep 16-byte alignment at CALLs.
         a.push_rbx()
@@ -3613,8 +3624,8 @@ class CodegenMemory:
         # Round the required growth to whole pages.
         a.mov_r64_r64("rdx", "rcx")
         a.sub_r64_r64("rdx", "r11")
-        a.add_r64_imm("rdx", 4095)
-        a.and_r64_imm("rdx", -4096)
+        a.add_r64_imm("rdx", self._heap_page_size() - 1)
+        a.and_r64_imm("rdx", -self._heap_page_size())
 
         # cmp r64, imm32 sign-extends its immediate. Large user quanta need
         # a full-width register comparison, not a truncated signed operand.
@@ -3648,8 +3659,8 @@ class CodegenMemory:
         a.sub_r64_r64("r10", "rax")  # committed heap bytes after growth
         a.add_r64_imm("r10", 63)
         a.shr_r64_imm8("r10", 6)  # required bitmap bytes
-        a.add_r64_imm("r10", MEM_PAGE_SIZE - 1)
-        a.and_r64_imm("r10", -MEM_PAGE_SIZE)
+        a.add_r64_imm("r10", self._heap_page_size() - 1)
+        a.and_r64_imm("r10", -self._heap_page_size())
 
         a.mov_rax_rip_qword("gc_mark_bits_base")
         a.mov_r64_r64("r12", "rax")

@@ -531,8 +531,17 @@ class Parser(c.Parser):
         self._expect_word("from")
         library = self._decode_string_token(self.expect("STRING"))
         symbol = self._decode_string_token(self.expect("STRING")) if self._take_word("symbol") else None
+        variadic_fixed = -1
+        if self._take_word("variadic"):
+            count = self.expect("NUMBER")
+            try:
+                variadic_fixed = int(count.value, 0)
+            except ValueError:
+                raise ParseError("variadic expects an integer fixed-argument count", count.pos)
+            if not 0 <= variadic_fixed <= len(params):
+                raise ParseError("variadic fixed-argument count exceeds the declared parameters", count.pos)
         self._semi()
-        return self._attach_pos(c.ExternFunctionDef(name, params, library, symbol, rty), pos)
+        return self._attach_pos(c.ExternFunctionDef(name, params, library, symbol, rty, variadic_fixed), pos)
 
     def parse_asm_expr(self):
         pos = self._expect_word("asm").pos

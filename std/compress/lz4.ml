@@ -38,6 +38,14 @@ function _matchLength(input, previous, position, n)
   // The caller has matched four bytes and guarantees 0 <= previous < position.
   // Leave five trailing literals; wordLimit keeps each four-byte read in bounds.
   limit = n - 5 - position
+#if TARGET_OS == "macos"
+  matched = 4
+  while matched < limit
+    if input[previous + matched] != input[position + matched] then break end if
+    matched = matched + 1
+  end while
+  return matched
+#else
   return asm unsafe x64(in input as bytes, in previous as int, in position as int, in limit as int, scratch previousAt as int, scratch currentAt as int, scratch wordLimit as int, scratch left as int, scratch right as int) returns int
     mov result, 4
     mov previousAt, previous
@@ -70,6 +78,7 @@ function _matchLength(input, previous, position, n)
     jmp tail
     label done
   end asm
+#endif
 end function
 
 /// Encode a standard, independently decodable LZ4 block.
@@ -99,6 +108,16 @@ function encode(input)
   matchLimit = n - 12
   search = 1
   while position <= matchLimit
+#if TARGET_OS == "macos"
+    word = input[position] | (input[position + 1] << 8) | (input[position + 2] << 16) | (input[position + 3] << 24)
+    slot = (((word * 2654435761) >> 16) & 65535 & tableMask) * 4
+    previous = (table[slot] | (table[slot + 1] << 8) | (table[slot + 2] << 16) | (table[slot + 3] << 24)) - 1
+    stored = position + 1
+    table[slot] = stored & 255
+    table[slot + 1] = (stored >> 8) & 255
+    table[slot + 2] = (stored >> 16) & 255
+    table[slot + 3] = (stored >> 24) & 255
+#else
     previous = asm unsafe x64(in input as bytes, inout table as bytes, in position as int, in tableMask as int, scratch slot as int, scratch storedPosition as int) returns int
       mov slot, dword [input.data + position]
       imul slot, 2654435761
@@ -112,6 +131,7 @@ function encode(input)
       mov dword [table.data + slot], storedPosition
       sub result, 1
     end asm
+#endif
     if previous >= 0 and position - previous <= 65535 and
        input[previous] == input[position] and input[previous + 1] == input[position + 1] and
        input[previous + 2] == input[position + 2] and input[previous + 3] == input[position + 3] then

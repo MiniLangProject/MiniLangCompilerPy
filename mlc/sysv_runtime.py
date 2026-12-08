@@ -42,7 +42,8 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
         symbol = str(sig.get('symbol', '') or str(qname).split('.')[-1])
         if not library.strip() or not symbol.strip():
             continue
-        iat_label = cg._extern_iat_label(library, symbol)
+        iat_label = (cg._extern_iat_label(library, symbol, sig) if getattr(cg, "target", "") == "macos-arm64"
+                     else cg._extern_iat_label(library, symbol))
         thunk_label = f'linux_extern_thunk_{iat_label[4:]}'
         if thunk_label in a.labels:
             continue
@@ -57,7 +58,7 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
         destinations: list[tuple[str, int | str]] = []
         stack_count = 0
         for param in params:
-            is_double = _extern_param_type(param) == 'double'
+            is_double = _extern_param_type(param) in ('double', 'f32')
             if is_double and xmm_index < len(sysv_xregs):
                 destinations.append(('xmm', sysv_xregs[xmm_index]))
                 xmm_index += 1
@@ -87,7 +88,7 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
         for index, param in enumerate(params):
             destination = native_base + index * 8
             if index < 4:
-                if _extern_param_type(param) == 'double':
+                if _extern_param_type(param) in ('double', 'f32'):
                     a.movsd_membase_disp_xmm('rsp', destination, f'xmm{index}')
                 else:
                     a.mov_membase_disp_r64('rsp', destination, win_regs[index])
@@ -156,7 +157,10 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
                 a.mov_r64_membase_disp('rax', 'rsp', source)
                 a.mov_membase_disp_r64('rsp', int(destination) * 8, 'rax')
         a.mov_r32_imm32('eax', xmm_index)
-        a.call_rip_qword(loader_label)
+        if cg.target == 'macos-arm64':
+            a.call('__darwin_extern_' + suffix)
+        else:
+            a.call_rip_qword(loader_label)
         # R11D carries a private success bit to the shared epilogue. Shifting
         # it immediately before RET publishes resolution failure in CF without
         # disturbing the native return value in RAX/XMM0.

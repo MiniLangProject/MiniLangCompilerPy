@@ -24,6 +24,8 @@ import std.crypto._cng as backend
 #else
 #if TARGET_OS == "minux"
 import std.crypto._minux as backend
+#elif TARGET_OS == "macos"
+import std.crypto._macos as backend
 #else
 import std.crypto._openssl as backend
 #endif

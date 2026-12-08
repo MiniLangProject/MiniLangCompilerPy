@@ -181,6 +181,18 @@ function ctEquals(a, b)
     n = nb
   end if
 
+#if TARGET_OS == "macos"
+  diff = na ^ nb
+  i = 0
+  while i < n
+    va = 0
+    vb = 0
+    if i < na then va = a[i] end if
+    if i < nb then vb = b[i] end if
+    diff = diff | (va ^ vb)
+    i = i + 1
+  end while
+#else
   diff = asm unsafe x64(in a as bytes, in b as bytes, in na as int, in nb as int, in n as int, scratch i as int, scratch va as int, scratch vb as int) returns int
     mov result, na
     xor result, nb
@@ -204,6 +216,7 @@ function ctEquals(a, b)
     jmp next
     label done
   end asm
+#endif
   return diff == 0
 end function
 
@@ -683,6 +696,9 @@ function xor(a, b)
   i = 0
   // A word starts only where four bytes remain in every equal-length buffer.
   wordLimit = n - 3
+#if TARGET_OS == "macos"
+  // The byte tail below covers the full range on ARM64.
+#else
   asm unsafe x64(in a as bytes, in b as bytes, inout c as bytes, in wordLimit as int, inout i as int, scratch left as int, scratch right as int)
     label words
     cmp i, wordLimit
@@ -695,6 +711,7 @@ function xor(a, b)
     jmp words
     label done
   end asm
+#endif
   while i < n
     c[i] = a[i] ^ b[i]
     i = i + 1
@@ -721,6 +738,9 @@ function xorInPlace(a, b)
   i = 0
   // A word starts only where four bytes remain in both buffers.
   wordLimit = n - 3
+#if TARGET_OS == "macos"
+  // The byte tail below covers the full range on ARM64.
+#else
   asm unsafe x64(inout a as bytes, in b as bytes, in wordLimit as int, inout i as int, scratch left as int, scratch right as int)
     label words
     cmp i, wordLimit
@@ -733,6 +753,7 @@ function xorInPlace(a, b)
     jmp words
     label done
   end asm
+#endif
   while i < n
     a[i] = a[i] ^ b[i]
     i = i + 1

@@ -385,6 +385,10 @@ class CodegenThreads:
         # A single active managed thread cannot race heap metadata. Remember
         # the bypass in TLS so fn_heap_leave remains correct if another worker
         # terminates while a genuinely locked outer operation is still active.
+        if self.heap_config.get('darwin_callbacks'):
+            # Foreign pthreads may enter at any instant. They cannot race the
+            # single-thread lock bypass used by a closed managed-only program.
+            a.jmp(l_locked)
         a.mov_rax_rip_qword('managed_thread_count')
         a.cmp_r64_imm('rax', 1)
         a.jcc('a', l_locked)

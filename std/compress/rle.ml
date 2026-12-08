@@ -23,6 +23,14 @@ function _runLength(input, position, n)
   maximum = n - position
   if maximum > 130 then maximum = 130 end if
   pattern = value * 0x01010101
+#if TARGET_OS == "macos"
+  run = 3
+  while run < maximum
+    if input[position + run] != value then break end if
+    run = run + 1
+  end while
+  return run
+#else
   return asm unsafe x64(in input as bytes, in position as int, in maximum as int, in value as int, in pattern as int, scratch at as int, scratch wordLimit as int, scratch current as int) returns int
     mov result, 3
     mov at, position
@@ -49,6 +57,7 @@ function _runLength(input, position, n)
     jmp tail
     label done
   end asm
+#endif
 end function
 
 /// Encode bytes using bounded literal and repeat runs.

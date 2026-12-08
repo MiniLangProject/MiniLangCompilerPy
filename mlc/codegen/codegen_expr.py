@@ -10,7 +10,7 @@ import struct
 from typing import Any, List, Optional
 
 from ..constants import (TAG_PTR, TAG_INT, TAG_BOOL, TAG_VOID, TAG_ENUM, TAG_FLOAT, OBJ_STRING, OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BYTES, OBJ_FUNCTION, OBJ_THREAD,
-                         OBJ_FLOAT, OBJ_STRUCT, OBJ_CLOSURE, ERROR_STRUCT_ID, ERR_EXTERN_CONVERSION, ERR_EXTERN_RET_WSTR_CONVERSION,
+                         OBJ_FLOAT, OBJ_STRUCT, OBJ_CLOSURE, OBJ_NATIVE_PTR, ERROR_STRUCT_ID, ERR_EXTERN_CONVERSION, ERR_EXTERN_RET_WSTR_CONVERSION,
                          ERR_CALL_NOT_CALLABLE, ERR_METHOD_NOT_FOUND, ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE, ERR_MEMBER_TARGET_TYPE, ERR_MEMBER_NOT_FOUND, ERR_ARRAY_INIT_SIZE, ERR_TYPE_GUARD, OBJ_STRUCTTYPE, OBJ_BUILTIN, WIDEBUF_SIZE, )
 from ..errors import CompileError
 from ..tools import (align_up, enc_int, enc_bool, enc_void, enc_enum,
@@ -2378,7 +2378,10 @@ class CodegenExpr:
         identity = str(dll) if self.is_elf_target else str(dll).strip().lower()
         return extern_library_label_token(identity)
 
-    def _extern_iat_label(self, dll: str, symbol: str) -> str:
+    def _extern_iat_label(self, dll: str, symbol: str, signature=None) -> str:
+        if self.target == "macos-arm64" and signature is not None:
+            from ..darwin_abi import iat_label
+            return iat_label(dll, symbol, signature)
         # Disambiguated label, e.g. iat_kernel32_ExitProcess
         return f"iat_{self._extern_dll_base(dll)}_{symbol}"
 
@@ -2440,12 +2443,14 @@ class CodegenExpr:
         a.and_r64_imm8("r10", 7)
 
         # --- integers ---
-        if t in ("int", "i64", "u64", "i32", "u32"):
+        if t in ("int", "i64", "u64", "i32", "u32", "i16", "u16", "i8", "u8"):
             a.cmp_r64_imm8("r10", TAG_INT)
             a.jne(fail_label)
             a.sar_r64_imm8("rax", 3)
-            if t == "u32":
-                a.and_r64_imm("rax", 0xFFFFFFFF)
+            if t in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32'):
+                shift = 64 - int(t[1:])
+                a.shl_rax_imm8(shift)
+                (a.sar_r64_imm8 if t[0] == 'i' else a.shr_r64_imm8)('rax', shift)
             return
 
         # --- bool ---
@@ -2485,7 +2490,14 @@ class CodegenExpr:
             a.jmp(lbl_ok)
 
             a.mark(lbl_ptr)
-            # already a raw pointer to heap object
+            if self.target == 'macos-arm64':
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', lbl_ok)
+                a.mov_r32_membase_disp('r10d', 'rax', 0)
+                a.cmp_r32_imm('r10d', OBJ_NATIVE_PTR)
+                a.jcc('ne', lbl_ok)
+                a.mov_r64_membase_disp('rax', 'rax', 8)
+            # Other managed objects retain the historical raw-object address.
             a.jmp(lbl_ok)
 
             a.mark(lbl_void)
@@ -2590,6 +2602,64 @@ class CodegenExpr:
 
         raise CompileError(f"Unsupported extern ABI type '{self._abi_ty_to_str(abi_ty) or str(abi_ty)}'", pos)
 
+    def _emit_extern_pointer_register(self, reg: str) -> None:
+        """Unbox a previously validated ptr argument without clobbering ABI args.
+
+        Direct calls keep the original tagged pointer rooted while subsequent
+        arguments execute. Unboxing only at the final marshal avoids losing
+        high pointer bits in the old raw-pointer -> i61 temporary conversion.
+        """
+        a = self.asm
+        lid = self.new_label_id()
+        integer, done = f'ptr_reg_int_{lid}', f'ptr_reg_done_{lid}'
+        a.mov_r64_r64('r10', reg)
+        a.and_r64_imm8('r10', 7)
+        a.cmp_r64_imm8('r10', TAG_INT)
+        a.jcc('e', integer)
+        a.cmp_r64_imm8('r10', TAG_VOID)
+        nonvoid = f'ptr_reg_nonvoid_{lid}'
+        a.jcc('ne', nonvoid)
+        a.mov_r64_imm64(reg, 0)
+        a.jmp(done)
+        a.mark(nonvoid)
+        a.test_r64_r64(reg, reg)
+        a.jcc('e', done)
+        a.mov_r32_membase_disp('r10d', reg, 0)
+        a.cmp_r32_imm('r10d', OBJ_NATIVE_PTR)
+        a.jcc('ne', done)
+        a.mov_r64_membase_disp(reg, reg, 8)
+        a.jmp(done)
+        a.mark(integer)
+        a.sar_r64_imm8(reg, 3)
+        a.mark(done)
+
+    def _emit_native_pointer_value(self, fail: str) -> None:
+        """Decode an opaque pointer/int/void for raw native pointer access."""
+        a = self.asm
+        lid = self.new_label_id()
+        integer, done, null = (f'ptr_value_{part}_{lid}' for part in ('int', 'done', 'null'))
+        a.mov_r64_r64('r10', 'rax')
+        a.and_r64_imm8('r10', 7)
+        a.cmp_r64_imm8('r10', TAG_INT)
+        a.jcc('e', integer)
+        a.cmp_r64_imm8('r10', TAG_VOID)
+        a.jcc('e', null)
+        a.cmp_r64_imm8('r10', TAG_PTR)
+        a.jcc('ne', fail)
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', fail)
+        a.mov_r32_membase_disp('r10d', 'rax', 0)
+        a.cmp_r32_imm('r10d', OBJ_NATIVE_PTR)
+        a.jcc('ne', fail)
+        a.mov_r64_membase_disp('rax', 'rax', 8)
+        a.jmp(done)
+        a.mark(integer)
+        a.sar_r64_imm8('rax', 3)
+        a.jmp(done)
+        a.mark(null)
+        a.mov_r64_imm64('rax', 0)
+        a.mark(done)
+
     def _emit_extern_ret_from_native(self, ret_ty: Any, pos: Any) -> None:
         """Convert a stable-native-ABI return value into a tagged MiniLang value."""
         a = self.asm
@@ -2599,7 +2669,7 @@ class CodegenExpr:
             a.mov_rax_imm64(enc_void())
             return
 
-        if t == "double":
+        if t in ("double", "f32"):
             self.emit_force_xmm0_to_float_value()
             return
 
@@ -2612,18 +2682,16 @@ class CodegenExpr:
             a.or_rax_imm8(TAG_BOOL)
             return
 
-        if t == "u32":
-            a.and_r64_imm("rax", 0xFFFFFFFF)
+        if t in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32'):
+            shift = 64 - int(t[1:])
+            a.shl_rax_imm8(shift)
+            (a.sar_r64_imm8 if t[0] == 'i' else a.shr_r64_imm8)('rax', shift)
             a.shl_rax_imm8(3)
             a.or_rax_imm8(TAG_INT)
             return
 
-        if t == "i32":
-            # sign-extend eax -> rax (no dedicated movsxd helper, so do it manually)
-            a.shl_rax_imm8(32)
-            a.sar_r64_imm8("rax", 32)
-            a.shl_rax_imm8(3)
-            a.or_rax_imm8(TAG_INT)
+        if t in ('ptr', 'pointer') and self.target == 'macos-arm64':
+            a.call('fn_box_native_pointer')
             return
 
         if t in ("int", "i64", "u64", "ptr", "pointer"):
@@ -2869,11 +2937,16 @@ class CodegenExpr:
             self.free_expr_temps(8)
             return
 
+        if ty == 'f32':
+            a.movss_xmm_membase_disp('xmm0', 'rsp', int(stack_off))
+            a.cvtss2sd_xmm_xmm('xmm0', 'xmm0')
+            self.emit_force_xmm0_to_float_value()
+            return
         if ty == 'double':
             a.movsd_xmm_membase_disp('xmm0', 'rsp', int(stack_off))
             self.emit_force_xmm0_to_float_value()
             return
-        if ty in ('i32', 'u32', 'bool'):
+        if ty in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'bool'):
             a.mov_r32_membase_disp('eax', 'rsp', int(stack_off))
         else:
             a.mov_rax_rsp_disp32(int(stack_off))
@@ -2945,11 +3018,16 @@ class CodegenExpr:
             if abi_name in ("wstr", "wstring"):
                 wbuf = wpool[i % len(wpool)]
 
-            if is_out:
+            preserve_pointer = self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer'))
+            if preserve_pointer:
+                self._emit_extern_arg_to_native('ptr', fail_label, e.pos)
+                a.mov_r64_membase_disp('rax', 'rsp', roots_off + i * 8)
+                a.mov_membase_disp_r64('rsp', self.call_temp_base + i * 8, 'rax')
+            elif is_out:
                 # Explicit out arguments are already tagged native addresses;
                 # omitted calls below synthesize the same representation.
                 a.mov_membase_disp_r64("rsp", self.call_temp_base + i * 8, "rax")
-            elif abi_name == "double":
+            elif abi_name in ("double", "f32"):
                 self.emit_to_double_xmm(0, fail_label)
                 a.movsd_membase_disp_xmm("rsp", self.call_temp_base + i * 8, "xmm0")
             else:
@@ -2982,23 +3060,28 @@ class CodegenExpr:
             param = params[i]
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
-            if abi_name == "double" and not is_out:
+            if abi_name in ("double", "f32") and not is_out:
                 a.movsd_xmm_membase_disp(xregs[i], "rsp", self.call_temp_base + i * 8)
             else:
                 a.mov_r64_membase_disp(regs[i], "rsp", self.call_temp_base + i * 8)
-                a.sar_r64_imm8(regs[i], 3)
+                if self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer')):
+                    self._emit_extern_pointer_register(regs[i])
+                else:
+                    a.sar_r64_imm8(regs[i], 3)
 
         for i in range(4, len(params)):
             param = params[i]
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
             a.mov_r64_membase_disp("rax", "rsp", self.call_temp_base + i * 8)
-            if abi_name != "double" or is_out:
+            if self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer')):
+                self._emit_extern_pointer_register('rax')
+            elif abi_name not in ("double", "f32") or is_out:
                 a.sar_r64_imm8("rax", 3)
             a.mov_membase_disp_r64("rsp", 0x20 + (i - 4) * 8, "rax")
 
         # Call through the imported function pointer.
-        a.call_rip_qword(self._extern_iat_label(dll, symbol))
+        a.call_rip_qword(self._extern_iat_label(dll, symbol, sig))
         if self.is_elf_target:
             extern_resolved = f"L_extern_resolved_{self.new_label_id()}"
             a.jcc('ae', extern_resolved)
@@ -3156,9 +3239,12 @@ class CodegenExpr:
                 if abi_name in ('wstr', 'wstring'):
                     wbuf = wpool[i % len(wpool)]
                 if is_out:
-                    a.sar_rax_imm8(3)
+                    if self.target == 'macos-arm64':
+                        self._emit_extern_arg_to_native('ptr', l_fail, pos)
+                    else:
+                        a.sar_rax_imm8(3)
                     a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
-                elif abi_name == 'double':
+                elif abi_name in ('double', 'f32'):
                     self.emit_to_double_xmm(0, l_fail)
                     a.movsd_membase_disp_xmm('rsp', native_off + i * 8, 'xmm0')
                 else:
@@ -3177,7 +3263,7 @@ class CodegenExpr:
                 param = params[i]
                 abi_name = self._abi_ty_to_str(param).strip().lower()
                 is_out = isinstance(param, dict) and bool(param.get('out', False))
-                if abi_name == 'double' and not is_out:
+                if abi_name in ('double', 'f32') and not is_out:
                     a.movsd_xmm_membase_disp(xregs[i], 'rsp', native_off + i * 8)
                 else:
                     a.mov_r64_membase_disp(regs[i], 'rsp', native_off + i * 8)
@@ -3196,7 +3282,7 @@ class CodegenExpr:
                     raise CompileError(
                         f"Extern '{qn}' uses {dll_n}!{sym_s} but the symbol was not added to the PE import table (internal error)",
                         pos, )
-            a.call_rip_qword(self._extern_iat_label(str(dll), str(sym)))
+            a.call_rip_qword(self._extern_iat_label(str(dll), str(sym), sig))
             if self.is_elf_target:
                 extern_resolved = f"lbl_extern_stub_resolved_{self.new_label_id()}"
                 a.jcc('ae', extern_resolved)
@@ -4047,7 +4133,7 @@ class CodegenExpr:
         lit = getattr(e, 'value', None)
         if not isinstance(lit, str):
             return ''
-        if lit in ('int', 'bool', 'float', 'string', 'array', 'bytes', 'function', 'thread', 'struct', 'enum', 'void'):
+        if lit in ('int', 'bool', 'float', 'string', 'array', 'bytes', 'function', 'thread', 'pointer', 'struct', 'enum', 'void'):
             return lit
         return ''
 
@@ -4541,6 +4627,11 @@ class CodegenExpr:
                 a.setcc_al('e')
                 a.movzx_eax_al()
                 a.jmp(l_done)
+            elif lit == 'pointer':
+                a.cmp_r32_imm('edx', OBJ_NATIVE_PTR)
+                a.setcc_al('e')
+                a.movzx_eax_al()
+                a.jmp(l_done)
             elif lit == 'thread':
                 a.cmp_r32_imm('edx', OBJ_THREAD)
                 a.setcc_al('e')
@@ -4736,6 +4827,8 @@ class CodegenExpr:
             return
 
         if hasattr(ml, 'AsmExpr') and isinstance(e, ml.AsmExpr):
+            if self.target == 'macos-arm64':
+                raise self.error('macos-arm64 cannot execute an asm x64 block; select a portable TARGET_ARCH branch', e)
             from .codegen_inline_asm import emit_inline_asm
             emit_inline_asm(self, e)
             return
@@ -8908,6 +9001,42 @@ class CodegenExpr:
                 a.mark(done)
                 return
 
+            if callee_name in ('nativePointerRead', 'nativePointerWrite'):
+                write = callee_name == 'nativePointerWrite'
+                if self.target != 'macos-arm64':
+                    raise self.error(f'{callee_name}() requires the macos-arm64 target', e)
+                if len(e.args) != (2 if write else 1):
+                    raise self.error(f'{callee_name}() expects {2 if write else 1} arguments', e)
+                lid = self.new_label_id()
+                fail, done = f'ptr_access_fail_{lid}', f'ptr_access_done_{lid}'
+                slots = self.alloc_expr_temps(16 if write else 8)
+                self.emit_expr(e.args[0])
+                a.mov_membase_disp_r64('rsp', slots, 'rax')
+                if write:
+                    self.emit_expr(e.args[1])
+                    a.mov_membase_disp_r64('rsp', slots + 8, 'rax')
+                a.mov_r64_membase_disp('rax', 'rsp', slots)
+                self._emit_native_pointer_value(fail)
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', fail)
+                if write:
+                    # Preserve the raw destination only across leaf decoding.
+                    a.mov_r64_r64('r11', 'rax')
+                    a.mov_r64_membase_disp('rax', 'rsp', slots + 8)
+                    self._emit_native_pointer_value(fail)
+                    a.mov_membase_disp_r64('r11', 0, 'rax')
+                    a.mov_rax_imm64(enc_void())
+                else:
+                    a.mov_r64_membase_disp('rax', 'rax', 0)
+                    a.call('fn_box_native_pointer')
+                a.jmp(done)
+                a.mark(fail)
+                self._emit_make_error_const(ERR_EXTERN_CONVERSION,
+                                           f'{callee_name}: expected native pointers and a non-null address')
+                a.mark(done)
+                self.free_expr_temps(16 if write else 8)
+                return
+
             # Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
             if callee_name == 'nativeBytesPtr':
                 if len(e.args) != 1:
@@ -8969,7 +9098,11 @@ class CodegenExpr:
                     raise self.error("nativeCallback: first argument must be a top-level MiniLang function", e)
                 mode_cv = self._opt_try_const_value(e.args[1])
                 mode = str(mode_cv).lower() if isinstance(mode_cv, str) else ""
-                if mode == "wndproc":
+                if self.target == "macos-arm64" and mode.startswith("c:"):
+                    from ..darwin_callbacks import emit_callback
+                    emit_callback(self, fn_qn, mode, e)
+                    return
+                if mode == "wndproc" and self.target == "windows-x64":
                     self._emit_native_callback_wndproc(fn_qn, e)
                     return
                 raise self.error(f"nativeCallback: unsupported callback ABI '{mode}'", e)
