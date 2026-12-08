@@ -1496,7 +1496,21 @@ def compile_to_exe(
     incremental_cache: Optional[str] = None,
     syntax: str = "auto",
 ) -> None:
-    """Compile one MiniLang entry file and its imports to a native x64 image."""
+    """Compile one MiniLang entry file and its imports to a native image."""
+
+    if target == 'macos-arm64':
+        unsupported = []
+        for enabled, option in (
+            (asm_listing or asm_out or asm_dump_data or asm_dump_pe, 'assembly listings'),
+            (dump_labels_out, 'label dumps'), (debug_info or pdb or pdb_reference, 'debug information'),
+            (call_profile or trace_calls, 'call profiling/tracing'),
+            (incremental_cache, 'native function caches'), (subsystem != 3, 'GUI subsystem'),
+            (set(heap_config or {}) - {'strict_types'}, 'heap/GC configuration'),
+        ):
+            if enabled:
+                unsupported.append(option)
+        if unsupported:
+            raise CompileError('macos-arm64: not implemented yet: ' + ', '.join(unsupported))
 
     ml = load_minilang_frontend(input_ml)
     ml._incremental_cache_dir = incremental_cache
@@ -1514,6 +1528,26 @@ def compile_to_exe(
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
         program = ml.prepare_language_features(program)
+
+    if target == 'macos-arm64':
+        from .macos_arm64 import compile_program
+        import tempfile
+        image = compile_program(ml, program, import_aliases, packages_by_file, input_ml)
+        # Publish only a completely built, validated image. Unsupported syntax
+        # must never truncate an existing executable.
+        parent = os.path.dirname(os.path.abspath(output_exe))
+        fd, staging = tempfile.mkstemp(prefix='.mlc-macos-', dir=parent)
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(image)
+            if os.name != 'nt':
+                mode = stat.S_IMODE(os.stat(output_exe).st_mode) if os.path.exists(output_exe) else 0o600
+                os.chmod(staging, mode | ((mode & 0o444) >> 2))
+            os.replace(staging, output_exe)
+        finally:
+            if os.path.exists(staging):
+                os.unlink(staging)
+        return
 
     extern_sigs = collect_extern_sigs(ml, program, packages_by_file)
 
@@ -2109,7 +2143,7 @@ def main(argv: List[str]) -> int:
 
     parser = argparse.ArgumentParser(
         prog='mlc_win64.py',
-        description=f'MiniLang native compiler {COMPILER_VERSION} (Windows/Linux x64)',
+        description=f'MiniLang native compiler {COMPILER_VERSION} (Windows/Linux/MinUX x64; experimental macOS ARM64)',
     )
     parser.add_argument('-version', '--version', action='version', version=COMPILER_VERSION_TEXT)
     parser.add_argument('input', help='input .ml (Classic) or .ml2 (Modern) file')
@@ -2128,7 +2162,7 @@ def main(argv: List[str]) -> int:
                                        help='accepted for project parity; Python emits the equivalent monolithic image')
     object_pipeline_group.add_argument('--no-object-pipeline', action='store_true',
                                        help='force monolithic mode (the Python compiler default)')
-    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64'),
+    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64', 'macos-arm64'),
                         help='native output target (default: windows-x64)')
     parser.add_argument('--incremental-cache', metavar='DIR',
                         help='reuse validated native functions across changed builds')
@@ -2190,6 +2224,9 @@ def main(argv: List[str]) -> int:
                         help='PE subsystem: console|cui or windows|window|gui (Windows target only)')
 
     args = parser.parse_args(argv[1:])
+    if args.target == 'macos-arm64' and (args.emit != 'program' or pack_options.mode or args.pack or args.object_pipeline):
+        print('CompileOptionError: macos-arm64 currently supports unpacked monolithic programs; libraries, packing and the object pipeline are not implemented')
+        return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')
         return 2
@@ -2340,7 +2377,8 @@ def main(argv: List[str]) -> int:
             target=str(getattr(args, "target", "windows-x64") or "windows-x64"),
             compile_defines=compile_defines,
             syntax=args.syntax,
-            incremental_cache=(str(project_build.cache_dir) if project_build is not None else args.incremental_cache)
+            incremental_cache=(str(project_build.cache_dir)
+                if project_build is not None and args.target != 'macos-arm64' else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )
 
@@ -2452,8 +2490,9 @@ def main(argv: List[str]) -> int:
         print(f"ProjectError: cannot update incremental cache: {e}")
         return 2
 
-    image_kind = 'ELF' if getattr(args, 'target', 'windows-x64') in ('linux-x64', 'minux-x64') else 'PE'
-    print(f"OK: wrote {out} (native x64 {image_kind}, MiniLang Python compiler {COMPILER_VERSION})")
+    image_kind = 'Mach-O' if args.target == 'macos-arm64' else ('ELF' if args.target in ('linux-x64', 'minux-x64') else 'PE')
+    architecture = 'arm64' if args.target == 'macos-arm64' else 'x64'
+    print(f"OK: wrote {out} (native {architecture} {image_kind}, MiniLang Python compiler {COMPILER_VERSION})")
     if args.asm:
         asm_path = args.asm_out or (os.path.splitext(out)[0] + ".asm")
         print(f"OK: wrote {asm_path}")

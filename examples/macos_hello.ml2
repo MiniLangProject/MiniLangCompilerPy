@@ -1,0 +1,18 @@
+// The same native scalar smoke program using Modern syntax.
+int fibonacci(int value)
+{
+    if (value < 2) { return value; }
+    return fibonacci(value - 1) + fibonacci(value - 2);
+}
+
+int main(dynamic args)
+{
+    print("Hello from native MiniLang — Grüße!");
+    print(fibonacci(10));
+    print(-7 div 3);
+    print(-7 % 3);
+    int total = 0;
+    for (index in 3..=1) { total += index; }
+    print(total);
+    return 0;
+}

@@ -7,6 +7,13 @@ MiniLang compiles Classic `.ml` and Modern `.ml2` programs directly to native **
 and reference compiler. The [self-hosted compiler](https://github.com/MiniLangProject/MiniLangCompilerML)
 is written in MiniLang and provides ready-to-run compiler packages.
 
+The `feature/macos-arm64` branch also contains an **experimental native macOS
+ARM64 scalar target**. It writes ARM64 Mach-O executables and their ad-hoc
+signature directly, with no external compiler toolchain or third-party runtime.
+See [the macOS guide](docs/MACOS.md) for supported features, commands and the
+required Apple-Silicon validation. Full language/runtime/`std` support and a
+macOS-hosted self-hosted compiler remain pending.
+
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
 [release notes](RELEASE_NOTES_1.3.21.md) and [changelog](CHANGELOG.md).
 

@@ -3773,6 +3773,8 @@ def set_compile_target(target: str) -> None:
         values = {"TARGET_OS": "windows", "TARGET_ARCH": "x64", "TARGET_ABI": "win64", "TARGET_FORMAT": "pe"}
     elif normalized in ("linux-x64", "minux-x64"):
         values = {"TARGET_OS": "minux" if normalized == "minux-x64" else "linux", "TARGET_ARCH": "x64", "TARGET_ABI": "sysv", "TARGET_FORMAT": "elf"}
+    elif normalized == "macos-arm64":
+        values = {"TARGET_OS": "macos", "TARGET_ARCH": "arm64", "TARGET_ABI": "darwin", "TARGET_FORMAT": "macho"}
     else:
         raise ValueError(f"unsupported target: {target!r}")
     _COMPILE_PREDEFINED.update(values)
