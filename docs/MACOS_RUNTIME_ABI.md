@@ -120,3 +120,34 @@ Python checkout's `tools/generate_darwin_common.py` with `--ml-root` and optiona
 `--check`. Source externs and Darwin-specific services remain separately typed.
 Whole opcode macros must be emitted together; bytewise emission is invalid on
 the ARM adapter even when those bytes happen to form a recognized x64 macro.
+
+## Additional native boundary contracts
+
+The by-value C aggregate classifier is target-specific: Darwin bool is one
+byte, ordinary fields use natural alignment, homogeneous floating aggregates
+have one to four equal FP leaves, and non-HFA results larger than 16 bytes use
+`x8` caller storage. Native copies and partially reconstructed results are
+rooted across allocation and native reentry. See MACOS_FFI.md before extending
+these layouts or adding a new aggregate category.
+
+`nativeCall` keeps its indirect address in a per-invocation frame. A context
+callback receives an explicitly positioned C userdata pointer and removes that
+slot before calling its managed closure. The returned managed owner contains
+the closure edge; C alone never keeps it alive. There is no executable heap
+trampoline or global mutable callback slot.
+
+Network Blocks use native reference-counted contexts with copy/dispose helpers,
+not unrooted managed captures. Dispatch callbacks may enter on foreign pthreads.
+Native operation ownership must survive a waiting MiniLang call returning on
+timeout; cancellation does not prove that the completion block has been disposed.
+
+The optional SATB worker uses Darwin pthread events and a monotonic counter.
+It retains the existing shared deletion-barrier and snapshot protocol. Its
+process-lifetime thread must not be left running when code is unloaded. The
+current runtime-free dylib output therefore does not embed the managed runtime.
+
+Native function-cache records preserve the A64 label serial, instruction words
+and typed fixups. Replaying a record must never pass ARM relocations through the
+x64 rel32 writer. DWARF frame records use x30 for the native return register and
+the private x4 logical stack where appropriate; native LLDB behavior remains an
+independent acceptance boundary.

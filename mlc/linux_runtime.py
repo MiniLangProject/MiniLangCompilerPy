@@ -424,7 +424,10 @@ def emit_linux_runtime(cg: Any) -> None:
     a.test_r32_r32('eax', 'eax')
     a.jcc('ne', 'linux_thread_create_cleanup')
     a.mov_r64_membase_disp('rax', 'r12', 0)
+    a.test_r64_r64('r15', 'r15')
+    a.jcc('e', 'linux_thread_create_id_done')
     a.mov_membase_disp_r32('r15', 0, 'eax')
+    a.mark('linux_thread_create_id_done')
     a.mov_r64_r64('r11', 'r12')
     for index in range(6, 16):
         a.movdqu_xmm_membase_disp(f'xmm{index}', 'rsp', (index - 6) * 16)

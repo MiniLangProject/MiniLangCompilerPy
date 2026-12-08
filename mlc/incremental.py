@@ -18,7 +18,7 @@ from pathlib import Path
 import struct
 import tempfile
 
-SCHEMA = "MiniLang-function-cache-py-1"
+SCHEMA = "MiniLang-function-cache-py-3"
 MAX_ENTRY = 64 * 1024 * 1024
 
 
@@ -184,7 +184,12 @@ class FunctionCache:
             # the callee is not inline. Force the proof before making a key.
             safe = cg._variadic_param_stack_safe(fn)
             contracts.append((name, safe, cg._proved_direct_leaf_type(fn), _view(fn, interface=True)))
+        # Resolved ABI metadata includes parser extension fields such as
+        # _extern_field_types that are absent from the dataclass interface view.
+        # Imported layout changes affect inline out-argument marshalling even
+        # when this function's own source and managed struct shape are unchanged.
         self.context = _digest((self.compiler_id, self.options, self.interface,
+            _view(cg.extern_structs), _view(cg.extern_sigs),
             contracts, _view(getattr(cg, "inline_functions", {})),
             [(name, self.files[getattr(fn, "_filename", cg.filename)])
              for name, fn in sorted(getattr(cg, "inline_functions", {}).items())],
@@ -218,7 +223,8 @@ class FunctionCache:
             code_name = getattr(fn, "_ml_codegen_name", fn.name)
             state_before = self._state(cg)
             key = _digest((self.context, code_name, filename, self.files[filename],
-                           state_before, cg.asm.pos, self.sections.hexdigest()))
+                           state_before, cg.asm.pos, self.sections.hexdigest(),
+                           getattr(cg.asm, '_serial', 0), cg.heap_config))
             path = self.directory / (_digest((filename, code_name, cg.target)) + ".mfc")
         except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError):
             # Unsupported semantic state must never turn into a guessed hit.
@@ -281,16 +287,24 @@ class FunctionCache:
         pos, labels, patches, db, rb, dp, rp = before
         changes = [(owner, field, dict(getattr(getattr(cg, owner), field).changes))
                    for owner, field in self._section_dicts]
-        return [bytes(cg.asm.buf[pos:]), cg.asm._label_defs[labels:], cg.asm.patches[patches:],
+        native = getattr(cg.asm, 'arch', '') == 'arm64'
+        code_patches = cg.asm.patches[patches:]
+        if native:
+            code_patches = [(p.offset, p.label, p.kind, p.addend) for p in code_patches]
+        return [bytes(cg.asm.buf[pos:]), cg.asm._label_defs[labels:], code_patches,
                 self._state(cg), bytes(cg.data.data[db:]), bytes(cg.rdata.data[rb:]),
                 cg.data.patches[dp:], cg.rdata.patches[rp:], changes, cg.bss.size,
                 [cg.asm._peephole_last_push, cg.asm._peephole_last_jump,
-                 cg.asm._peephole_prev_jump, cg.asm._forward_branch]]
+                 cg.asm._peephole_prev_jump, cg.asm._forward_branch],
+                ['arm64' if native else 'x64', getattr(cg.asm, '_serial', 0)]]
 
     @classmethod
     def _valid_record(cls, rec, start):
         """Reject malformed data before mutating any live compiler state."""
-        if not isinstance(rec, list) or len(rec) != 11:
+        if not isinstance(rec, list) or len(rec) != 12:
+            return False
+        if (not isinstance(rec[11], list) or len(rec[11]) != 2 or rec[11][0] not in ('arm64', 'x64')
+                or not isinstance(rec[11][1], int) or rec[11][1] < 0):
             return False
         if not all(isinstance(rec[i], bytes) for i in (0, 4, 5)):
             return False
@@ -308,10 +322,23 @@ class FunctionCache:
             if (not isinstance(item, tuple) or len(item) != 2 or not isinstance(item[0], int)
                     or not start <= item[0] <= start + len(rec[0]) or not isinstance(item[1], str)):
                 return False
-        for item in rec[2] + rec[6] + rec[7]:
+        for item in rec[6] + rec[7] + (rec[2] if rec[11][0] == 'x64' else []):
             if (not isinstance(item, tuple) or len(item) != 3 or not isinstance(item[0], int)
                     or not isinstance(item[1], str) or item[2] not in ("rel32", "rip32", "abs64")):
                 return False
+        if rec[11][0] == 'arm64':
+            if len(rec[0]) % 4:
+                return False
+            for item in rec[2]:
+                if (not isinstance(item, tuple) or len(item) != 4
+                        or not isinstance(item[0], int) or item[0] % 4
+                        or not start <= item[0] < start + len(rec[0])
+                        or not isinstance(item[1], str) or not item[1]
+                        or item[2] not in ('jump', 'branch26', 'branch19', 'adr21', 'page21', 'pageoff12', 'pageoff_load8')
+                        or not isinstance(item[3], int)):
+                    return False
+                if item[2] == 'jump' and item[0] + 12 > start + len(rec[0]):
+                    return False
         if len(rec[8]) != len(cls._section_dicts):
             return False
         for expected, item in zip(cls._section_dicts, rec[8]):
@@ -325,7 +352,12 @@ class FunctionCache:
         cg.asm._label_defs.extend(rec[1])
         for pos, name in rec[1]:
             cg.asm.labels[name] = pos
-        cg.asm.patches.extend(rec[2])
+        if rec[11][0] == 'arm64':
+            from .arm64 import Fixup
+            cg.asm.patches.extend(Fixup(offset, kind, label, addend) for offset, label, kind, addend in rec[2])
+            cg.asm._serial = rec[11][1]
+        else:
+            cg.asm.patches.extend(rec[2])
         for name, value in rec[3].items():
             setattr(cg, name, value)
         cg.data.data.extend(rec[4])

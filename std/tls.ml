@@ -18,6 +18,7 @@ import std.tls._schannel as native
 import std.tls._minux as native
 #elif TARGET_OS == "macos"
 import std.tls._macos as native
+import std.tls._macos_network as network
 #else
 import std.tls._openssl as native
 #endif
@@ -38,6 +39,29 @@ struct ClientOptions
   minimumVersion
   /// Ca file associated with `ClientOptions`.
   caFile
+end struct
+
+/// A TLS listener that owns its native transport. Network.framework manages
+/// connections directly instead of adopting caller-owned BSD socket handles.
+struct Listener
+  state
+  closed
+
+  function accept(timeoutMilliseconds = 30000)
+    return std.tls.acceptConnection(this, timeoutMilliseconds)
+  end function
+
+  function port()
+    return std.tls.listenerPort(this)
+  end function
+
+  function close()
+    return std.tls.closeListener(this)
+  end function
+
+  function isClosed()
+    return this.closed
+  end function
 end struct
 
 /// Represents server options.
@@ -100,7 +124,8 @@ struct Stream
     return std.tls.shutdown(this)
   end function
 
-  /// Release TLS state without closing the underlying TCP socket.
+  /// Release TLS state. Connections created by dial/listen also close their
+  /// owned transport; connect/accept on a borrowed socket leave it open.
   function close()
     return std.tls.close(this)
   end function
@@ -206,6 +231,74 @@ function nativeProviderName()
   return native.providerName()
 end function
 
+/// Establish an owned TLS connection. On macOS this uses Network.framework
+/// and supports the default TLS 1.3 minimum. The returned Stream owns its TCP
+/// transport: close() also cancels that connection. Timeout applies to the
+/// initial connection and each subsequent send/receive operation.
+function dial(host, port, options, timeoutMilliseconds = 30000)
+  valid = validateClientOptions(options)
+  if typeof(valid) == "error" then return valid end if
+#if TARGET_OS == "macos"
+  state = network.dial(host, port, options, timeoutMilliseconds)
+  if typeof(state) == "error" then return state end if
+  active = Provider(network.providerName(), network.openClient, network.openServer, network.sendBytes, network.receiveBytes, network.shutdownStream, network.closeStream, network.sendRange)
+  return Stream(active, state, false, false)
+#else
+  return _error("owned TLS dial is currently available on macOS; use connect with an existing socket on this target")
+#endif
+end function
+
+/// Listen for owned TLS connections. Port zero requests an available port;
+/// listener.port() reports the assigned value. The macOS identity format is
+/// pfx:/path with an optional env:NAME password reference (macOS 15+).
+function listen(port, options, timeoutMilliseconds = 30000)
+  valid = validateServerOptions(options)
+  if typeof(valid) == "error" then return valid end if
+#if TARGET_OS == "macos"
+  state = network.listen(port, options, timeoutMilliseconds)
+  if typeof(state) == "error" then return state end if
+  return Listener(state, false)
+#else
+  return _error("owned TLS listeners are currently available on macOS; use acceptServer with an existing socket on this target")
+#endif
+end function
+
+/// Accept one connection and complete its TLS handshake. An accept timeout
+/// leaves the listener open. Closing a listener cancels its pending accept.
+function acceptConnection(listener, timeoutMilliseconds = 30000)
+  if listener is not Listener or listener.closed then return _error("TLS listener is closed or invalid") end if
+#if TARGET_OS == "macos"
+  state = network.accept(listener.state, timeoutMilliseconds)
+  if typeof(state) == "error" then return state end if
+  active = Provider(network.providerName(), network.openClient, network.openServer, network.sendBytes, network.receiveBytes, network.shutdownStream, network.closeStream, network.sendRange)
+  return Stream(active, state, true, false)
+#else
+  return _error("owned TLS listeners are unavailable on this target")
+#endif
+end function
+
+function listenerPort(listener)
+  if listener is not Listener or listener.closed then return _error("TLS listener is closed or invalid") end if
+#if TARGET_OS == "macos"
+  return network.port(listener.state)
+#else
+  return _error("owned TLS listeners are unavailable on this target")
+#endif
+end function
+
+function closeListener(listener)
+  if listener is not Listener then return _error("TLS listener is invalid") end if
+  if listener.closed then return true end if
+#if TARGET_OS == "macos"
+  result = network.closeStream(listener.state)
+  if typeof(result) == "error" then return result end if
+  listener.closed = true
+  return true
+#else
+  return _error("owned TLS listeners are unavailable on this target")
+#endif
+end function
+
 /// Provide the connect client operation for this standard-library module.
 /// @param activeProvider Value supplied for `activeProvider`.
 /// @param socket Value supplied for `socket`.
@@ -242,7 +335,12 @@ end function
 /// Accept a native TLS server stream over an already-accepted std.net socket.
 /// @param socket Value supplied for `socket`.
 /// @param options Value supplied for `options`.
-function accept(socket, options)
+function accept(socket, options = void)
+  if socket is Listener then
+    timeout = options
+    if typeof(timeout) == "void" then timeout = 30000 end if
+    return acceptConnection(socket, timeout)
+  end if
   return acceptServer(nativeProvider(), socket, options)
 end function
 

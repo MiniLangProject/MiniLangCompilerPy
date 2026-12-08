@@ -15,7 +15,7 @@ layout, load-command order or signature metadata must retain byte parity.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import struct
 from typing import Iterable, Sequence
@@ -48,7 +48,7 @@ class MachOLayout:
 
 
 def plan_macho_arm64(text_size: int, rodata_size: int, data_size: int,
-                     import_count: int) -> MachOLayout:
+                     import_count: int, image_base: int = IMAGE_BASE) -> MachOLayout:
     """Plan preferred VAs; import i is the pointer at ``got_va + 8*i``.
 
     The first 16 KiB of __TEXT holds the Mach header/load commands.  Segment
@@ -68,10 +68,12 @@ def plan_macho_arm64(text_size: int, rodata_size: int, data_size: int,
                              SEGMENT_ALIGNMENT)
     if linkedit_offset >= 0x100000000:
         raise ValueError("Mach-O image exceeds the supported 32-bit file-offset range")
-    return MachOLayout(IMAGE_BASE, text_offset, IMAGE_BASE + text_offset,
-                       rodata_offset, IMAGE_BASE + rodata_offset, data_offset,
-                       data_offset, IMAGE_BASE + data_offset,
-                       got_offset, IMAGE_BASE + got_offset,
+    if image_base not in (0, IMAGE_BASE):
+        raise ValueError("unsupported Mach-O preferred image base")
+    return MachOLayout(image_base, text_offset, image_base + text_offset,
+                       rodata_offset, image_base + rodata_offset, data_offset,
+                       data_offset, image_base + data_offset,
+                       got_offset, image_base + got_offset,
                        linkedit_offset - data_offset, linkedit_offset)
 
 
@@ -202,7 +204,7 @@ def _signature_size(code_limit: int) -> int:
     return _align(20 + hash_offset + slots * 32, 16)
 
 
-def _signature(image: bytes | bytearray, executable_size: int) -> bytes:
+def _signature(image: bytes | bytearray, executable_size: int, executable: bool = True) -> bytes:
     code_limit = len(image)
     hash_offset = _align(88 + len(SIGNING_IDENTIFIER), 8)
     slots = (code_limit + SIGNING_PAGE_SIZE - 1) // SIGNING_PAGE_SIZE
@@ -210,7 +212,7 @@ def _signature(image: bytes | bytearray, executable_size: int) -> bytes:
     directory = bytearray(struct.pack(
         ">9I4B4I4Q", 0xFADE0C02, cd_size, 0x20400, 0x20002,
         hash_offset, 88, 0, slots, code_limit, 32, 2, 0, 12,
-        0, 0, 0, 0, 0, 0, executable_size, 1))
+        0, 0, 0, 0, 0, 0, executable_size, int(executable)))
     directory.extend(SIGNING_IDENTIFIER)
     directory.extend(bytes(hash_offset - len(directory)))
     view = memoryview(image)
@@ -223,7 +225,8 @@ def _signature(image: bytes | bytearray, executable_size: int) -> bytes:
 def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int,
                       imports: Iterable[str],
                       code_patches: Iterable[Sequence[object]] = (),
-                      data_rebases: Iterable[int] = ()) -> bytes:
+                      data_rebases: Iterable[int] = (), *,
+                      debug_sections=None, dylib_name=None, native_exports=()) -> bytes:
     """Build an ad-hoc-signed ARM64 PIE with only a libSystem dependency.
 
     ``entry_offset`` is relative to text.  Its function follows Darwin's C main
@@ -240,8 +243,16 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
     if not isinstance(entry_offset, int) or entry_offset % 4 or not 0 <= entry_offset < len(text):
         raise ValueError("Mach-O entry offset must identify an aligned text instruction")
     symbols = _normalize_imports(imports)
-    layout = plan_macho_arm64(len(text), len(rodata), len(data), len(symbols))
+    is_dylib = dylib_name is not None
+    layout = plan_macho_arm64(len(text), len(rodata), len(data), len(symbols),
+                              0 if is_dylib else IMAGE_BASE)
     text = _patch_text(text, layout.text_va, code_patches)
+    debug_offset = layout.linkedit_offset
+    from .macho_extra import debug_payload, export_trie
+    debug_data, debug_headers = debug_payload(debug_sections or {}, debug_offset, layout.image_base)
+    if debug_headers:
+        layout = replace(layout, linkedit_offset=_align(debug_offset + len(debug_data), SEGMENT_ALIGNMENT))
+    data_segment_index = 1 if is_dylib else 2
 
     rebase = bytearray()
     rebases = list(data_rebases)
@@ -256,23 +267,39 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
             target = struct.unpack_from("<Q", data, offset)[0]
             if not layout.image_base <= target < layout.image_base + layout.linkedit_offset:
                 raise ValueError("Mach-O rebased pointer must point inside text or data")
-            rebase.extend(b"\x22" + _uleb(offset) + b"\x51")  # __DATA segment is #2
+            rebase.extend(bytes((0x20 | data_segment_index,)) + _uleb(offset) + b"\x51")
         rebase.append(0)
 
     bind = bytearray()
     if symbols:
         bind.extend(b"\x11\x51")  # libSystem ordinal 1, pointer bindings
         for index, name in enumerate(symbols):
-            bind.extend(b"\x40" + name + b"\0\x72")
+            bind.extend(b"\x40" + name + bytes((0, 0x70 | data_segment_index)))
             bind.extend(_uleb(layout.got_offset - layout.data_offset + index * 8))
             bind.append(0x90)  # BIND_OPCODE_DO_BIND
         bind.append(0)
 
-    exports = _exports(layout.text_va + entry_offset)
+    definitions = [(b"_main", layout.text_va + entry_offset, 0),
+                   (b"_mh_execute_header", IMAGE_BASE, 0x10)]
+    if is_dylib:
+        if not isinstance(dylib_name, str) or not dylib_name or "\0" in dylib_name:
+            raise ValueError("Mach-O dylib install name must be nonempty")
+        definitions = []
+        seen = set()
+        for name, offset, size in native_exports:
+            encoded = _normalize_imports([name])[0]
+            if name in seen or offset < 0 or offset % 4 or size <= 0 or offset + size > len(text):
+                raise ValueError("invalid or duplicate Mach-O library export")
+            seen.add(name)
+            definitions.append((encoded, layout.text_va + offset, 0))
+        if not definitions:
+            raise ValueError("Mach-O library requires native exports")
+    exports = (export_trie([(name, value - layout.image_base) for name, value, _ in definitions])
+               if is_dylib else _exports(layout.text_va + entry_offset))
+    definition_count = len(definitions)
     strings = bytearray(b"\0")
     nlists = bytearray()
-    for name, value, desc in ((b"_main", layout.text_va + entry_offset, 0),
-                              (b"_mh_execute_header", IMAGE_BASE, 0x10)):
+    for name, value, desc in definitions:
         nlists.extend(struct.pack("<IBBHQ", len(strings), 0x0F, 1, desc, value))
         strings.extend(name + b"\0")
     for name in symbols:
@@ -294,7 +321,7 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
     linkedit.extend(nlists)
     indirect_off = layout.linkedit_offset + len(linkedit) if symbols else 0
     for index in range(len(symbols)):
-        linkedit.extend(struct.pack("<I", 2 + index))
+        linkedit.extend(struct.pack("<I", definition_count + index))
     stroff = layout.linkedit_offset + len(linkedit)
     linkedit.extend(strings)
     signature_off = _align(layout.linkedit_offset + len(linkedit), 16)
@@ -319,13 +346,13 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
                               layout.data_offset, 3),
                      _section("__got", "__DATA", layout.got_va, len(symbols) * 8,
                               layout.got_offset, 3, 6))),
-        _segment("__LINKEDIT", IMAGE_BASE + layout.linkedit_offset,
+        _segment("__LINKEDIT", layout.image_base + layout.linkedit_offset,
                  _align(linkedit_size, SEGMENT_ALIGNMENT), layout.linkedit_offset,
                  linkedit_size, 1),
         struct.pack("<12I", 0x80000022, 48, rebase_off, len(rebase), bind_off,
                     len(bind), 0, 0, 0, 0, export_off, len(exports)),
-        struct.pack("<6I", 2, 24, symoff, 2 + len(symbols), stroff, len(strings)),
-        struct.pack("<20I", 0x0B, 80, 0, 0, 0, 2, 2, len(symbols),
+        struct.pack("<6I", 2, 24, symoff, definition_count + len(symbols), stroff, len(strings)),
+        struct.pack("<20I", 0x0B, 80, 0, 0, 0, definition_count, definition_count, len(symbols),
                     0, 0, 0, 0, 0, 0, indirect_off, len(symbols), 0, 0, 0, 0),
         _string_command(0x0E, "/usr/lib/dyld"),
         _string_command(0x0C, "/usr/lib/libSystem.B.dylib", dylib=True),
@@ -335,9 +362,23 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
         struct.pack("<IIQQ", 0x80000028, 24, layout.text_offset + entry_offset, 0),
         struct.pack("<4I", 0x1D, 16, signature_off, signature_size),
     ]
+    # Preserve the original executable command order and byte parity when no
+    # optional output is requested. Dylibs have neither PAGEZERO nor LC_MAIN.
+    if is_dylib:
+        commands[1] = _segment("__TEXT", layout.image_base, layout.text_segment_size, 0,
+                              layout.text_segment_size, 5, (
+            _section("__text", "__TEXT", layout.text_va, len(text), layout.text_offset, 2, 0x80000400),
+            _section("__const", "__TEXT", layout.rodata_va, len(rodata), layout.rodata_offset, 3)))
+        commands = [c for c in commands if struct.unpack_from("<I", c)[0] not in (0x0E, 0x80000028)]
+        commands.pop(0)
+        commands.insert(-1, _string_command(0x0D, dylib_name, dylib=True))
+    if debug_headers:
+        commands.insert(2 if is_dylib else 3, _segment("__DWARF", layout.image_base + debug_offset,
+                                 layout.linkedit_offset - debug_offset, debug_offset,
+                                 layout.linkedit_offset - debug_offset, 1, debug_headers))
     load_commands = b"".join(commands)
-    header = struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 2, len(commands),
-                         len(load_commands), 0x0020008D, 0)
+    header = struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, 6 if is_dylib else 2, len(commands),
+                         len(load_commands), 0x8D if is_dylib else 0x0020008D, 0)
     if len(header) + len(load_commands) > layout.text_offset:
         raise ValueError("Mach-O load commands do not fit the reserved header page")
     image = bytearray(signature_off)
@@ -346,13 +387,19 @@ def build_macho_arm64(text: bytes, rodata: bytes, data: bytes, entry_offset: int
     image[layout.text_offset:layout.text_offset + len(text)] = text
     image[layout.rodata_offset:layout.rodata_offset + len(rodata)] = rodata
     image[layout.data_offset:layout.data_offset + len(data)] = data
+    image[debug_offset:debug_offset + len(debug_data)] = debug_data
     image[layout.linkedit_offset:signature_off] = linkedit
     # UUIDv8: SHA-256-derived content identity, with the UUID field zeroed in
     # the hash input. It is deterministic and covered by the final signature.
     uuid = bytearray(hashlib.sha256(image).digest()[:16])
     uuid[6] = (uuid[6] & 15) | 0x80
     uuid[8] = (uuid[8] & 63) | 0x80
-    uuid_offset = 32 + sum(len(c) for c in commands[:10]) + 8
+    uuid_offset = 32
+    for command in commands:
+        if struct.unpack_from("<I", command)[0] == 0x1B:
+            uuid_offset += 8
+            break
+        uuid_offset += len(command)
     image[uuid_offset:uuid_offset + 16] = uuid
-    image.extend(_signature(image, layout.text_segment_size))
+    image.extend(_signature(image, layout.text_segment_size, not is_dylib))
     return bytes(image)

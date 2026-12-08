@@ -13,11 +13,14 @@ from .arm64 import Arm64
 
 class Arm64Compat(Asm):
     def __init__(self):
+        super().__init__()
         self.native = Arm64()
         self.buf = self.native.buf
         self.labels = self.native.labels
         self.patches = self.native.patches
         self.debug_locations = []
+        self.debug_functions = []
+        self.arch = 'arm64'
         self._label_defs = []
         self._serial = 0
         self._before_call = None

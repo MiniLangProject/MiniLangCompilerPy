@@ -46,9 +46,11 @@ macOS ARM64. The default target remains `windows-x64`. The target defines
 select platform APIs by OS and inline instruction paths by architecture.
 Explicit `asm x64` in an active ARM64 source path is a compilation error.
 
-The output is an ordinary console executable, not an `.app` bundle. Ad-hoc
-signing is not Developer ID signing or notarization. Applications distributing
-binaries through macOS security controls need their normal distribution process.
+An ordinary output path produces a console executable. A path ending in `.app`
+produces `Contents/MacOS/<name>`, `Info.plist`, `PkgInfo` and a Resources
+directory. The embedded executable has the compiler's ad-hoc signature; the
+bundle itself still needs its normal distribution signing process. Ad-hoc
+signing is not Developer ID signing or notarization.
 The image records an ARM64 macOS 11.0 deployment baseline and no SDK version;
 this metadata is not evidence that every selected framework feature works on
 11.0. In particular, memory-only PKCS12 import needs macOS 15 or newer. Check
@@ -66,7 +68,13 @@ this metadata is not evidence that every selected framework feature works on
 | Floating point | Existing immediate/boxed float representation, native ARM floating operations, binary `f32`/`f64` fields and correctly preserved float roots. Darwin libc formats finite values, exponents, NaN and infinity. |
 | Functions and control flow | Default/named/variadic MiniLang arguments, first-class functions and externs, modules, errors, iterators and the shared Classic/Modern language constructs. |
 | Threads and tasks | Native pthread workers, independent TLS/root contexts, shared heap, native-call transitions, safepoints, joins and the existing `Thread`/task/async APIs. |
-| Native callbacks | Explicitly typed C callbacks into top-level MiniLang functions, including allocation/GC and nested reentry. A foreign pthread is temporarily registered with the collector. |
+| Native callbacks | Typed C callbacks into named functions or capturing closures with an explicit C userdata parameter, including allocation/GC, nested reentry and temporary collector attachment for foreign pthreads. |
+
+The optional `--gc-concurrent` mode now runs the existing SATB background
+collector on a Darwin pthread. It includes deletion barriers, snapshot retention
+on log overflow, frame budgets and lock profiling. The default remains the
+normal collector. Concurrent mode cannot be combined with `--heap-shrink`.
+See [MACOS_CONCURRENT_GC.md](MACOS_CONCURRENT_GC.md) for its lifecycle and tests.
 
 Heap options such as `--heap-reserve`, `--heap-commit`, `--heap-grow`,
 `--heap-shrink` and `--gc-limit` apply to this target. Existing call profiling and
@@ -115,11 +123,19 @@ Darwin API taking `wchar_t*`. MiniLang integers retain their signed 61-bit value
 range. Declaring a C `i64` or `u64` does not add arbitrary 64-bit integer
 arithmetic to the language; use byte buffers for wider numeric payloads.
 
-C aggregate-by-value calls, general C++ ABI calls and variadic callbacks are
-not implemented. Extern structs can describe out storage; binary structs
-passed by pointer retain their explicit layout. The media provider uses
-Foundation `NSInvocation` for APIs returning or accepting `CMTime`, `CGSize`
-and `CGRect`, avoiding an incorrect scalar declaration of those structures.
+C `extern struct` parameters and results now support natural by-value layouts,
+including nested structures, homogeneous floating aggregates, small integer
+register aggregates, stack copies and large indirect results through `x8`.
+First-class extern functions and omitted trailing `out` parameters use the same
+marshalling. Fixed scalar native function pointers can be called explicitly with
+`nativeCall(pointer, "c:ptr,i32->i32", context, value)`.
+
+General C++ object/exception ABI, unions, bit fields, fixed-array members,
+custom packed/aligned aggregate layouts and variadic callbacks are not inferred
+from an ordinary extern declaration. Those interfaces require an explicit
+pointer/buffer contract or a C wrapper. The media provider retains its existing
+public `NSInvocation` bridge for CMTime/CGSize/CGRect. See
+[MACOS_FFI.md](MACOS_FFI.md) for exact supported cases and ownership rules.
 
 ### Lossless native pointers
 
@@ -160,8 +176,15 @@ callback = nativeCallback(compareNative, "c:ptr,ptr->i32")
 The signature is a compile-time string; arity must match a top-level function.
 Scalar integer, bool, pointer, `f32` and double arguments/returns are supported,
 as is a void result. Callback code is immutable A64 text. It does not allocate
-an executable heap trampoline. Arbitrary capturing MiniLang closures and
-Objective-C Blocks are not implicitly converted to C function pointers.
+an executable heap trampoline.
+
+For C APIs with userdata, `nativeCallbackWithContext(closure, signature, slot)`
+returns `[callbackPointer, contextOwner]`. The closure receives the native
+arguments other than the selected userdata slot. Keep `contextOwner` reachable
+until the C API has unregistered the callback and all calls have returned.
+Instances keep independent captures without a finite trampoline pool. C APIs
+without userdata still use a statically named callback. The Network provider
+uses a separate Blocks implementation with native copy/dispose ownership.
 Returning a value incompatible with the declared C result terminates with a
 clear diagnostic instead of returning corrupted native register contents.
 
@@ -178,17 +201,23 @@ The full module and limitation matrix is in [std/MACOS.md](../std/MACOS.md).
 | Threads and concurrent collections | pthread mutexes/conditions, relative timed waits, locks/events/semaphores, existing shared-value and container code. |
 | Math, memory, encodings and compression | libSystem math and memory calls, plus portable MiniLang byte/SIMD fallbacks where old source selected x64 inline assembly. |
 | Crypto | Public CommonCrypto and Security APIs, plus MiniLang X25519 and GCM/GHASH components; no bundled OpenSSL or private Apple crypto entry points. |
-| TLS on an already connected socket | SecureTransport with certificate/hostname verification, optional custom roots, pins and client/server identities. **TLS 1.2 only.** An unchanged default minimum of TLS 1.3 fails explicitly; applications must intentionally request 1.2 for this provider. |
+| TLS on an already connected socket | SecureTransport with certificate/hostname verification, custom roots, pins and identities. **TLS 1.2 only.** Applications must explicitly request 1.2 for this socket provider. |
+| Owned TLS connections/listeners | `std.tls.dial`, `listen` and `Listener.accept` use Network.framework with default TLS 1.3, SNI, trust/pins, asynchronous Blocks, timeouts, cancellation and explicit native ownership. |
+| Application/windows | `std.macos.application` supplies AppKit initialization, windows, content views, event pumping, Quit and cleanup on the main thread. |
 | Audio/video | AVFoundation, Foundation and Objective-C; video attaches an owned player layer to a caller-supplied native `NSView`. |
 | MIDI | AudioToolbox MusicSequence/MusicPlayer and its synthesizer graph, with native Float32 gain control, playback position/rate and track loops. |
 
-TLS 1.3 through Apple's Network framework needs a new connection API; that
-framework does not transparently replace the existing socket ownership contract.
-This branch therefore does **not** claim complete TLS feature parity. Media
-requires an appropriate main-thread/run-loop context and a native view for video.
-It does not create an AppKit application or a replacement for MiniPixels' window
-backend. Framework resources follow their existing explicit `close` lifecycle.
-See the provider guide for supported inputs and requirements.
+The Network provider creates its own transport connection. It never silently
+reconnects a caller-owned socket or downgrades a TLS 1.3 request. See
+[MACOS_TLS13.md](MACOS_TLS13.md) for the client/listener APIs and native
+certificate/interoperability gate.
+
+Media can attach to `std.macos.application.contentView(window)` and use the
+provided event loop. This supplies a native window and application context; a
+separate MiniPixels rendering-backend port is not part of these two compiler
+repositories. Framework resources retain their explicit `close` lifecycle.
+The [AppKit guide](../std/macos/README.md) includes an executable window/video
+demonstration.
 
 ## Compiler implementation and current target limits
 
@@ -202,17 +231,46 @@ Read [MACOS_RUNTIME_ABI.md](MACOS_RUNTIME_ABI.md) before changing register
 mapping, flag semantics, stack tracking, TLS, root publication or atomic code.
 Python and self-hosted implementations have matching bridge-byte probes.
 
-Still rejected for `macos-arm64`:
+## Output, diagnostics and build tools
 
-- Shared-library/object output and the object pipeline.
-- Native incremental function caches, packing and compression of executables.
-- Debugger/PDB output, assembly listings and label dumps.
-- A GUI subsystem flag and active x64 inline assembly.
-- The Windows-only `--gc-concurrent` background SATB mode. Normal shared-heap
-  collection, safepoints and the synchronous `gc_collect_async` fallback work.
+- **Applications:** use an output such as `build/Hello.app`. `--subsystem gui`
+  is accepted; application initialization is explicit through
+  `std.macos.application`, not a side effect of a compiler flag.
+- **DWARF:** `--debug-info` embeds source lines, function names and ARM64 frame
+  information in `__DWARF`. This currently requires monolithic program output.
+  Actual LLDB source stepping/unwinding remains a native acceptance check.
+- **Listings:** `--asm`, `--asm-out`, `--asm-cols`, `--asm-data` and
+  `--dump-labels` describe the final relocated A64 image. Listings contain
+  addresses, bytes and `.inst` instruction words; they are not an x86 listing
+  or a mnemonic disassembler.
+- **Function caches:** `--incremental-cache DIR` supports native A64 fragments,
+  native fixups and the assembler label serial. Cache identity covers codegen
+  configuration; malformed entries are discarded and rebuilt.
+- **Object pipeline:** `--object-pipeline`, `--object-emit-only` and
+  `--link-obj-dir DIR` emit/link real relocatable ARM64 MLO sections. Both
+  compilers read each other's objects; the self-hosted compiler emits bounded
+  function batches. Python retains whole-program code generation before
+  partitioning. See [MACOS_OBJECTS.md](MACOS_OBJECTS.md) for the file/ABI contract.
+- **Dylibs:** `--emit library` creates a signed `MH_DYLIB`, `LC_ID_DYLIB`, export
+  trie and native ARM64 C exports. This preserves the existing runtime-free
+  library subset shared by the other targets: top-level functions with up to
+  six required `i64` parameters, an `i64` result and a single expression using
+  parameters/literals/unary minus/`+`/`-`/`*`. Exporting managed MiniLang heaps,
+  classes, closures or GC threads from an unloadable dylib is not implemented.
 
-Ordinary console programs may call Apple frameworks explicitly. These limits
-are target tooling/output limits, separate from the managed language features.
+Example application with debug and diagnostics:
+
+```sh
+python3 mlc_win64.py examples/macos_window.ml build/Hello.app \
+  --target macos-arm64 -I . --subsystem gui --debug-info \
+  --asm --dump-labels build/Hello.labels
+```
+
+Windows PDB/PE diagnostics and active x64 inline assembly remain inappropriate
+for this target and are diagnosed. Self-unpacking Mach-O executables are not
+implemented: the current PE/ELF loaders rewrite executable pages and cannot
+simply be reused under the signed Mach-O mapping contract. No runtime JIT or
+unsigned-executable-memory entitlement is silently added.
 
 ### Building the MiniLang compiler itself
 
@@ -224,9 +282,11 @@ python3 ../MiniLangCompilerPy/mlc_win64.py mlc_win64.ml build/mlc_macos_arm64 \
   --heap-shrink --heap-shrink-min 16m --gc-limit 1536m
 ```
 
-This cross-build has completed, and its `--version` command has executed under
-ARM64 emulation. The current monolithic compiler image is about **351 MiB**;
-code-size and compilation-throughput tuning remain development work. Small
+The complete updated compiler cross-build completed at **380,717,472 bytes**
+(about **363 MiB**), and its `--version` command executed successfully under
+ARM64 emulation. Every signed code page was independently verified; the exact
+hash and test scope are in [MACOS_VALIDATION.md](MACOS_VALIDATION.md).
+Code-size and compilation-throughput tuning remain development work. Small
 MiniLang programs do not include the compiler implementation. The full image
 also exercises logical calls beyond the direct ARM64 branch range.
 
@@ -248,6 +308,16 @@ python3 tests/test_macos_managed.py
 python3 tests/test_darwin_callbacks.py
 python3 tests/test_darwin_scalars.py
 python3 tests/test_macos_std.py
+python3 tests/test_darwin_indirect.py
+python3 tests/test_darwin_aggregate.py
+python3 tests/test_darwin_context_callbacks.py
+python3 tests/test_macos_gc.py
+python3 tests/test_macos_network_tls.py
+python3 tests/test_macos_application.py
+python3 tests/test_macos_tooling.py
+python3 tests/test_macos_objects.py
+python3 tests/test_macos_ffi_cache.py
+python3 tests/test_macos_tls_cleanup.py
 ```
 
 Set `MINILANG_MACOS_ML_COMPILER` to a current executable built from the companion
@@ -265,14 +335,23 @@ native synchronization; it does not prove real hardware memory ordering.
 On an Apple-Silicon Mac, run the stdlib-only acceptance runner:
 
 ```sh
-python3 tests/run_macos_native.py --compiler ./mlc
+python3 tests/run_macos_native.py --compiler ./mlc --extended --ffi --tooling
+# Requires a graphical login session:
+python3 tests/run_macos_native.py --compiler ./mlc --appkit
+# Exercise independently relinked MLO output:
+python3 tests/run_macos_native.py --compiler ./mlc --object-pipeline
+# Native TLS 1.3, macOS 15+ identity/pin fixtures:
+python3 tests/run_macos_tls13_native.py --compiler ./mlc
 ```
 
 It builds in a temporary directory, verifies the ad-hoc signatures with the
 system `codesign` tool and executes language, heap, FFI, thread and selected std
 fixtures. It refuses to report success on a non-Darwin/non-ARM64 host. Use
-`--extended` for the larger existing crypto/concurrency cases. Framework/media
-and TLS certificate/transport cases still need the additional gates in
+`--extended` for larger crypto/concurrency/FFI cases and `--tooling` for actual
+dyld library loading, app-executable execution and cache replay. Use
+`--self-rebuild-source /path/to/MiniLangCompilerML/mlc_win64.ml` for three native
+compiler generations, including stage-2/stage-3 byte equality. Visible/media
+and additional TLS certificate/transport cases use the gates described in
 [std/MACOS.md](../std/MACOS.md). The compiler self-rebuild gate is described in
 [MACOS_VALIDATION.md](MACOS_VALIDATION.md). No native success is recorded until
 those commands have actually run on the intended Mac.

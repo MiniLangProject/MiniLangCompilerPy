@@ -105,6 +105,16 @@ end function
 // Arrays/dictionaries created here borrow their entries. Callers keep the CF
 // objects alive through the native operation and release them individually.
 function array(values) return _arrayCreate(0, _pointers(values), len(values), 0) end function
+
+// For native objects that keep the array beyond the current call, retain each
+// CF entry as well as the array itself. kCFTypeArrayCallBacks is an exported
+// STRUCT: dlsym supplies its address; unlike pointer constants, do not readPtr.
+function retainingArray(values)
+  callbacks = lookupSymbol(CORE_FOUNDATION, "kCFTypeArrayCallBacks")
+  if callbacks == 0 then return 0 end if
+  return _arrayCreate(0, _pointers(values), len(values), callbacks)
+end function
+
 function dictionary(keys, values)
   if len(keys) != len(values) then return 0 end if
   return _dictionaryCreate(0, _pointers(keys), _pointers(values), len(keys), 0, 0)

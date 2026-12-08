@@ -2,7 +2,7 @@
 
 The `macos-arm64` target selects native Darwin implementations. The emitted
 program uses Apple's installed `libSystem`, Security, CoreFoundation,
-AVFoundation, AudioToolbox and Objective-C runtime. It does not need Homebrew, OpenSSL,
+AVFoundation, AudioToolbox, Network, AppKit and Objective-C runtime. It does not need Homebrew, OpenSSL,
 GStreamer, an SDL library, a compiler-supplied helper dylib, or a C compiler at
 runtime. A module only requires the system frameworks used by its provider.
 
@@ -133,10 +133,23 @@ certificate-array references remain alive until session close. A required
 client certificate is verified by SecureTransport against the system trust
 store.
 
-TLS 1.3 with Apple's modern stack needs a separate connection API based on
-Network.framework, including its endpoint/lifecycle and Blocks contracts. That
-is not implemented by pretending that a new connection is the caller's existing
-socket.
+## TLS 1.3 with owned transport
+
+`std.tls.dial(host, port, options, timeout)` creates an owned Network.framework
+connection. `std.tls.listen(port, serverOptions, timeout)` creates an owned
+listener, and `listener.accept(timeout)` returns the same public Stream type.
+The default minimum is TLS 1.3; SNI, system trust, custom roots, leaf pins and
+server identities use the shared options and Security validation. The provider
+uses real Objective-C Blocks with explicit native copy/dispose contexts,
+operation leases, bounded listener queues, timeout cancellation and independent
+ownership for accepted streams.
+
+Use these entry points for TLS 1.3. Network.framework does not transparently
+adopt the socket passed to `tls.connect`; that existing API retains its TLS 1.2
+contract. No implicit reconnect or downgrade is performed. The memory-only
+PKCS12 and pin requirements described above still apply. The complete contract,
+examples, timeout behavior and nine-case native loopback runner are in
+[MACOS_TLS13.md](../docs/MACOS_TLS13.md).
 
 ## Audio and video
 
@@ -171,7 +184,7 @@ test double does not establish Apple's synthesizer behavior.
 Operations require the macOS main thread. A visible player attaches to an
 existing valid `NSView*`, owns one AVPlayerLayer sublayer, and keeps the view
 alive until detachment/close. It does not own the application's window. The
-caller still supplies the Cocoa window and event loop. `pollEvent()` services
+caller can use `std.macos.application` for the Cocoa window and event loop. `pollEvent()` services
 the main run loop without waiting and reports observed status, format and error
 transitions through a bounded 32-event queue. The oldest queued event is dropped
 on overflow; polling is not an exhaustive recording of every native transition.
@@ -188,6 +201,20 @@ opaque `pointer` value, and CF pointer vectors use nativePointerRead/Write.
 Media close releases native objects and removes the owned layer. Retain/release,
 autorelease pools, typed selector calls and real framework behavior remain part
 of the native Mac gate.
+
+## Native application and window context
+
+`std.macos.application` initializes AppKit on the process main thread, creates
+owned NSWindow instances and exposes their content views. `pumpEvents()` has an
+explicit event count and initial wait bound; `run()` returns after Quit or the
+last window closes. Actual delegate close notifications update managed state;
+window release is deferred until the enclosing native callback/send returns.
+`shutdown()` releases owned instances and allows later reinitialization.
+
+The included `examples/macos_window.ml` opens a window without any media file.
+An optional video path attaches `std.video` to the same content view. A graphical
+macOS login session is required. See [the AppKit guide](macos/README.md) for
+ownership, main-thread guards, API details and native acceptance.
 
 ## Tests and native acceptance gates
 
@@ -223,6 +250,10 @@ tests. The portable Linux fixtures do not call
 libSystem or Apple frameworks; they cannot validate dyld, code signing,
 framework availability, a real Darwin kernel, real concurrency or playback.
 
+The new dedicated gates also cover Network.framework TLS 1.3, AppKit windows,
+C aggregate/capturing callback ABI, background SATB, dylib loading and native
+compiler self-rebuild. They are prepared scripts, not recorded native passes.
+
 Before a release, a real Apple Silicon Mac must exercise:
 
 1. File and directory operations with Unicode names, durable writes, destination
@@ -234,7 +265,7 @@ Before a release, a real Apple Silicon Mac must exercise:
 4. CommonCrypto/Security known-answer vectors, P-256 verification, random bytes
    and crypto failure cleanup through the actual native ABI.
 5. TLS 1.2 client/server with valid, wrong-host, untrusted, expired and pinned
-   certificates; rejected TLS 1.3; handshake failure, TLS close_notify,
+   certificates; explicit TLS 1.3 rejection by this socket API; handshake failure, TLS close_notify,
    truncated transport, mutual TLS and memory-only PKCS12 import.
 6. AVFoundation audio/video on the main thread: attach/resize, seek, pause,
    rate, volume/mute, loop, EOS, invalid assets, close and native object lifetime;

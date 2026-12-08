@@ -307,7 +307,7 @@ end function
 function attach(state, windowHandle)
   if state is midi.MidiState then state.errorMessage = "MIDI playback has no video layer"; return 0 end if
   if not _valid(state) then return 0 end if
-  if typeof(windowHandle) != "int" or windowHandle == 0 then return _fail(state, "video target must be an NSView pointer") end if
+  if (typeof(windowHandle) != "int" and typeof(windowHandle) != "pointer") or windowHandle == 0 then return _fail(state, "video target must be an NSView pointer") end if
   pool = _pool()
   signature = _object1(windowHandle, _selector("methodSignatureForSelector:"), _selector("setWantsLayer:"))
   if signature == 0 then _drain(pool); return _fail(state, "video target must be an NSView") end if

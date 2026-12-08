@@ -139,8 +139,12 @@ def build_dwarf(asm: Any, text_address: int) -> tuple[dict[str, bytes],
     # registers and one fixed-size local frame.  This makes source backtraces
     # reliable even though the generated functions do not use RBP frames.
     cie_body = bytearray(struct.pack('<I', 0xffffffff) + b'\x01\0')
-    cie_body += _uleb(1) + _sleb(-8) + b'\x10'
-    cie_body += b'\x0c\x07\x08\x90\x01'  # CFA=rsp+8; return address at CFA-8
+    arm64 = getattr(asm, 'arch', '') == 'arm64'
+    cie_body += _uleb(1) + _sleb(-8) + bytes((30 if arm64 else 16,))
+    cie_body += (b'\x0c\x04\x08\x9e\x01\x14\x04\x00' if arm64
+                 else b'\x0c\x07\x08\x90\x01')
+    # ARM uses the private logical stack x4. Recover the caller's x4 as CFA;
+    # the saved continuation is at CFA-8 and is exposed as return register x30.
     cie_body += b'\0' * ((-len(cie_body) - 4) % 4)
     cie = bytearray(_unit(bytes(cie_body)))
     frames = bytearray(cie)
@@ -149,6 +153,9 @@ def build_dwarf(asm: Any, text_address: int) -> tuple[dict[str, bytes],
             continue
         instructions = b'\x04' + struct.pack('<I', prologue_end - start)
         instructions += b'\x0e' + _uleb(frame_size + 48)  # CFA after five pushes
+        if arm64:
+            for reg, slot in ((3, 2), (12, 3), (13, 4), (14, 5), (15, 6)):
+                instructions += bytes((0x80 | reg, slot))
         fde_body = struct.pack('<IQQ', 0, text_address + start, end - start) + instructions
         fde_body += b'\0' * ((-len(fde_body) - 4) % 4)
         frames += _unit(fde_body)

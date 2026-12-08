@@ -200,7 +200,14 @@ function _verifyPeer(context, serverName, verifyPeer, pin, caFile)
   trustOut = bytes(8, 0)
   if _copyTrust(context, trustOut) != 0 then return _fail("verify", "peer trust is unavailable") end if
   trust = cf.readPtr(nativeBytesPtr(trustOut))
+  return _verifyTrust(trust, serverName, verifyPeer, pin, caFile)
+end function
+
+// Takes ownership of one retained SecTrustRef. Network.framework shares the
+// same certificate/hostname/pin policy without adopting an existing socket.
+function _verifyTrust(trust, serverName, verifyPeer, pin, caFile)
   if trust == 0 then return _fail("verify", "peer supplied no certificate chain") end if
+  if not verifyPeer then cf.release(trust); return true end if
   hostname = cf.string(serverName)
   if hostname == 0 then cf.release(trust); return _fail("verify", "hostname allocation failed") end if
   policy = _policySSL(true, hostname)
@@ -245,7 +252,7 @@ function _verifyPeer(context, serverName, verifyPeer, pin, caFile)
       if ok then ok = _trustAnchors(trust, anchorArray) == 0 and _trustAnchorsOnly(trust, true) == 0 end if
     end if
   else if ok and typeof(caFile) == "string" then
-    anchors = _loadAnchors(caFile)
+    anchors = try(_loadAnchors(caFile))
     if typeof(anchors) == "error" then cf.release(trust); return anchors end if
     anchorArray = cf.array(anchors)
     ok = anchorArray != 0
@@ -271,13 +278,13 @@ function openClient(socket, options)
   if _setDomain(state.context, options.serverName, len(bytes(options.serverName))) != 0 or _setOption(state.context, 0, true) != 0 then closeStream(state); return _fail("connect", "SNI or server-auth configuration failed") end if
   status = _handshake(state.context)
   if status == SSL_AUTH_COMPLETED then
-    verified = _verifyPeer(state.context, options.serverName, options.verifyPeer, options.sha256Pin, options.caFile)
+    verified = try(_verifyPeer(state.context, options.serverName, options.verifyPeer, options.sha256Pin, options.caFile))
     if typeof(verified) == "error" then closeStream(state); return verified end if
     status = _handshake(state.context)
   end if
   if status != 0 then closeStream(state); return _fail("connect", "handshake failed, OSStatus " + status) end if
   // Also verify resumed sessions; never assume that the auth-break occurred.
-  verified = _verifyPeer(state.context, options.serverName, options.verifyPeer, options.sha256Pin, options.caFile)
+  verified = try(_verifyPeer(state.context, options.serverName, options.verifyPeer, options.sha256Pin, options.caFile))
   if typeof(verified) == "error" then closeStream(state); return verified end if
   return state
 end function
@@ -346,7 +353,7 @@ function openServer(socket, options)
   if not _supportsVersion(options.minimumVersion) then return _fail("accept", "SecureTransport supports TLS 1.2 only; requested TLS 1.3 cannot be provided") end if
   identity = _serverIdentity(options.certificateReference, options.privateKeyReference)
   if typeof(identity) == "error" then return identity end if
-  state = _new(socket, 0)
+  state = try(_new(socket, 0))
   if typeof(state) == "error" then cf.release(identity[1]); cf.release(identity[0]); return state end if
   state.identityItems = identity[0]
   state.certificateArray = identity[1]

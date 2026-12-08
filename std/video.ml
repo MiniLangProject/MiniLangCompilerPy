@@ -442,7 +442,11 @@ struct Player
   /// @param windowHandle Non-zero platform handle owned by the GUI.
   function attach(windowHandle)
     if this.closed then return _error("player is closed") end if
+#if TARGET_OS == "macos"
+    if (typeof(windowHandle) != "int" and typeof(windowHandle) != "pointer") or windowHandle == 0 then return _error("window handle must be a non-zero native pointer") end if
+#else
     if typeof(windowHandle) != "int" or windowHandle == 0 then return _error("window handle must be a non-zero int") end if
+#endif
     if _videoAttach(this.handle, windowHandle) == 0 then return this._lastError("attach") end if
     return true
   end function

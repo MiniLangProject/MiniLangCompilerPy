@@ -23,6 +23,19 @@ class EmulationFailure(AssertionError):
     """The image or executed program violates the independent test contract."""
 
 
+class NativeResult(int):
+    """Exact additional C result registers after the usual volatile poisoning.
+
+    Aggregate-return tests specify x1 or v0..v3 independently of the compiler's
+    ABI planner. FP register entries are raw low 64-bit patterns, including f32.
+    """
+    def __new__(cls, value=0, *, gpr=None, fp_bits=None):
+        result = int.__new__(cls, value)
+        result.gpr = dict(gpr or {})
+        result.fp_bits = dict(fp_bits or {})
+        return result
+
+
 @dataclass(frozen=True)
 class Segment:
     name: str
@@ -834,6 +847,15 @@ def run_macho(image: bytes, *, slide: int | None = None,
     def complete_native(result, floating):
         poison_volatile()
         machine.reg_write(registers[0], int(result) & ((1 << 64) - 1))
+        if isinstance(result, NativeResult):
+            for index, value in result.gpr.items():
+                if index not in (0, 1):
+                    raise EmulationFailure('invalid C aggregate integer result register')
+                machine.reg_write(registers[index], value & ((1 << 64) - 1))
+            for index, value in result.fp_bits.items():
+                if index not in range(4):
+                    raise EmulationFailure('invalid C HFA result register')
+                machine.reg_write(r.UC_ARM64_REG_D0 + index, value & ((1 << 64) - 1))
         if floating is not None:
             machine.reg_write(r.UC_ARM64_REG_D0, struct.unpack("<Q", struct.pack("<d", floating))[0])
 

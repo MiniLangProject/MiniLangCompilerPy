@@ -1,4 +1,4 @@
-"""Optional Windows snapshot-at-the-beginning collector and deletion log.
+"""Optional Windows/Darwin snapshot-at-the-beginning collector and deletion log.
 
 The persistent native worker never enters managed application code. Keep helper
 emission order, register preservation and data layout identical to the ML port.
@@ -26,7 +26,7 @@ class CodegenConcurrentGC:
                 self.data.add_u64(name, 0)
         if 'gc_concurrent_context' not in self.data.labels:
             self.data.pad_align(8)
-            self.data.add_bytes('gc_concurrent_context', bytes(216))
+            self.data.add_bytes('gc_concurrent_context', bytes(224 if self.heap_config.get('gc_lock_profile') else 216))
         if 'gc_free_bins' not in self.data.labels:
             self.data.pad_align(8)
             self.data.add_bytes('gc_free_bins', bytes(512))
@@ -1104,7 +1104,7 @@ class CodegenConcurrentGC:
         a.mov_rax_rip_qword("gc_concurrent_go")
         a.mov_r64_r64("rcx", "rax")
         a.mov_r32_imm32("edx", -1)
-        a.mov_rax_rip_qword("iat_WaitForSingleObject")
+        a.mov_rax_rip_qword("iat_DarwinGCWait" if self.target == 'macos-arm64' else "iat_WaitForSingleObject")
         a.call_rax()
         if self.heap_config.get('gc_frame_requested'):
             a.call("fn_gc_frame_gate")
@@ -1138,7 +1138,7 @@ class CodegenConcurrentGC:
         a.mov_rax_rip_qword("gc_frame_go")
         a.mov_r64_r64("rcx", "rax")
         a.mov_r32_imm32("edx", -1)
-        a.mov_rax_rip_qword("iat_WaitForSingleObject")
+        a.mov_rax_rip_qword("iat_DarwinGCWait" if self.target == 'macos-arm64' else "iat_WaitForSingleObject")
         a.call_rax()
         a.jmp("gc_frame_gate_again")
         a.mark("gc_frame_gate_done")
@@ -1179,7 +1179,7 @@ class CodegenConcurrentGC:
         a.mov_rax_rip_qword("gc_concurrent_handle")
         a.test_r64_r64("rax", "rax")
         a.jcc("ne", "gc_request_ready")
-        # Both events are private unnamed Win32 handles.
+        # Private unnamed events; Darwin supplies mutex/condition equivalents.
         event_names = ["gc_concurrent_go", "gc_concurrent_done"]
         if self.heap_config.get('gc_frame_requested'):
             event_names.append("gc_frame_go")
@@ -1286,7 +1286,7 @@ class CodegenConcurrentGC:
         a.mov_rax_rip_qword("gc_concurrent_done")
         a.mov_r64_r64("rcx", "rax")
         a.mov_r32_imm32("edx", 10)
-        a.mov_rax_rip_qword("iat_WaitForSingleObject")
+        a.mov_rax_rip_qword("iat_DarwinGCWait" if self.target == 'macos-arm64' else "iat_WaitForSingleObject")
         a.call_rax()
         a.jmp("gc_collect_wait")
         a.mark("gc_collect_restore")

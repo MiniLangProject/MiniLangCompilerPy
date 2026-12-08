@@ -72,7 +72,10 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
         native_base = stack_count * 8
         xmm_save_base = native_base + len(params) * 8
         loader_handle_offset = xmm_save_base + 10 * 16
-        frame_min = loader_handle_offset + 8
+        from .darwin_abi import aggregate_layout
+        aggregate_return = cg.target == "macos-arm64" and aggregate_layout(sig.get("ret_ty"), getattr(cg, "extern_structs", {}))
+        result_pointer_offset = loader_handle_offset + 8
+        frame_min = result_pointer_offset + (8 if aggregate_return else 0)
         # Two pushes retain entry's 8-mod-16 alignment. A frame congruent to 8
         # leaves RSP 16-byte aligned at the SysV call site.
         frame = ((frame_min + 7) // 16) * 16 + 8
@@ -84,6 +87,9 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
             a.sub_rsp_imm8(frame)
         else:
             a.sub_rsp_imm32(frame)
+
+        if aggregate_return:
+            a.mov_membase_disp_r64("rsp", result_pointer_offset, "r10")
 
         for index, param in enumerate(params):
             destination = native_base + index * 8
@@ -158,6 +164,8 @@ def emit_extern_thunks(cg: Any, *, eager: bool = False) -> None:
                 a.mov_membase_disp_r64('rsp', int(destination) * 8, 'rax')
         a.mov_r32_imm32('eax', xmm_index)
         if cg.target == 'macos-arm64':
+            if aggregate_return:
+                a.mov_r64_membase_disp('r10', 'rsp', result_pointer_offset)
             a.call('__darwin_extern_' + suffix)
         else:
             a.call_rip_qword(loader_label)

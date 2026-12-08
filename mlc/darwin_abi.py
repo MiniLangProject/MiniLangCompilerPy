@@ -20,7 +20,10 @@ def physical_type(param):
         return ('s' if ty[0] == 'i' else 'u') + str(int(ty[1:]) // 8)
     if ty == 'bool':
         return 'u1'
-    return 'g8'
+    if ty in ('int', 'i64', 'u64', 'ptr', 'pointer', 'cstr', 'cstring', 'wstr', 'wstring', 'bytes', 'buffer', 'bytebuffer'):
+        return 'g8'
+    raw = param.get('ty', '') if isinstance(param, dict) else str(param)
+    return 'a' + extern_library_label_token(raw)
 
 
 def signature_key(sig):
@@ -34,3 +37,33 @@ def iat_label(library, symbol, sig):
     # The symbol's byte count keeps names containing the separator unambiguous.
     return ('iat_' + extern_library_label_token(library) + '_'
             + str(len(symbol.encode('utf-8'))) + '_' + symbol + '__' + signature_key(sig))
+
+
+def aggregate_layout(param, layouts):
+    if isinstance(param, dict):
+        if param.get('out'):
+            return None
+        ty = str(param.get('ty', ''))
+    else:
+        ty = str(param)
+    layout = (layouts or {}).get(ty)
+    return layout if isinstance(layout, dict) and not layout.get('binary') else None
+
+
+def hfa_fields(layout, layouts):
+    """Return homogeneous scalar FP members after recursively flattening structs."""
+    fields = []
+    for ty, offset in zip(layout.get('types', []), layout.get('offsets', [])):
+        nested = aggregate_layout(ty, layouts)
+        if nested:
+            members = hfa_fields(nested, layouts)
+            if not members:
+                return []
+            fields.extend((width, offset + nested_offset) for width, nested_offset in members)
+        elif ty.lower() in ('double', 'f64', 'f32'):
+            fields.append((4 if ty.lower() == 'f32' else 8, offset))
+        else:
+            return []
+    if not 1 <= len(fields) <= 4 or any(width != fields[0][0] for width, _ in fields):
+        return []
+    return fields

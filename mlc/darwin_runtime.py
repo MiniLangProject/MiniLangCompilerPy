@@ -10,6 +10,7 @@ from __future__ import annotations
 from . import linux_runtime
 from .sysv_runtime import _extern_param_type
 from .macho import plan_macho_arm64, build_macho_arm64
+from . import darwin_gc
 
 # Stable ordering is part of deterministic output and the self-host parity gate.
 IMPORTS = (
@@ -18,7 +19,7 @@ IMPORTS = (
     'exit', '__error', 'signal', 'memset', 'pthread_create', 'pthread_join',
     'dlopen', 'dlsym', 'dlclose', 'pthread_key_create', 'pthread_getspecific',
     'pthread_setspecific', 'calloc', 'free', 'snprintf',
-)
+) + darwin_gc.IMPORTS
 SYSV_REGS = (7, 6, 2, 1, 8, 9)
 
 
@@ -58,7 +59,7 @@ def _type_info(param):
     return ty, 8, ty in ('int', 'i64')
 
 
-def argument_plan(params, variadic_fixed=-1):
+def argument_plan(params, variadic_fixed=-1, layouts=None):
     """Return virtual SysV sources and exact Apple ARM64 C destinations.
 
     Stack parameters in the Apple ABI occupy their natural size, unlike generic
@@ -68,7 +69,11 @@ def argument_plan(params, variadic_fixed=-1):
     si = sf = ss = di = df = ds = 0
     result = []
     for index, param in enumerate(params):
+        from .darwin_abi import aggregate_layout, hfa_fields
+        layout = aggregate_layout(param, layouts)
         ty, width, signed = _type_info(param)
+        if layout:
+            ty, width, signed = 'aggregate', layout['size'], False
         floating = ty in ('double', 'f32')
         if floating and sf < 8:
             source = ('fp', sf)
@@ -80,7 +85,36 @@ def argument_plan(params, variadic_fixed=-1):
             source = ('stack', ss)
             ss += 8
         variadic = variadic_fixed >= 0 and index >= variadic_fixed
-        if not variadic and floating and df < 8:
+        if layout:
+            members = hfa_fields(layout, layouts)
+            words = (width + 7) // 8
+            if members and not variadic and df + len(members) <= 8:
+                dest = ('hfa', (df, members))
+                df += len(members)
+            elif members and not variadic:
+                df = 8
+                ds = _align(ds, layout['align'])
+                dest = ('stack_aggregate', ds)
+                ds += width
+            elif not members and width > 16:
+                ty, width = 'aggregate_indirect', 8
+                if not variadic and di < 8:
+                    dest = ('reg', di)
+                    di += 1
+                else:
+                    ds = _align(ds, 8)
+                    dest = ('stack', ds)
+                    ds += 8
+            elif not variadic and di + words <= 8:
+                dest = ('gpr_aggregate', (di, words))
+                di += words
+            else:
+                if not variadic:
+                    di = 8
+                ds = _align(ds, 8 if variadic else layout['align'])
+                dest = ('stack_aggregate', ds)
+                ds += _align(width, 8) if variadic else width
+        elif not variadic and floating and df < 8:
             dest = ('fp', df)
             df += 1
         elif not variadic and not floating and di < 8:
@@ -96,7 +130,8 @@ def argument_plan(params, variadic_fixed=-1):
 
 
 def emit_c_bridge(cg, label, symbol, params, ret='i64', *,
-                  variadic_fixed=-1, loader_label=None, errno_result=False):
+                  variadic_fixed=-1, loader_label=None, errno_result=False, indirect=False,
+                  layouts=None):
     """Translate the private SysV-shaped logical frame into Apple's C ABI.
 
     All logical registers and vector roots survive calls except the declared
@@ -104,7 +139,9 @@ def emit_c_bridge(cg, label, symbol, params, ret='i64', *,
     frame. Actual C callbacks can therefore unwind to a valid native frame.
     """
     a, n = cg.asm, cg.asm.native
-    plan, outgoing = argument_plan(params, variadic_fixed)
+    from .darwin_abi import aggregate_layout, hfa_fields
+    ret_layout = aggregate_layout(ret, layouts)
+    plan, outgoing = argument_plan(params, variadic_fixed, layouts)
     saved_regs = outgoing
     saved_vectors = _align(saved_regs + 16 * 8, 16)
     saved_flags = saved_vectors + 32 * 16
@@ -140,11 +177,29 @@ def emit_c_bridge(cg, label, symbol, params, ret='i64', *,
                 n.fmov_x_d(16, 31)
             else:
                 n.fmov_w_s(16, 31)
-        elif ty not in ('double', 'f32') and width < 8:
+        elif ty not in ('double', 'f32', 'aggregate') and width < 8:
             n.emit_u32((0x93400000 if signed else 0xD3400000) |
                        ((width * 8 - 1) << 10) | (16 << 5) | 16)
         kind, index = dest
-        if kind == 'reg':
+        if kind == 'hfa':
+            first, members = index
+            for member_index, (member_width, offset) in enumerate(members):
+                n.ldr_fp(first + member_index, 16, offset, member_width)
+        elif kind == 'gpr_aggregate':
+            first, words = index
+            for word in range(words):
+                n.ldr(first + word, 16, word * 8)
+        elif kind == 'stack_aggregate':
+            # The source copy is padded, but outgoing Apple stack values need
+            # exact-width stores so a following packed scalar is not clobbered.
+            offset = 0
+            while offset < width:
+                chunk = min(8, width - offset)
+                chunk = 8 if chunk >= 8 else 4 if chunk >= 4 else 2 if chunk >= 2 else 1
+                n.ldr(17, 16, offset, chunk)
+                n.str(17, 31, index + offset, chunk)
+                offset += chunk
+        elif kind == 'reg':
             n.mov_reg(index, 16)
         elif kind == 'fp':
             if ty == 'f32':
@@ -154,8 +209,25 @@ def emit_c_bridge(cg, label, symbol, params, ret='i64', *,
         else:
             # Variadic narrow arguments have been promoted to at least int.
             n.str(16, 31, index, 8 if variadic else width)
-    n.load_address(16, loader_label if loader_label else '__darwin_got_' + symbol)
+    if ret_layout and ret_layout['size'] > 16 and not hfa_fields(ret_layout, layouts):
+        n.ldr(8, 31, saved_regs + 10 * 8)
+    if indirect:
+        # A per-invocation function pointer in logical R10 avoids shared mutable
+        # dispatch slots and remains valid under nested/parallel native calls.
+        n.ldr(16, 31, saved_regs + 10 * 8)
+    else:
+        n.load_address(16, loader_label if loader_label else '__darwin_got_' + symbol)
     n.blr(16)
+    if ret_layout:
+        n.ldr(17, 31, saved_regs + 10 * 8)
+        members = hfa_fields(ret_layout, layouts)
+        if members:
+            for index, (width, offset) in enumerate(members):
+                n.str_fp(index, 17, offset, width)
+        elif ret_layout['size'] <= 16:
+            for index in range((ret_layout['size'] + 7) // 8):
+                n.str(index, 17, index * 8)
+        n.mov_reg(0, 17)
     # C only defines the declared result width. In particular W0=-1 need not
     # sign-extend into X0, so normalize before testing the POSIX error sentinel.
     _, ret_width, ret_signed = _type_info(ret)
@@ -304,7 +376,7 @@ def emit_runtime(cg):
         ('calloc', ('u64', 'u64'), 'ptr', False),
         ('free', ('ptr',), 'void', False),
     )
-    for symbol, params, ret, errno_result in specs:
+    for symbol, params, ret, errno_result in specs + darwin_gc.SPECS:
         bridge_name = '__darwin_write_once' if symbol == 'write' else '__darwin_' + symbol
         emit_c_bridge(cg, bridge_name, symbol, params, ret, errno_result=errno_result)
     from .darwin_write import emit_write_all
@@ -312,6 +384,7 @@ def emit_runtime(cg):
     from .darwin_callbacks import emit_attachment_runtime
     emit_attachment_runtime(cg)
     _emit_pthread_entry(cg)
+    darwin_gc.emit_runtime(cg)
     for qname, sig in cg.extern_sigs.items():
         label = cg._extern_iat_label(sig['dll'], sig.get('symbol', qname.split('.')[-1]), sig)
         bridge = '__darwin_extern_' + label[4:]
@@ -319,7 +392,7 @@ def emit_runtime(cg):
             continue
         emit_c_bridge(cg, bridge, None, sig.get('params', []), sig.get('ret_ty', 'void'),
                       variadic_fixed=sig.get('variadic_fixed', -1),
-                      loader_label='elfiat_' + label[4:])
+                      loader_label='elfiat_' + label[4:], layouts=cg.extern_structs)
 
     a.mark('__darwin_syscall')
     services = ((0, 'read'), (1, 'write'), (7, 'poll'), (9, 'sys_mmap'),
@@ -396,5 +469,13 @@ def build_image(cg):
             rebases.append(offset)
     text = cg.asm.finish(layout.text_va, {name: value for name, value in symbols.items()
                                          if name not in cg.asm.labels})
+    debug_sections = {}
+    if cg.debug_info:
+        from .debug_info import build_dwarf
+        debug_sections, _ = build_dwarf(cg.asm, layout.text_va)
+    cg._darwin_layout = layout
+    cg._darwin_symbols = symbols
+    cg._darwin_text = text
+    cg._darwin_data = bytes(data)
     return build_macho_arm64(text, b'', bytes(data), cg.asm.labels['_start'],
-                            IMPORTS, data_rebases=rebases)
+                            IMPORTS, data_rebases=rebases, debug_sections=debug_sections)

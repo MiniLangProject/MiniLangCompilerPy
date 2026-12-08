@@ -843,9 +843,7 @@ class CLIContractTests(WorkspaceTest):
         source = self.source('print "valid source"\n')
         marker = b"existing output must survive rejected CLI options\0"
         options = [
-            ("--pack",), ("--emit", "library"), ("--object-pipeline",),
-            ("--asm",), ("--debug-info",),
-            ("--subsystem", "gui"),
+            ("--pack",), ("--object-pipeline", "--debug-info"), ("--pdb",), ("--asm-pe",),
         ]
         for compiler in self.backends:
             for flags in options:

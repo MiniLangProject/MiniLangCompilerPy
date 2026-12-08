@@ -6,7 +6,7 @@ trampoline, or third-party FFI library is involved. Signatures are explicit:
 C aggregates and variadic callbacks are deliberately diagnosed at compile time.
 """
 from .darwin_runtime import _align, _qmem, _sp_adjust, argument_plan
-from .constants import OBJ_STRUCT, ERROR_STRUCT_ID
+from .constants import OBJ_STRUCT, OBJ_FUNCTION, OBJ_CLOSURE, OBJ_ARRAY, ERROR_STRUCT_ID, ERR_EXTERN_CONVERSION
 
 SCALARS = frozenset(('int', 'i64', 'u64', 'i32', 'u32', 'i16', 'u16', 'i8', 'u8',
                      'bool', 'ptr', 'pointer', 'double', 'f32'))
@@ -23,13 +23,82 @@ def parse_signature(mode):
     return params, result
 
 
-def emit_callback(cg, function_name, mode, node):
+def emit_indirect_call(cg, node):
+    """Call an explicitly typed native pointer without global dispatch state."""
+    from .darwin_runtime import emit_c_bridge
+    from .constants import ERR_EXTERN_CONVERSION
+    if len(node.args) < 2:
+        raise cg.error('nativeCall expects a pointer, constant C signature and arguments', node)
+    mode = cg._opt_try_const_value(node.args[1])
+    if not isinstance(mode, str):
+        raise cg.error('nativeCall requires a constant C signature', node)
+    try:
+        params, result = parse_signature(mode.lower())
+    except ValueError as exc:
+        raise cg.error(str(exc), node)
+    if len(node.args) - 2 != len(params):
+        raise cg.error('nativeCall: C signature must match the argument count', node)
+    a = cg.asm
+    label = '__darwin_indirect_' + str(cg.new_label_id())
+    fail, done = label + '_fail', label + '_done'
+    root_size = (len(params) + 1) * 8
+    roots = cg.alloc_expr_temps(root_size)
+    raw = cg.alloc_expr_temps(root_size)
+    cg.used_helpers.update(('fn_gc_native_enter', 'fn_gc_native_leave'))
+    for index, expression in enumerate([node.args[0]] + list(node.args[2:])):
+        cg.emit_expr(expression)
+        a.mov_membase_disp_r64('rsp', roots + index * 8, 'rax')
+    for index, ty in enumerate(['ptr'] + params):
+        a.mov_r64_membase_disp('rax', 'rsp', roots + index * 8)
+        if ty in ('double', 'f32'):
+            cg.emit_to_double_xmm(0, fail)
+            a.movsd_membase_disp_xmm('rsp', raw + index * 8, 'xmm0')
+        else:
+            cg._emit_extern_arg_to_native(ty, fail, getattr(node, 'pos', None))
+            if index == 0:
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', fail)
+            a.mov_membase_disp_r64('rsp', raw + index * 8, 'rax')
+    cg.emit_gc_release_handoffs()
+    a.call('fn_gc_native_enter')
+    plan, _ = argument_plan(params)
+    logical_regs = {7: 'rdi', 6: 'rsi', 2: 'rdx', 1: 'rcx', 8: 'r8', 9: 'r9'}
+    for index, (source, _, ty, _, _) in enumerate(plan):
+        kind, position = source
+        offset = raw + (index + 1) * 8
+        if kind == 'fp':
+            a.movsd_xmm_membase_disp('xmm' + str(position), 'rsp', offset)
+        elif kind == 'reg':
+            a.mov_r64_membase_disp(logical_regs[position], 'rsp', offset)
+        else:
+            a.mov_r64_membase_disp('rax', 'rsp', offset)
+            a.mov_membase_disp_r64('rsp', position, 'rax')
+    a.mov_r64_membase_disp('r10', 'rsp', raw)
+    a.call(label)
+    a.call('fn_gc_native_leave')
+    cg._emit_extern_ret_from_native(result, getattr(node, 'pos', None))
+    a.jmp(done)
+    a.mark(fail)
+    cg._emit_make_error_const(ERR_EXTERN_CONVERSION, 'nativeCall: invalid pointer or argument type')
+    a.jmp(done)
+    old_hook = a._before_call
+    a._before_call = None
+    try:
+        emit_c_bridge(cg, label, None, params, result, indirect=True)
+    finally:
+        a._before_call = old_hook
+    a.mark(done)
+    cg.free_expr_temps(root_size)
+    cg.free_expr_temps(root_size)
+
+
+def emit_callback(cg, function_name, mode, node, context_index=-1):
     try:
         params, result = parse_signature(mode)
     except ValueError as exc:
         raise cg.error(str(exc), node)
     fn = cg.user_functions.get(function_name)
-    if fn is None or len(fn.params) != len(params):
+    if context_index < 0 and (fn is None or len(fn.params) != len(params)):
         raise cg.error('nativeCallback: C signature must match the MiniLang function arity', node)
     a, n = cg.asm, cg.asm.native
     label = '__darwin_callback_' + str(cg.new_label_id())
@@ -87,17 +156,38 @@ def emit_callback(cg, function_name, mode, node):
                     n.fmov_s_w(0, 0)
             if ty == 'f32':
                 n.fcvt_d_s(0, 0)
-            cg._emit_extern_ret_from_native(ty, getattr(node, 'pos', None))
+            if index != context_index:
+                cg._emit_extern_ret_from_native(ty, getattr(node, 'pos', None))
             a.mov_membase_disp_r64('rsp', roots + index * 8, 'rax')
+        managed_index = 0
         for index in range(len(params)):
-            if index < 4:
-                a.mov_r64_membase_disp(('rcx', 'rdx', 'r8', 'r9')[index], 'rsp', roots + index * 8)
+            if index == context_index:
+                continue
+            if managed_index < 4:
+                a.mov_r64_membase_disp(('rcx', 'rdx', 'r8', 'r9')[managed_index], 'rsp', roots + index * 8)
             else:
                 a.mov_r64_membase_disp('rax', 'rsp', roots + index * 8)
-                a.mov_membase_disp_r64('rsp', 32 + (index - 4) * 8, 'rax')
-        a.mov_r64_imm64('r10', 3)
+                a.mov_membase_disp_r64('rsp', 32 + (managed_index - 4) * 8, 'rax')
+            managed_index += 1
         a.mov_r64_imm64('rbx', 1)  # Standard output handle in ordinary user code.
-        a.call('fn_user_' + function_name)
+        if context_index < 0:
+            a.mov_r64_imm64('r10', 3)
+            a.call('fn_user_' + function_name)
+        else:
+            # The userdata points at the retained callable object, not at a
+            # mutable global slot. The root above also retains its environment.
+            a.mov_r64_membase_disp('r11', 'rsp', roots + context_index * 8)
+            _validate_callable(a, 'r11', len(params) - 1, '__darwin_callback_failed', label + '_callable')
+            closure, invoke = label + '_closure', label + '_invoke'
+            a.mov_r32_membase_disp('r10d', 'r11', 0)
+            a.cmp_r32_imm('r10d', OBJ_CLOSURE)
+            a.jcc('e', closure)
+            a.mov_r64_imm64('r10', 3)
+            a.jmp(invoke)
+            a.mark(closure)
+            a.mov_r64_membase_disp('r10', 'r11', 16)
+            a.mark(invoke)
+            a.call_membase_disp('r11', 8)
         a.mov_membase_disp_r64('rsp', roots + len(params) * 8, 'rax')
         if result == 'void':
             # A void C result may ignore an ordinary MiniLang return value,
@@ -153,6 +243,65 @@ def emit_callback(cg, function_name, mode, node):
         a.mark(after)
     finally:
         a._before_call = old_hook
+
+
+def _validate_callable(a, reg, arity, fail, valid):
+    a.test_r64_r64(reg, reg)
+    a.jcc('e', fail)
+    a.mov_r64_r64('r10', reg)
+    a.and_r64_imm8('r10', 7)
+    a.jcc('ne', fail)
+    a.mov_r32_membase_disp('r10d', reg, 0)
+    a.cmp_r32_imm('r10d', OBJ_FUNCTION)
+    a.jcc('e', valid)
+    a.cmp_r32_imm('r10d', OBJ_CLOSURE)
+    a.jcc('ne', fail)
+    a.mark(valid)
+    a.mov_r32_membase_disp('r10d', reg, 4)
+    a.cmp_r32_imm('r10d', arity)
+    a.jcc('ne', fail)
+
+
+def emit_context_callback(cg, node):
+    """Return [immutable C trampoline, retained callable userdata].
+
+    Keep this binding reachable until the C registration has been removed and
+    every in-flight callback has returned. A raw userdata address owns nothing.
+    """
+    if len(node.args) not in (2, 3):
+        raise cg.error('nativeCallbackWithContext expects a callable, C signature and optional context index', node)
+    mode = cg._opt_try_const_value(node.args[1])
+    if not isinstance(mode, str):
+        raise cg.error('nativeCallbackWithContext requires a constant C signature', node)
+    try:
+        params, result = parse_signature(mode.lower())
+    except ValueError as exc:
+        raise cg.error(str(exc), node)
+    context_index = cg._opt_try_const_value(node.args[2]) if len(node.args) == 3 else 0
+    if not isinstance(context_index, int) or isinstance(context_index, bool) or not 0 <= context_index < len(params) or params[context_index] not in ('ptr', 'pointer'):
+        raise cg.error('nativeCallbackWithContext context index must name a ptr argument', node)
+    a = cg.asm
+    temp = cg.alloc_expr_temps(16)
+    cg.emit_expr(node.args[0])
+    a.mov_membase_disp_r64('rsp', temp, 'rax')
+    suffix = '__darwin_context_create_' + str(cg.new_label_id())
+    fail, done = suffix + '_fail', suffix + '_done'
+    _validate_callable(a, 'rax', len(params) - 1, fail, suffix + '_valid')
+    emit_callback(cg, None, mode.lower(), node, context_index)
+    a.mov_membase_disp_r64('rsp', temp + 8, 'rax')
+    a.mov_rcx_imm32(24)
+    a.call('fn_alloc')
+    a.mov_membase_disp_imm32('rax', 0, OBJ_ARRAY, qword=False)
+    a.mov_membase_disp_imm32('rax', 4, 2, qword=False)
+    a.mov_r64_membase_disp('r10', 'rsp', temp + 8)
+    a.mov_membase_disp_r64('rax', 8, 'r10')
+    a.mov_r64_membase_disp('r10', 'rsp', temp)
+    a.mov_membase_disp_r64('rax', 16, 'r10')
+    a.jmp(done)
+    a.mark(fail)
+    cg._emit_make_error_const(ERR_EXTERN_CONVERSION, 'nativeCallbackWithContext: callable type or arity mismatch')
+    a.mark(done)
+    cg.free_expr_temps(16)
 
 
 def emit_attachment_runtime(cg):

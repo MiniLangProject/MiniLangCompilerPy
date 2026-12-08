@@ -1,120 +1,189 @@
 # macOS ARM64 validation record
 
-Date: **2026-12-08**. Scope: the managed-runtime update on `feature/macos-arm64`
-in `MiniLangCompilerPy` and `MiniLangCompilerML`.
+Date: **2026-12-08**. Scope: the completion update on `feature/macos-arm64` in
+`MiniLangCompilerPy` and `MiniLangCompilerML`: concurrent GC, expanded C FFI,
+TLS 1.3, AppKit, native output/debug/cache tools and the ARM64 object pipeline.
 
-This record distinguishes generated-machine-code tests from native Apple
-platform acceptance. **No program in this record was executed on a real Mac.**
-The test host was Linux x86_64 with Python 3.12.16; optional Unicorn 2.1.4 was
-used to execute A64 instructions. Test-only emulation/oracle libraries are not
-compiler or emitted-program dependencies.
+**No program in this record was executed on a real Mac.** The development host
+was Linux x86_64 with Python 3.12.16 and optional test-only Unicorn 2.1.4.
+Emitted A64 instructions execute in an independent CPU emulator; native system
+calls and frameworks are modeled at their ABI boundaries. Those test tools are
+not dependencies of either compiler or of generated macOS programs.
 
-## Completed checks
+## Completed test groups
 
-| Check | Result | What it establishes |
+| Check | Result | Scope |
 | --- | --- | --- |
-| Mach-O writer, extended encoder, ML/Python adapter and Darwin bridge parity, native adapter semantics, macOS target regressions, Modern parser | **77 tests passed**, 11.833 s | Header/section/import/rebase/signature structure, exact code-generation parity, instruction semantics, diagnostics and source behavior. The optional writer and ML parity probes were enabled. |
-| Managed runtime against both compilers | **9 test groups passed**, 84.079 s | Classes, arrays/typed/packed storage, named/default/variadic calls, captures, iterators, UTF-8/bytes/slices/errors, cyclic GC graphs, boxed floats, general FFI and portable std. |
-| Typed native callbacks and scalar ABI against both compilers | **14 tests passed**, 10.856 s | Packed stack arguments, separate FP/GPR banks, nested/foreign-thread callbacks with GC, void callback errors, high-bit native pointers, first-class externs, narrow integer extension, f32/out/varargs and full-range float formatting. |
-| Standard-library source, providers, algorithms and framework ABI | **17 tests passed**, 146.419 s | Darwin constants/layouts, identical std in both repositories, complete provider compilation, crypto vectors and strict native-interface test models. |
-| Common-runtime source generation | **601 operations match** | `tools/generate_darwin_common.py --check` reproduces the checked-in ML native macro source. |
-| Whitespace / syntax | **Passed** | `git diff --check` and Python syntax checks on changed Python modules and test tools. |
+| Encoder, Mach-O, ML/Python lowering/bridge parity, scalar/language regressions, Modern parser, tooling and imported-FFI cache invalidation | **83 passed**, 41.065 s in the final combined run | Includes the 77 existing core groups, 5 output/cache groups and 1 new imported-layout cache regression. Optional ML writer/encoder/bridge probes were enabled. |
+| Managed runtime against both compilers | **9 groups passed** | Heap graphs, classes, arrays/typed/packed storage, closures, iterators, async/thread contexts, strings/bytes/slices/errors, boxed floats, general FFI and portable std. These ran with the 17 std groups in a successful 26-group run (296.519 s). |
+| Standard library and framework ABI | **17 groups passed**, 201.642 s in the final run | Source/platform contracts, identical std trees, complete provider compilation, crypto vectors, native pointer vectors, synchronization, media and MIDI interfaces. The final run selects the compiler with automatic macOS MLO support. |
+| Expanded FFI plus existing scalar/callback regressions | **27 groups passed**, 22.007 s with both compilers | Typed indirect calls, nested/HFA/small/large aggregates, stack exhaustion, `x8` returns, variadic aggregates, omitted out arguments, independent captured contexts, foreign callbacks and GC reentry. Includes 15 target/layout diagnostic subcases. |
+| Concurrent collector | **7 groups passed**, no skips | Four native-event protocol groups and three managed SATB/worker groups, including two scheduler quanta, mutation during marking, free-list reuse, overflow retention, frame budgets and lock profiling. |
+| AppKit application context | **3 groups passed**, 35.236 s with both compilers | Window construction bytes, typed delegates, bounded event pumping, close/Quit/reinitialization, main-thread guards and initializer failure ownership. |
+| Network TLS/Blocks | **7 groups passed**, 202.818 s with both compilers | Eleven scenarios per compiler. Includes native completion calls, verification failure, delayed completions after timeout/GC, I/O/EOF/shutdown, listener ownership and the accept-timeout race. A final certificate-chain/listener check also passed with both compilers (139.792 s). |
+| SecureTransport failure cleanup | **3 groups passed**, 42.130 s with both compilers | Five scenarios: two client verification failures, server setup after identity import, DER fallback and malformed PEM cleanup. The probe keeps all provider functions reachable. |
+| ARM64 MLO files and linker | **9 groups passed**, no skips | Eight container/relocation/CLI/execution groups (21.648 s) plus a large TLS import-graph regression (207.671 s). Both compilers produce and consume each other's objects. |
 
-These four suites comprise **117 test methods/groups**, with multiple source,
-ABI and numeric subcases within the groups. No test in these recorded runs was
-skipped.
+These are **165 distinct test methods/groups**, with multiple source, numerical,
+ABI and scheduling subcases inside many groups. Repeated regression runs are
+not counted as additional groups. No test in the recorded runs was skipped.
 
-The 77-test command combined `test_macho`, `test_arm64_runtime_primitives`,
-`test_arm64_compat_ml`, `test_darwin_ml`, `test_arm64_compat`,
-`test_macos_arm64` and `test_modern_parser`. The 14-test command combined
-`test_darwin_scalars` and `test_darwin_callbacks`.
+Additional checks passed:
 
-The selected self-hosted compiler for the final cross-compiler runs was freshly
-bootstrapped from the updated source, named `mlc_linux_macos_managed_release`
-in the development workspace. An older pre-port compiler was not used as the
-source of truth for the macOS output.
+- Six existing Python incremental-codec/cache-invalidation tests.
+- Existing native-library regression: byte-identical Python/ML libraries for
+  Windows, Linux and MinUX; actual Linux shared-library calls succeed. Windows
+  and MinUX outputs were compiled/compared, not executed on this Linux host.
+- `generate_darwin_common.py --check`: **604 common runtime operations match**.
+- `generate_darwin_gc.py --check`: checked-in Darwin synchronization operations
+  reproduce from their Python source.
+- Python syntax checks on changed Python files and `git diff --check`.
+- Shared standard-library providers, native runners, fixtures and macOS guides
+  are identical in both repositories.
 
-### Heap and thread coverage
+## What the execution tests establish
 
-The managed cases use a small heap and deliberate collections while retaining
-cyclic nodes, arrays, dynamic strings/bytes, boxed floating values and mutable
-closure environments. They compare observable behavior with native Linux x64
-programs. A worker scenario allocates/collects on two A64 thread contexts and
-checks independent TLS, joins, returned values and cleanup with scheduler
-quanta of 257 and 2048 instructions. The scheduler saves complete CPU contexts,
-models native mutex/condition blocking and treats the ARM YIELD instruction as
-a hint. This does not establish hardware memory ordering or native race freedom.
+The Mach-O test loader uses a nonzero image slide, applies data rebases and
+validates native stack alignment, reserved `x18`, writable-data/executable-code
+separation, sparse VM commitments and partial/error returns. Native-call models
+poison volatile integer, vector and flag registers. Expected registers and
+stack bytes are derived independently of the compiler's argument planner.
+Every signed code page is independently hashed in the Mach-O checks.
 
-### FFI and platform-boundary coverage
+Managed cases retain cyclic objects, arrays, dynamic strings/bytes, boxed
+floats and captured environments over deliberate collections. A deterministic
+pthread scheduler saves complete CPU contexts and models native blocking.
+Concurrent GC cases run different scheduling quanta and stress SATB overflow.
+These checks establish behavior under the tested schedules; they do not prove
+real hardware memory ordering, native race freedom, throughput or pause times.
 
-Independent C-ABI doubles inspect physical registers and stack bytes without
-using the compiler's argument-layout helper. Cases include high-bit Objective-C
-style pointers, pointer vectors over GC, 19 mixed callback arguments, more than
-eight FP/integer arguments, packed narrow stack values and Float32 promotion.
-Native calls deliberately poison volatile GPR/vector/flag state. A dedicated
-errno probe returns only `W0=0xffffffff` and checks signed/unsigned normalization
-before the -1 sentinel test.
+Portable crypto validation includes RFC 7748 X25519 public/shared-secret and
+weak-key cases, a GHASH known-answer case and 1,650 GCM combinations against an
+independent OpenSSL test oracle on Linux. That oracle is not a macOS application
+dependency. The tests verify functional results and rejection/wiping behavior;
+they do not establish native CommonCrypto behavior or a constant-time guarantee.
 
-Long-branch probes execute actual calls/jumps between sparse code pages 256 MiB
-apart, including taken/non-taken branches and a private call/return. Additional
-ML/Python probes check both directions, page offsets, B26 boundaries and ADRP
-range diagnostics. Code offsets stay fixed during finalization.
+The Network/Blocks model drives real A64 callbacks, including callbacks arriving
+on modeled foreign threads. It tracks `_Block_copy`/dispose, native contexts,
+operation leases, semaphores, dispatch data and certificate references. The
+retaining-array test checks the actual `kCFTypeArrayCallBacks` structure address
+and requires certificate entries to remain alive when an accepted connection
+sends after the listener and original PKCS12 import objects have been released.
+It does not perform a cryptographic TLS handshake against Apple's implementation.
 
-Console tests inject EINTR and partial writes. The Mach-O loader randomizes
-ASLR, applies data rebases, checks the reserved x18 register and native SP
-alignment, models sparse VM reservation/commitment, and rejects writable code.
-The signature tests independently hash every signed page.
+## Cross-compiler object pipeline
 
-### Standard library and independent review
+The small independent native-object probe combines a cross-fragment branch,
+ADRP/address addend, zero-filled storage and an absolute data pointer requiring
+dyld rebasing. Its A64 result is known independently of either compiler.
+Managed MLO cases add objects, closures, floating point, native indirect
+calls/callbacks, GC and the background collector.
 
-All **18 provider compile fixtures** force complete function-body emission
-through both compiler implementations. Portable crypto validation includes
-RFC 7748 X25519 public/shared-secret and weak-key cases, a GHASH known-answer
-case and **1,650 GCM combinations** against an independent OpenSSL oracle on
-Linux. This verifies algorithms and rejection/output-wiping behavior, not
-native CommonCrypto behavior or a constant-time guarantee.
+The final large Network/TLS probe produces **39 Python fragments and 44
+MiniLang fragments**, including a completely empty/pruned MiniLang fragment.
+It crosses the compiler's periodic object-emission collection boundary.
+Fresh monolithic and MLO outputs are byte-identical for each producer, and all
+four producer/linker combinations agree for the same object stream. The fresh
+MiniLang monolithic/MLO images are each **12,933,968 bytes**. The resulting
+programs execute success, delayed receive-timeout/close and listener/accept
+scenarios with balanced native Block/context/object references.
 
-Native-interface execution tests cover CF tagged pointers, mutex/semaphore/event
-behavior with a worker/GC handoff, AudioToolbox Float32 gain and loop records,
-MIDI failure queues, and Objective-C media construction and retain/release
-ordering. The strict Objective-C model rejects unknown selectors and checks
-Loading-to-Ready loop activation, cancellation and invalid duration cases.
+The Python implementation retains whole-program code generation before
+partitioning unlinked instructions. The MiniLang implementation emits bounded
+function batches. Linkers retain final image sections and relocation metadata;
+this is not a claim that linking a large executable uses constant memory.
 
-A separate source/API review found and corrected the two-argument AVPlayerLooper
-factory selector, zero/unknown-duration handling, MIDI errors that could not be
-polled after failure, and retain ordering when reattaching the same view. These
-fixes have targeted A64 regressions for both compilers. The models do not replace
-actual Foundation/AVFoundation/AudioToolbox execution.
+## Concrete regressions found and fixed
+
+The completion work includes targeted regressions for these failures:
+
+- Dylib emission passed an executable-only negative entry value to the ML ULEB
+  writer, causing a nonterminating loop. Dylibs now use their own export path;
+  negative ULEB input is rejected.
+- A C extern with no arguments, and later a completely pruned MLO fragment,
+  exposed MiniLang's inclusive descending `for 0 to -1` semantics. Both empty
+  cases now use guarded/while iteration.
+- A Python cached caller survived a change in an imported extern-struct field
+  from `i32` to `i64`, printing 705032704 instead of 5000000000. The cache key now
+  includes resolved extern layouts/signatures; the changed build recompiles and
+  matches a clean build. ML already invalidated this case correctly.
+- Python accepted `--emit library --debug-info` but emitted no debug sections.
+  Both compilers now reject that unsupported combination before touching output.
+- An accept-timeout race could consume a queued connection without its matching
+  semaphore completion. The next accept now retains both connection and token.
+- A borrowed CFArray did not retain certificate-chain entries for accepted
+  connections. The Network identity now owns a retaining CFArray.
+- Three SecureTransport error-return sites bypassed intended cleanup. Explicit
+  `try(...)` now reaches cleanup on both client verification paths and server
+  setup failure after importing identity objects. An isolated removal of only
+  these fixes reproduced the expected reference leaks.
 
 ## Full compiler cross-build
 
-The complete MiniLang compiler was compiled from `mlc_win64.ml` to a native
-macOS ARM64 Mach-O using the Python reference compiler and the documented
-8 GiB reserve / 512 MiB initial commit configuration.
+The complete current MiniLang compiler was cross-built from `mlc_win64.ml`
+with the Python reference compiler:
 
-- File size: **368,497,664 bytes** (approximately **351 MiB**).
-- SHA-256: `0863d5ed903d70544e39758f70d851689b3fbb39761e726e19a98bf46279ada3`.
-- Every ad-hoc signature code page was independently rehashed successfully.
-- ARM64-emulated execution with `argv = ("mlc", "--version")` returned exit **0**
+```sh
+python3 ../MiniLangCompilerPy/mlc_win64.py mlc_win64.ml build/mlc_macos_completion \
+  --target macos-arm64 -I . --no-object-pipeline \
+  --heap-reserve 8g --heap-commit 512m \
+  --heap-shrink --heap-shrink-min 16m --gc-limit 1536m
+```
+
+- File size: **380,717,472 bytes** (approximately **363 MiB**).
+- SHA-256: `c33631fda9d16e9a496c705c2e7b66783147f3e2770382321f7ff8115ead2899`.
+- Every ad-hoc CodeDirectory page hash was independently verified.
+- A64-emulated execution with `argv = ("mlc", "--version")` returned exit **0**
   and exactly `MiniLang Compiler 1.3.21` followed by a newline.
 
-This demonstrates that the large image can be emitted and can execute its
-startup/version path through far calls. It does not establish native dyld
-acceptance or a completed macOS-hosted self-rebuild. The compiler image is still
-large; size and throughput optimization are not finished.
+This demonstrates emission and startup/version execution of the large image,
+including logical calls beyond direct ARM64 branch range. It is not a native
+Apple dyld acceptance or a macOS-hosted self-rebuild. Image size and compilation
+performance remain optimization work; small programs do not embed the compiler.
 
-## Remaining native acceptance
+## Native Apple acceptance still required
 
-Run `tests/run_macos_native.py` on an Apple-Silicon Mac. It compiles actual
-fixtures, calls macOS `codesign --verify --strict`, runs the generated programs
-and refuses to record a pass on another OS/architecture. Use the provider guide
-for TLS/certificates, audible audio/MIDI, video attachment and repeated object
-lifetime tests. Rebuild the compiler on that Mac, then compile and run the
-fixtures with the resulting compiler as a separate self-hosting gate.
+`tests/run_macos_native.py` refuses to report success on a non-Darwin/non-ARM64
+host. On an Apple-Silicon Mac it compiles fixtures, verifies signatures with the
+system `codesign` command and executes the results. Optional gates cover:
 
-Known feature limits remain documented in `MACOS.md` and `std/MACOS.md`:
-TLS 1.3 is not supplied by the existing-socket SecureTransport provider;
-macOS-specific C aggregate-by-value/C++/Blocks ABI lowering is not general;
-Windows background concurrent-GC mode, native object/shared-library output,
-packing, debug info and executable function caches are not enabled for this
-target. Normal shared-heap GC and pthreads are implemented.
+```sh
+python3 tests/run_macos_native.py --compiler ./mlc --extended --ffi --tooling
+python3 tests/run_macos_native.py --compiler ./mlc --object-pipeline
+python3 tests/run_macos_native.py --compiler ./mlc --appkit
+python3 tests/run_macos_native.py --compiler ./mlc \
+  --self-rebuild-source /path/to/MiniLangCompilerML/mlc_win64.ml
+```
+
+`--tooling` loads a real generated dylib through dyld, executes an app bundle's
+binary and checks cache replay. It does not claim LaunchServices launch or LLDB
+stepping/unwinding validation. `--appkit` needs a graphical login session.
+`--object-pipeline` independently relinks each selected fixture without source
+and compares its signed image before execution. The self-rebuild gate produces
+three native compiler generations and requires stage 2/3 byte identity, then
+compiles/runs a managed fixture with the resulting compiler. It needs substantial
+memory, disk and time; its per-build timeout is separately configurable.
+
+On macOS 15+ the TLS runner prepares disposable certificates/identities and
+executes nine loopback cases using Python SSL as an independent peer:
+
+```sh
+python3 tests/run_macos_tls13_native.py --compiler ./mlc
+```
+
+The `openssl` command creates test certificates only. Neither that tool nor
+Python SSL becomes a dependency of generated programs. No external server or
+system/user trust-store modification is required. Native media playback,
+WindowServer behavior, actual multicore stress, certificate/keychain policy,
+LLDB and distribution signing still require their corresponding real-Mac checks.
+
+## Feature boundaries
+
+See MACOS.md and the dedicated FFI/TLS/GC/object/AppKit guides for exact contracts.
+Remaining implementation limits include executable self-packing, a general
+managed-runtime dylib export/unload model, unsupported C aggregate categories
+and general C++ ABI integration. The current dylib mode deliberately preserves
+the existing runtime-free integer-expression library subset. DWARF requires
+monolithic output. TLS 1.3 uses owned Network.framework connections; the existing
+socket provider remains explicitly TLS 1.2. These limits are not hidden by
+emulated test results or by the presence of prepared native acceptance scripts.

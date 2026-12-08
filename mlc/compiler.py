@@ -948,7 +948,8 @@ _EXTERN_STRUCT_FIELD_TYPES = {
     "i32", "u32",
     "i64", "u64",
     "int",
-    "bool",   # treated as 32-bit BOOL for layout
+    "bool",   # Win32 BOOL; Darwin bool uses its target-specific byte layout
+    "f32", "f64", "double",
     "ptr", "pointer",
 }
 
@@ -962,11 +963,11 @@ _EXTERN_STRUCT_FIELD_SIZE = {
     "i64": 8, "u64": 8,
     "int": 8,
     "ptr": 8, "pointer": 8,
-    "f32": 4, "f64": 8,
+    "f32": 4, "f64": 8, "double": 8,
     "bytes": 8, "string": 8, "array": 8,
 }
 
-def _extern_struct_layout(fields: list[tuple[str, str]]) -> dict[str, object]:
+def _extern_struct_layout(fields: list[tuple[str, str]], target="windows-x64") -> dict[str, object]:
     """Compute a Win64 C-like struct layout (sequential, natural alignment, max 8)."""
     offs: list[int] = []
     types: list[str] = []
@@ -978,6 +979,8 @@ def _extern_struct_layout(fields: list[tuple[str, str]]) -> dict[str, object]:
         sz = int(_EXTERN_STRUCT_FIELD_SIZE.get(t, 0) or (8 if typed_array_code(t) else 0))
         if sz <= 0:
             raise ValueError(f"invalid extern struct field type: {ty}")
+        if t == "bool" and target == "macos-arm64":
+            sz = 1
         fa = min(sz, 8)
         if fa > align:
             align = fa
@@ -1131,8 +1134,9 @@ def validate_extern_sigs(
                     filename=fn,
                 )
             else:
-                # normal params: scalar ABI types only
-                if nt not in _EXTERN_ABI_TYPES:
+                # Darwin additionally marshals complete C structs by value.
+                aggregate = target == "macos-arm64" and ty in ext_structs and not ext_structs[ty].get("binary")
+                if nt not in _EXTERN_ABI_TYPES and not aggregate:
                     raise CompileError(
                         f"extern function {qn}: unsupported ABI type '{ty}' (supported: {', '.join(sorted(_EXTERN_ABI_TYPES))})",
                         pos=pos,
@@ -1142,7 +1146,8 @@ def validate_extern_sigs(
         rt = _norm_abi_ty(sig.get("ret_ty", "")) or "void"
         if rt == 'f32' and str(target).lower() != 'macos-arm64':
             raise CompileError('extern f32 currently requires macos-arm64; use double on this target', pos=pos, filename=fn)
-        if rt not in _EXTERN_RET_TYPES:
+        aggregate_return = target == "macos-arm64" and sig.get("ret_ty") in ext_structs and not ext_structs[sig["ret_ty"]].get("binary")
+        if rt not in _EXTERN_RET_TYPES and not aggregate_return:
             raise CompileError(
                 f"extern function {qn}: unsupported return type '{sig.get('ret_ty')}' (supported: {', '.join(sorted(_EXTERN_RET_TYPES))})",
                 pos=pos,
@@ -1244,7 +1249,7 @@ def validate_extern_sigs(
 
 
 
-def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[str, Optional[str]]) -> Dict[str, Dict[str, Any]]:
+def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[str, Optional[str]], target="windows-x64") -> Dict[str, Dict[str, Any]]:
     """Collect `extern struct` declarations.
 
     `extern struct` is parsed as a normal StructDef node with an extra attribute
@@ -1302,18 +1307,21 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
                 nt = _norm_abi_ty(t)
                 allowed = _BINARY_FIELD_TYPES if binary else _EXTERN_STRUCT_FIELD_TYPES
                 optionals = list(getattr(st, "field_optional", []) or [])
-                if (nt not in allowed and not (binary and typed_array_code(nt))) or (binary and len(ft) < len(optionals) and bool(optionals[len(ft)])):
+                unsupported = nt not in allowed and not (binary and typed_array_code(nt))
+                # Only Darwin's aggregate wrappers support nested by-value fields.
+                if (unsupported and (binary or target != "macos-arm64")) or (binary and len(ft) < len(optionals) and bool(optionals[len(ft)])):
                     raise CompileError(
                         f"{'binary' if binary else 'extern'} struct {qn}: unsupported or optional field type '{t}' (supported: {', '.join(sorted(allowed))})",
                         pos=_node_pos(st),
                         filename=_node_filename(st),
                     )
-                ft.append((str(f), str(t)))
+                field_type = str(t)
+                if not binary and nt not in allowed and "." not in field_type:
+                    field_type = _join(pkg_parts + ns_parts + [field_type])
+                ft.append((str(f), field_type))
 
-            try:
-                layout = _extern_struct_layout(ft)
-            except Exception as e:
-                raise CompileError(f"extern struct {qn}: cannot compute layout: {e}", pos=_node_pos(st), filename=_node_filename(st))
+            layout = {"fields": [f for f, _ in ft], "types": [ty for _, ty in ft],
+                      "offsets": [], "size": 0, "align": 1}
 
             if qn in out:
                 raise CompileError(f"Duplicate extern struct declaration: {qn}", pos=_node_pos(st), filename=_node_filename(st))
@@ -1351,6 +1359,42 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
     for st in program:
         walk_stmt(st, [], _pkg_parts_for(st))
 
+    from .tools import align_up
+    resolved = set()
+    visiting = set()
+    def resolve(name):
+        if name in resolved:
+            return out[name]
+        if name in visiting:
+            raise CompileError('Recursive extern struct by-value layout: ' + name)
+        visiting.add(name)
+        layout = out[name]
+        offsets, offset, alignment = [], 0, 1
+        for ty in layout['types']:
+            nt = _norm_abi_ty(ty)
+            # Binary-only managed field kinds are not C pointer fields. Unknown
+            # extern types must resolve to an explicitly declared nested struct.
+            size = 0
+            if layout.get('binary') or nt in _EXTERN_STRUCT_FIELD_TYPES:
+                size = int(_EXTERN_STRUCT_FIELD_SIZE.get(nt, 0) or (8 if typed_array_code(nt) else 0))
+            if nt == 'bool' and target == 'macos-arm64':
+                size = 1
+            field_alignment = min(size, 8)
+            if size == 0:
+                if target != 'macos-arm64' or ty not in out or out[ty].get('binary') or layout.get('binary'):
+                    raise CompileError(f"extern struct {name}: unsupported field type '{ty}'", pos=layout['pos'], filename=layout['filename'])
+                nested = resolve(ty)
+                size, field_alignment = nested['size'], nested['align']
+            alignment = max(alignment, field_alignment)
+            offset = align_up(offset, max(1, field_alignment))
+            offsets.append(offset)
+            offset += size
+        layout.update(offsets=offsets, size=align_up(offset, alignment), align=alignment)
+        visiting.remove(name)
+        resolved.add(name)
+        return layout
+    for name in out:
+        resolve(name)
     return out
 
 def collect_extern_sigs(ml: Any, program: List[Any], packages_by_file: Dict[str, Optional[str]]) -> Dict[str, Dict[str, Any]]:
@@ -1433,6 +1477,8 @@ def collect_extern_sigs(ml: Any, program: List[Any], packages_by_file: Dict[str,
 
             ret_ty = getattr(st, "ret_ty", None)
             ret_ty = ret_ty if isinstance(ret_ty, str) and ret_ty else "int"
+            if _norm_abi_ty(ret_ty) not in _EXTERN_RET_TYPES and "." not in ret_ty:
+                ret_ty = _join(pkg_parts + ns_parts + [ret_ty])
 
             if qn in externs:
                 raise CompileError(f"Duplicate extern function declaration: {qn}", pos=_node_pos(st), filename=_node_filename(st))
@@ -1507,20 +1553,35 @@ def compile_to_exe(
     compile_defines: Optional[Dict[str, bool | int | str]] = None,
     incremental_cache: Optional[str] = None,
     syntax: str = "auto",
+    object_pipeline: bool = False,
+    object_emit_only: bool = False,
+    link_obj_dir: Optional[str] = None,
 ) -> None:
     """Compile one MiniLang entry file and its imports to a native image."""
 
     if target == 'macos-arm64':
         unsupported = []
         for enabled, option in (
-            (asm_listing or asm_out or asm_dump_data or asm_dump_pe, 'assembly listings'),
-            (dump_labels_out, 'label dumps'), (debug_info or pdb or pdb_reference, 'debug information'),
-            (incremental_cache, 'native function caches'), (subsystem != 3, 'GUI subsystem'),
+            (asm_dump_pe, 'PE header dumps'),
+            (pdb or pdb_reference, 'Windows PDB information'),
+            (debug_info and (object_pipeline or object_emit_only or link_obj_dir), 'DWARF in the object pipeline'),
         ):
             if enabled:
                 unsupported.append(option)
         if unsupported:
             raise CompileError('macos-arm64: not implemented yet: ' + ', '.join(unsupported))
+        if link_obj_dir:
+            from .darwin_objects import link_objects
+            from .macos_output import read_objects, publish_image, write_diagnostics
+            image, linked = link_objects(read_objects(link_obj_dir))
+            publish_image(image, output_exe)
+            write_diagnostics(linked, output_exe,
+                              listing=(asm_out or os.path.splitext(output_exe)[0] + '.asm') if asm_listing else None,
+                              labels=dump_labels_out, show_addr=asm_show_addr,
+                              show_bytes=asm_show_bytes, show_text=asm_show_text, dump_data=asm_dump_data)
+            return
+    elif object_emit_only or link_obj_dir:
+        raise CompileError('Python object emission/linking currently requires macos-arm64')
 
     ml = load_minilang_frontend(input_ml)
     ml._incremental_cache_dir = incremental_cache
@@ -1541,7 +1602,7 @@ def compile_to_exe(
 
     extern_sigs = collect_extern_sigs(ml, program, packages_by_file)
 
-    extern_structs = collect_extern_structs(ml, program, packages_by_file)
+    extern_structs = collect_extern_structs(ml, program, packages_by_file, target)
 
     # Step 3: validate extern declarations early (friendly diagnostics)
     validate_extern_sigs(extern_sigs, extern_structs=extern_structs, output_exe=output_exe,
@@ -1595,21 +1656,23 @@ def compile_to_exe(
         cg._incremental_cache.report()
 
     if target == 'macos-arm64':
-        import tempfile
         darwin_runtime.emit_runtime(cg)
-        image = darwin_runtime.build_image(cg)
-        parent = os.path.dirname(os.path.abspath(output_exe))
-        fd, staging = tempfile.mkstemp(prefix='.mlc-macos-', dir=parent)
-        try:
-            with os.fdopen(fd, 'wb') as stream:
-                stream.write(image)
-            if os.name != 'nt':
-                mode = stat.S_IMODE(os.stat(output_exe).st_mode) if os.path.exists(output_exe) else 0o600
-                os.chmod(staging, mode | ((mode & 0o444) >> 2))
-            os.replace(staging, output_exe)
-        finally:
-            if os.path.exists(staging):
-                os.unlink(staging)
+        from .macos_output import publish_image, write_diagnostics, write_objects, read_objects
+        if object_pipeline or object_emit_only:
+            from .darwin_objects import from_codegen, link_objects
+            objects = from_codegen(cg)
+            paths = write_objects(objects, output_exe)
+            print(f'OK: wrote {len(paths)} ARM64 object files to {paths[0].parent}')
+            if object_emit_only:
+                return
+            # Use serialized files for the same link contract as --link-obj-dir.
+            image, cg = link_objects(read_objects(paths[0].parent))
+        else:
+            image = darwin_runtime.build_image(cg)
+        publish_image(image, output_exe)
+        write_diagnostics(cg, output_exe, listing=asm_listing_path, labels=dump_labels_out,
+                          show_addr=asm_show_addr, show_bytes=asm_show_bytes,
+                          show_text=asm_show_text, dump_data=asm_dump_data)
         return
 
     if target in ('linux-x64', 'minux-x64'):
@@ -2171,9 +2234,13 @@ def main(argv: List[str]) -> int:
     parser.epilog = 'Standalone: --pack-exe INPUT OUTPUT; --unpack-exe INPUT OUTPUT. Use --pack=upx --upx PATH for legacy UPX packing.'
     object_pipeline_group = parser.add_mutually_exclusive_group()
     object_pipeline_group.add_argument('--object-pipeline', action='store_true',
-                                       help='accepted for project parity; Python emits the equivalent monolithic image')
+                                       help='emit and link native .mlo fragments on macOS; compatibility option on x64')
     object_pipeline_group.add_argument('--no-object-pipeline', action='store_true',
                                        help='force monolithic mode (the Python compiler default)')
+    parser.add_argument('--object-emit-only', action='store_true',
+                        help='write macOS .mlo fragments to output-parent/tmp/output-stem without linking')
+    parser.add_argument('--link-obj-dir', metavar='DIR',
+                        help='link previously emitted macOS .mlo fragments; input argument is ignored')
     parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64', 'macos-arm64'),
                         help='native output target (default: windows-x64)')
     parser.add_argument('--incremental-cache', metavar='DIR',
@@ -2214,7 +2281,7 @@ def main(argv: List[str]) -> int:
 
     # GC configuration (optional)
     parser.add_argument('--gc-limit', type=parse_size, default=None, help='bytes allocated between GC collections (e.g. 16m)')
-    parser.add_argument('--gc-concurrent', action='store_true', help='Windows background SATB collection (no heap shrink)')
+    parser.add_argument('--gc-concurrent', action='store_true', help='Windows/macOS background SATB collection (no heap shrink)')
     parser.add_argument('--gc-lock-profile', action='store_true', help='instrument concurrent GC heap-monitor waits and holds')
     parser.add_argument('--gc-satb-limit', type=parse_size, default=None, help='SATB deletion log bytes (clamped to 64 bytes through 64 MiB)')
     parser.add_argument('--no-gc-periodic', action='store_true', help='disable periodic GC trigger (collect only on OOM)')
@@ -2233,11 +2300,26 @@ def main(argv: List[str]) -> int:
     parser.add_argument('--pdb-reference', metavar='PATH',
                         help='PDB path recorded in the PE image (for staged builds)')
     parser.add_argument('--subsystem', type=_parse_subsystem, default=3,
-                        help='PE subsystem: console|cui or windows|window|gui (Windows target only)')
+                        help='console|cui or windows|window|gui (Windows PE flag; accepted for macOS apps)')
 
     args = parser.parse_args(argv[1:])
-    if args.target == 'macos-arm64' and (args.emit != 'program' or pack_options.mode or args.pack or args.object_pipeline):
-        print('CompileOptionError: macos-arm64 currently supports unpacked monolithic programs; libraries, packing and the object pipeline are not implemented')
+    if args.debug_info and args.emit != 'program':
+        print('CompileOptionError: --debug-info currently requires program output')
+        return 2
+    if args.target == 'macos-arm64' and (pack_options.mode or args.pack):
+        print('CompileOptionError: macos-arm64 executable packing is not implemented')
+        return 2
+    if args.target != 'macos-arm64' and (args.object_emit_only or args.link_obj_dir):
+        print('CompileOptionError: Python object emission/linking currently requires macos-arm64')
+        return 2
+    if args.object_emit_only and (args.no_object_pipeline or args.link_obj_dir):
+        print('CompileOptionError: --object-emit-only cannot be combined with --no-object-pipeline or --link-obj-dir')
+        return 2
+    if args.emit == 'library' and (args.object_pipeline or args.object_emit_only or args.link_obj_dir):
+        print('CompileOptionError: --emit library cannot be combined with object emission/linking')
+        return 2
+    if args.debug_info and (args.object_pipeline or args.object_emit_only or args.link_obj_dir):
+        print('CompileOptionError: --debug-info currently requires the monolithic pipeline')
         return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')
@@ -2253,8 +2335,8 @@ def main(argv: List[str]) -> int:
         return 2
 
     if args.gc_concurrent:
-        if args.target != 'windows-x64':
-            print('CompileOptionError: --gc-concurrent currently requires windows-x64')
+        if args.target not in ('windows-x64', 'macos-arm64'):
+            print('CompileOptionError: --gc-concurrent requires windows-x64 or macos-arm64')
             return 2
         if args.heap_shrink:
             print('CompileOptionError: --gc-concurrent cannot be combined with --heap-shrink')
@@ -2278,7 +2360,7 @@ def main(argv: List[str]) -> int:
             return 1
         include_dirs.append(dp)
 
-    if not os.path.isfile(inp):
+    if not args.link_obj_dir and not os.path.isfile(inp):
         print(f'Input file not found: {inp}')
         return 1
 
@@ -2289,7 +2371,7 @@ def main(argv: List[str]) -> int:
         return 2
 
     project_digest = ""
-    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile)
+    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile and not args.object_pipeline and not args.object_emit_only and not args.link_obj_dir and not str(out).lower().endswith('.app'))
     if project_cache_enabled:
         try:
             project_digest = project_fingerprint(project_build, inp, include_dirs)
@@ -2363,7 +2445,8 @@ def main(argv: List[str]) -> int:
     try:
         if args.emit == 'library':
             library.compile_library(inp, out, args.target, compile_defines, syntax=args.syntax)
-            print(f"OK: wrote {out} (native x64 shared library, MiniLang Python compiler {COMPILER_VERSION})")
+            library_arch = 'ARM64 Mach-O' if args.target == 'macos-arm64' else 'x64'
+            print(f"OK: wrote {out} (native {library_arch} shared library, MiniLang Python compiler {COMPILER_VERSION})")
             return 0
         compile_to_exe(
             inp,
@@ -2389,8 +2472,11 @@ def main(argv: List[str]) -> int:
             target=str(getattr(args, "target", "windows-x64") or "windows-x64"),
             compile_defines=compile_defines,
             syntax=args.syntax,
+            object_pipeline=args.object_pipeline,
+            object_emit_only=args.object_emit_only,
+            link_obj_dir=args.link_obj_dir,
             incremental_cache=(str(project_build.cache_dir)
-                if project_build is not None and args.target != 'macos-arm64' else args.incremental_cache)
+                if project_build is not None else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )
 
@@ -2481,6 +2567,9 @@ def main(argv: List[str]) -> int:
         # Non-position exceptions: keep it clean (or print traceback if you have a flag)
         print(f"{kind}: {e}")
         return 2
+
+    if args.object_emit_only:
+        return 0
 
     if pack_options.mode == 'compile':
         try:

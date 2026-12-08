@@ -2929,6 +2929,8 @@ class CodegenExpr:
             a.mov_r11_rax()
             a.mov_membase_disp_imm32('r11', 0, OBJ_STRUCT, qword=False)
             a.mov_membase_disp_imm32('r11', 4, sid, qword=False)
+            for i in range(len(names)):
+                a.mov_membase_disp_imm32('r11', 8 + i * 8, 3, qword=True)
             for i, (fty, foff) in enumerate(zip(types, offsets)):
                 self._emit_extern_out_from_stack(fty, int(stack_off) + int(foff), pos)
                 a.mov_r64_membase_disp('r11', 'rsp', base_off)
@@ -2942,11 +2944,14 @@ class CodegenExpr:
             a.cvtss2sd_xmm_xmm('xmm0', 'xmm0')
             self.emit_force_xmm0_to_float_value()
             return
-        if ty == 'double':
+        if ty in ('double', 'f64'):
             a.movsd_xmm_membase_disp('xmm0', 'rsp', int(stack_off))
             self.emit_force_xmm0_to_float_value()
             return
-        if ty in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'bool'):
+        if self.target == 'macos-arm64' and ty in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'bool'):
+            width = 1 if ty in ('i8', 'u8', 'bool') else 2 if ty in ('i16', 'u16') else 4
+            a.native.ldr(0, 4, int(stack_off), width)
+        elif ty in ('i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'bool'):
             a.mov_r32_membase_disp('eax', 'rsp', int(stack_off))
         else:
             a.mov_rax_rsp_disp32(int(stack_off))
@@ -2962,6 +2967,12 @@ class CodegenExpr:
         sig = self.extern_sigs.get(callee_name)
         if not sig:
             raise CompileError(f"Unknown extern function '{callee_name}'", getattr(e, "pos", None))
+
+        if self.target == 'macos-arm64':
+            from ..darwin_aggregate import has_aggregate, emit_direct_call
+            if has_aggregate(self, sig):
+                emit_direct_call(self, e, callee_name)
+                return
 
         params = list(sig.get("params", []))
         ret_ty = sig.get("ret_ty", "void")
@@ -3186,6 +3197,12 @@ class CodegenExpr:
                 # Fallback: sanitize qname (should not normally happen)
                 safe = re.sub(r'[^A-Za-z0-9_]+', '_', str(qn)).strip('_')
                 stub_lbl = f"fn_extern_{safe or 'anon'}"
+
+            if self.target == 'macos-arm64':
+                from ..darwin_aggregate import has_aggregate, emit_stubs
+                if has_aggregate(self, sig):
+                    emit_stubs(self, qn, sig, stub_lbl)
+                    continue
 
             l_fail = f"lbl_extern_stub_fail_{self.new_label_id()}"
             l_done = f"lbl_extern_stub_done_{self.new_label_id()}"
@@ -9087,6 +9104,20 @@ class CodegenExpr:
                 a.mark(l_ok_nv)
                 a.sar_r64_imm8("rax", 3)
                 a.mark(l_done_nv)
+                return
+
+            if callee_name == 'nativeCallbackWithContext':
+                if self.target != 'macos-arm64':
+                    raise self.error('nativeCallbackWithContext currently requires macos-arm64', e)
+                from ..darwin_callbacks import emit_context_callback
+                emit_context_callback(self, e)
+                return
+
+            if callee_name == 'nativeCall':
+                if self.target != 'macos-arm64':
+                    raise self.error('nativeCall currently requires macos-arm64', e)
+                from ..darwin_callbacks import emit_indirect_call
+                emit_indirect_call(self, e)
                 return
 
             # Builtin nativeCallback(fn, "wndproc") -> native function pointer.
