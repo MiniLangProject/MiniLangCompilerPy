@@ -1125,6 +1125,10 @@ function format_modern_source(src, indentSize, maxBlankLines)
   bb = bb_new(len(b) + 128)
   i = 0
   depth = 0
+  // Remember the brace depth of each opening parenthesis. A for-header
+  // semicolon separates clauses, while a semicolon in a nested ASM body
+  // still ends an instruction even if the whole expression is parenthesized.
+  parenScopes = bytes(0)
   lineStart = true
   pendingSpace = false
   pendingBreak = false
@@ -1247,7 +1251,9 @@ function format_modern_source(src, indentSize, maxBlankLines)
       continue
     end if
     bb = bb_pushByte(bb, c)
-    if c == 59 then pendingBreak = true end if
+    if c == 40 then parenScopes = sb_push(parenScopes, depth) end if
+    if c == 41 then parenScopes = sb_pop(parenScopes) end if
+    if c == 59 and (sb_isEmpty(parenScopes) or sb_top(parenScopes) != depth) then pendingBreak = true end if
     i = i + 1
   end while
   if not lineStart then bb = bb_pushByte(bb_trimRightSpaces(bb), 10) end if

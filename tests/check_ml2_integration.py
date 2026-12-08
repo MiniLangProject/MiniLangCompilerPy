@@ -49,6 +49,7 @@ def frontend_checks(pyrepo: Path, work: Path) -> None:
     large = work / "large.ml2"
     large.write_text("/*" + " " * 65536 + "*/\r\n" +
                      "dynamic main(dynamic args) { dynamic @new = 4; print(@new-1); "
+                     "for (int ci = 0; ci < 3; ci++) { @new += ci; } "
                      "print(!false && true || false); print(null == null); }", encoding="utf-8")
     previous_cache = getattr(classic, "_incremental_cache_dir", None)
     previous_ids = getattr(classic, "_incremental_source_ids", None)
@@ -271,7 +272,10 @@ def main() -> None:
             # Function fragments must be invalidated by Modern directive context.
             directed = work / "directed.ml2"
             directed.write_text('#option bool CHOICE = false\n'
-                                'dynamic answer() {\n#if CHOICE\nreturn 19;\n#else\nreturn 27;\n#endif\n}\n'
+                                'dynamic answer() { dynamic result = 0;\n#if CHOICE\n'
+                                'for (int ci = 0; ci < 19; ++ci) { result++; }\n#else\n'
+                                'for (int ci = 0; ci < 27; ci += 1) { result += 1; }\n#endif\n'
+                                'return result;\n}\n'
                                 'dynamic main(dynamic args) { print(answer()); }\n', encoding="utf-8")
             cache = work / ("fragments-" + name)
             for choice, expected in (("false", "27"), ("false", "27"), ("true", "19")):

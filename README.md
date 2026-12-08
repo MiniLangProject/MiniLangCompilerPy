@@ -61,8 +61,9 @@ See the [MinUX guide](docs/MINUX.md) for setup, verified capabilities and limits
 ## Quick start
 
 The development sources support [MiniLang Modern (`.ml2`)](docs/ML2.md) alongside
-Classic `.ml`: braces, mandatory semicolons, type-first functions and `&&`/`||`/`!`
-with the same MiniLang semantics. This is an unreleased source feature; see
+Classic `.ml`: braces, mandatory semicolons, type-first functions, `&&`/`||`/`!`,
+and both `for (int i = 0; i < 10; i++)` and inclusive range loops, with the same
+MiniLang semantics. This is an unreleased source feature; see
 [examples/hello.ml2](examples/hello.ml2) and the [dialect guide](docs/ML2.md).
 Mixed imports work, and `--syntax auto|classic|modern` can override the entry file.
 

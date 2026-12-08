@@ -24,6 +24,7 @@ class Parser(c.Parser):
                  apply_function_contracts=True):
         super().__init__(tokens, source, filename, collect_errors, max_errors,
                          apply_function_contracts=apply_function_contracts)
+        self._cfor_serial = 0
 
     def expect(self, kind, value=None):
         # A wrapper around an array contract can end with >>. Split only when
@@ -588,6 +589,119 @@ class Parser(c.Parser):
         return self._attach_pos(c.AsmExpr(args, names, types, optionals, modes,
                                          rty, ropt, instructions, unsafe), pos)
 
+    def _increment_statement(self, target, operator, pos):
+        # Increment/decrement are statement sugar, never value expressions.
+        # Matching compound assignment's variable-only target rule also avoids
+        # duplicating evaluation of member receivers or array indices.
+        if not isinstance(target, c.Var):
+            raise ParseError("Increment/decrement requires a variable target", pos)
+        one = self._attach_pos(c.Num(1), pos)
+        value = self._attach_pos(c.Bin(target, "+" if operator == "++" else "-", one), pos)
+        return self._attach_pos(c.Assign(target.name, value), pos)
+
+    def _simple_statement(self):
+        """Parse an assignment/call/update without consuming its delimiter."""
+        pos = self.peek().pos
+        if self.peek().kind == "OP" and self.peek().value in ("++", "--"):
+            operator = self.advance().value
+            return self._increment_statement(self.parse_postfix(), operator, pos)
+        if self.peek().kind != "IDENT" and not self._word("new"):
+            raise ParseError(f"Expected a Modern statement, got {self.peek().value!r}", pos)
+        expr = self.parse_postfix()
+        if self.peek().kind == "OP" and self.peek().value in ("++", "--"):
+            return self._increment_statement(expr, self.advance().value, pos)
+        if self.peek().kind == "OP" and self.peek().value in {"="} | set(c.COMPOUND_ASSIGNMENT_OPERATORS):
+            op = self.advance().value
+            value = self.parse_expr()
+            if op != "=":
+                if not isinstance(expr, c.Var):
+                    raise ParseError("Compound assignment currently requires a variable target", pos)
+                value = self._attach_pos(c.Bin(expr, c.COMPOUND_ASSIGNMENT_OPERATORS[op], value), pos)
+            if isinstance(expr, c.Var):
+                node = c.Assign(expr.name, value)
+            elif isinstance(expr, c.Member):
+                node = c.SetMember(expr.target, expr.name, value)
+            elif isinstance(expr, c.Index):
+                node = c.SetIndex(expr.target, expr.index, value)
+            else:
+                raise ParseError("Invalid assignment target", pos)
+            return self._attach_pos(node, pos)
+        if not isinstance(expr, c.Call):
+            raise ParseError("Only assignments, calls or increment/decrement are allowed here", pos)
+        return self._attach_pos(c.ExprStmt(expr), pos)
+
+    def _for_clause_list(self, end_kind, *, initializer=False):
+        if self.peek().kind == end_kind:
+            return []
+        pos = self.peek().pos
+        # A declaration list has one shared contract: int i=0, j=3. A list of
+        # ordinary statements has no declarations: i=0, setup(), j=3.
+        checked = initializer and self._take_word("checked")
+        type_end = self._type_end(self.i) if initializer and not checked else None
+        declared = (type_end is not None and type_end + 1 < len(self.tokens)
+                    and self.tokens[type_end].kind == "IDENT"
+                    and self.tokens[type_end + 1].value == "=")
+        result = []
+        if checked or declared:
+            if checked:
+                self.expect("OP", "<")
+                ty, optional = self.parse_type_ref()
+                self.expect("OP", ">")
+            else:
+                ty, optional = self._contract()
+            while True:
+                name = self.expect("IDENT")
+                self.expect("OP", "=")
+                value = self.parse_expr()
+                if checked:
+                    value = self._guard_expr(value, ty, optional, pos)
+                elif ty is not None:
+                    c._typed_binding_declarations_seen = True
+                    value = self._attach_pos(c.TypeGuard(value, ty, optional, 1), pos)
+                result.append(self._attach_pos(c.Assign(name.value, value, ty, optional), pos))
+                if not self.match("COMMA"):
+                    return result
+                pos = self.peek().pos
+        while True:
+            result.append(self._simple_statement())
+            if not self.match("COMMA"):
+                return result
+
+    def _c_for(self, pos):
+        """Lower three-clause for to the existing scoped If/While core.
+
+        Updates execute at the next loop entry except for the first iteration.
+        Consequently the existing Continue target executes them exactly once,
+        while Break, Return and error propagation bypass them. The condition
+        uses If directly: applying unary `not` could call an overloaded operator.
+        Its branch gives the user body a scope separate from the loop header.
+        """
+        self._cfor_serial += 1
+        # '$' cannot occur in a source identifier, even through @escaping.
+        first = f"$ml2_for_first_{self._cfor_serial}"
+        initialization = self._for_clause_list("SEMI", initializer=True)
+        self._semi()
+        condition = (self._attach_pos(c.Bool(True), self.peek().pos)
+                     if self.peek().kind == "SEMI" else self.parse_expr())
+        self._semi()
+        updates = self._for_clause_list("RPAREN")
+        self.expect("RPAREN")
+        body = self._block()
+
+        def tagged(node):
+            return self._attach_pos(node, pos)
+
+        first_init = tagged(c.Assign(first, tagged(c.Bool(True))))
+        # This private flag is true in the branch below. Reading it before the
+        # write also keeps it captured by the existing lazy-iterator closure
+        # analysis, which visits state-machine blocks in reverse source order.
+        first_done = tagged(c.Assign(first, tagged(c.Unary("not", tagged(c.Var(first))))))
+        first_test = tagged(c.If(tagged(c.Var(first)),
+                                [first_done], [], updates))
+        test = tagged(c.If(condition, body, [], [tagged(c.Break(1))]))
+        loop = tagged(c.While(tagged(c.Bool(True)), [first_test, test]))
+        return tagged(c.If(tagged(c.Bool(True)), initialization + [first_init, loop], [], []))
+
     def parse_stmt(self):
         token = self.peek()
         pos = token.pos
@@ -670,6 +784,8 @@ class Parser(c.Parser):
         if self._word("for") or self._word("foreach"):
             each = self.advance().value == "foreach"
             self.expect("LPAREN")
+            if not each and not (self.peek().kind == "IDENT" and self.peek2().value == "in"):
+                return self._c_for(pos)
             name = self.expect("IDENT").value
             self._expect_word("in")
             first = self.parse_expr()
@@ -779,30 +895,9 @@ class Parser(c.Parser):
                 c._typed_binding_declarations_seen = True
                 value = self._attach_pos(c.TypeGuard(value, ty, optional, 1), pos)
             return self._attach_pos(c.Assign(name, value, ty, optional), pos)
-        if self.peek().kind != "IDENT" and not self._word("new"):
-            raise ParseError(f"Expected a Modern statement, got {self.peek().value!r}", self.peek().pos)
-        expr = self.parse_postfix()
-        if self.peek().kind == "OP" and self.peek().value in {"="} | set(c.COMPOUND_ASSIGNMENT_OPERATORS):
-            op = self.advance().value
-            value = self.parse_expr()
-            if op != "=":
-                if not isinstance(expr, c.Var):
-                    raise ParseError("Compound assignment currently requires a variable target", pos)
-                value = self._attach_pos(c.Bin(expr, c.COMPOUND_ASSIGNMENT_OPERATORS[op], value), pos)
-            if isinstance(expr, c.Var):
-                node = c.Assign(expr.name, value)
-            elif isinstance(expr, c.Member):
-                node = c.SetMember(expr.target, expr.name, value)
-            elif isinstance(expr, c.Index):
-                node = c.SetIndex(expr.target, expr.index, value)
-            else:
-                raise ParseError("Invalid assignment target", pos)
-            self._semi()
-            return self._attach_pos(node, pos)
-        if not isinstance(expr, c.Call):
-            raise ParseError("Only assignments, calls or asm are allowed as statements", pos)
+        node = self._simple_statement()
         self._semi()
-        return self._attach_pos(c.ExprStmt(expr), pos)
+        return node
 
 
 def _parse_compile_expression(text, filename, base_pos):

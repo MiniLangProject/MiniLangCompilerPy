@@ -1,0 +1,198 @@
+// Independent semantic counterpart to cfor.ml's ordinary while loops.
+trace = "";
+ticks = 0;
+notCalls = 0;
+
+struct Gate
+{
+    int value;
+    bool operator !(Gate value)
+    {
+        global notCalls;
+        notCalls++;
+        return true;
+    }
+}
+
+dynamic mark(dynamic value)
+{
+    global trace;
+    trace = trace + value;
+}
+
+dynamic initialize() { mark("I"); return 0; }
+dynamic condition(dynamic value) { mark("C"); return value < 3; }
+dynamic advance(dynamic value) { mark("U"); return value + 1; }
+dynamic badInit() { mark("I"); return error(774, "initializer"); }
+dynamic badCondition() { mark("E"); return error(773, "condition"); }
+dynamic badUpdate(dynamic value) { mark("E"); return error(772, "update"); }
+
+dynamic earlyReturn()
+{
+    for (int value = initialize(); condition(value); value = advance(value))
+    {
+        mark("R");
+        return 11;
+    }
+    return -1;
+}
+
+dynamic initFailure()
+{
+    for (int value = badInit(); condition(value); value = advance(value)) { mark("B"); }
+    return -1;
+}
+
+dynamic conditionFailure()
+{
+    for (int value = initialize(); badCondition(); value = advance(value)) { mark("B"); }
+    return -1;
+}
+
+dynamic updateFailure()
+{
+    defer mark("D");
+    for (int value = initialize(); condition(value); value = badUpdate(value)) { mark("B"); }
+    return -1;
+}
+
+dynamic tick()
+{
+    global ticks;
+    ticks++;
+}
+
+dynamic less(dynamic value, dynamic limit) { return value < limit; }
+
+int accumulated(int limit = 3)
+{
+    int total = 0;
+    for (int value = 0; value < limit; ++value) { total += value; }
+    return total;
+}
+
+lazy iterator int oddValues(int limit)
+{
+    for (int value = 0; value < limit; value++)
+    {
+        if (value % 2 == 0) { continue; }
+        yield value;
+    }
+}
+
+dynamic main(dynamic args)
+{
+    global trace;
+    trace = "";
+    for (int value = initialize(); condition(value); value = advance(value))
+    {
+        mark("B");
+        if (value == 1) { continue; }
+        mark("X");
+    }
+    if (trace != "ICBXUCBUCBXUC") { return 1; }
+
+    trace = "";
+    for (int value = initialize(); condition(value); value = advance(value))
+    {
+        mark("B");
+        break;
+    }
+    if (trace != "ICB") { return 2; }
+    trace = "";
+    if (earlyReturn() != 11 || trace != "ICR") { return 3; }
+
+    trace = "";
+    dynamic initError = try(initFailure());
+    if (initError.code != 774 || trace != "I") { return 4; }
+    trace = "";
+    dynamic conditionError = try(conditionFailure());
+    if (conditionError.code != 773 || trace != "IE") { return 5; }
+    trace = "";
+    dynamic updateError = try(updateFailure());
+    if (updateError.code != 772 || trace != "ICBED") { return 6; }
+
+    int total = 0;
+    for (int first = 0, last = 4; first < last; first++, --last)
+    {
+        total += first * 10 + last;
+    }
+    if (total != 17) { return 7; }
+
+    int index = 9;
+    int other = 9;
+    trace = "";
+    for (mark("I"), index = 0, other = 0; index < 2; mark("A"), index++, mark("B"), other += 2)
+    {
+        mark("X");
+    }
+    if (trace != "IXABXAB" || index != 2 || other != 4) { return 8; }
+
+    int spin = 0;
+    for (;;)
+    {
+        ++spin;
+        if (spin == 4) { break; }
+    }
+    for (; spin > 0;) { spin--; }
+    if (spin != 0) { return 9; }
+    spin++;
+    ++spin;
+    spin--;
+    --spin;
+    if (spin != 0) { return 10; }
+
+    total = 0;
+    for (int outer = 0; outer < 3; outer++)
+    {
+        for (inner in 1..=3)
+        {
+            if (inner == 2) { continue; }
+            total++;
+        }
+        if (outer == 1) { continue; }
+        total += 10;
+    }
+    if (total != 26) { return 11; }
+
+    total = 0;
+    for (int selected = 0; selected < 3; selected++)
+    {
+        switch (selected)
+        {
+            case 1: { continue; }
+            default: { total += selected; }
+        }
+        total += 10;
+    }
+    if (total != 22) { return 12; }
+
+    total = 0;
+    for (int outer = 0; outer < 3; outer++)
+    {
+        while (true) { total++; break 2; }
+        total += 100;
+    }
+    if (total != 1) { return 13; }
+
+    for (int scoped = 0; scoped < 2; scoped++) { }
+    int scoped = 42;
+    if (scoped != 42) { return 14; }
+    for (int scopedIndex = 0; less(scopedIndex, 2); tick(), scopedIndex++)
+    {
+        int tick = 99;
+        int less = 99;
+        if (tick + less != 198) { return 15; }
+    }
+    if (ticks != 2) { return 16; }
+
+    if (accumulated() != 3 || accumulated(limit: 4) != 6) { return 17; }
+    dynamic next = oddValues(6);
+    if (next() != 1 || next() != 3 || next() != 5 || next() != null) { return 18; }
+    Gate gate = Gate(0);
+    int visits = 0;
+    for (; gate;) { visits++; break; }
+    if (visits != 1 || notCalls != 0) { return 19; }
+    print("[OK] ML2 three-clause for");
+    return 0;
+}

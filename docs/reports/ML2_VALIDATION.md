@@ -30,6 +30,22 @@ defaults/variadics, lambdas, classes/structs/interfaces/enums, binary layouts,
 operators, namespaces/imports/packages, synchronization, async, iterators, defer,
 FFI, symbolic ASM, error-value expressions and compile-time directives.
 
+### Additional three-clause for syntax
+
+Both Modern frontends also accept `for (initializer; condition; updates)` in
+addition to the inclusive range form. Initializer declaration/statement lists,
+ordered update lists and all three omitted clauses are supported. Variable-only
+prefix/postfix `++` and `--` are statement sugar for the existing arithmetic and
+assignment operations; they do not introduce value-producing expressions.
+
+The frontend uses only existing scoped `If`, `While`, assignment and `Break`
+nodes. Its loop-entry update selection preserves updates after `continue` and
+skips them after `break`, `return` or propagated errors. A direct `If(condition)`
+keeps ordinary MiniLang truthiness, without invoking an overloaded unary `not`.
+Header and body scopes preserve existing MiniLang binding/contract rules.
+The internal first-pass variable is unspellable in source and is captured
+correctly by the existing lazy-iterator transformation.
+
 ## Verification completed
 
 ### Syntax and semantic ASTs
@@ -38,8 +54,14 @@ FFI, symbolic ASM, error-value expressions and compile-time directives.
   AST comparisons from 20 language families with contract injection enabled and
   disabled. Also checks negative syntax, lexical escapes, type metadata,
   directives, original positions and constructor-only validation.
+- `tests/test_modern_cfor.py`: 12 additional methods for core-AST parity,
+  declaration contracts, clause ordering, empty headers, positions, hygienic
+  names, 30 invalid syntax forms, scope and typed redeclaration rules, overloaded
+  arithmetic/truthiness and nested lazy loops invoked more than once. All 28
+  Modern-specific Python methods pass.
 - `tests/ml2_native_parser.ml`: 17 complete Classic/Modern AST comparisons,
-  22 syntax-negative cases, and additional assertions for standalone ASM,
+  existing syntax-negative cases plus 36 focused C-for negatives, increment
+  parity, header parsing and hygiene reset, and assertions for standalone ASM,
   `>>` type delimiters, modifier order, trailing case commas, BOM/CRLF,
   multiline literals/directives, recovery and subsequent Classic parsing.
   The executable reports `native Modern parser failures=0`.
@@ -63,17 +85,24 @@ exclude source positions and temporary Modern syntax provenance only.
 | `objects` | Inheritance, overrides, interfaces, field defaults, named constructors, `new`, runtime type tests |
 | `native` | Compile directives, binary layout size/offsets, enums, operator overloads, symbolic ASM and native FFI |
 | `async` | Async calls, named arguments, await/select and eager iteration |
+| `cfor` | 19 runtime result checks for initializer/condition/update order, `continue` including switch, nested range loops, `break 2`, return/error exits, defer, declaration/update lists, empty clauses, increments, header/body scopes, lazy iteration and truthiness despite overloaded `not` |
 | Generated source-origin pair | Original script/line/function, CRLF and Unicode before an error, physical CRLF literal normalization and explicit escaped CRLF values |
 
-The final primary matrix contains **60 successful compilations**: both current
+The C-for Classic reference uses independent ordinary while loops and explicit
+updates, rather than copying the new frontend's internal first-pass lowering.
+It also runs successfully with the unchanged native baseline.
+
+The final primary matrix contains **70 successful compilations**: both current
 compilers in both dialects, plus the unchanged native Classic baseline, for Linux
-and Windows. The 30 Linux outputs were executed successfully; all programs
-checked their own results and matched independent stdout goldens. The 30 Windows
+and Windows. The 35 Linux outputs were executed successfully; all programs
+checked their own results and matched independent stdout goldens. The 35 Windows
 outputs were verified as PE images. Windows/Wine execution was unavailable.
 
-An additional native MLO matrix passed for all five static pairs on both targets.
+An additional native MLO matrix passed for all six static pairs and source-origin
+checks on both targets: 28 compilations, with 14 further Linux outputs executed.
+The combined matrices therefore contain 98 successful builds and 49 Linux runs.
 Mixed-module integration also exercises the object pipeline against the final
-native compiler. MinUX Modern `hello.ml2` output was successfully built by both
+native compiler. MinUX Modern `hello.ml2`, now using a three-clause loop, was built by both
 compilers; MinUX execution was not performed on this host.
 
 Source metadata is checked against each original file's own expected location.
@@ -92,6 +121,9 @@ project invalidation after Modern edits, explicitly selected `.txt` entry edits
 and newly ambiguous imports, and
 function-cache invalidation after define changes. Generated Modern shared-library
 exports were loaded through `ctypes` and called successfully.
+The mixed Modern module, cached directive-controlled functions and large token
+cache input now contain three-clause loops and increments; cold/warm/corrupt
+cache paths retain the expected results and exact cached/uncached image bytes.
 
 The native generated AST cache projection passes
 `python3 tools/generate_incremental_ast.py --check`.
@@ -99,6 +131,9 @@ The native generated AST cache projection passes
 `tests/check_ml2_formatter.py` passes with formatters built by both compilers.
 It checks exact Allman layout, four-space default, literal bytes including CRLF,
 comments/directives, idempotence, runtime output and mixed recursive discovery.
+Three-clause headers keep their semicolons on the same line; a parenthesis/brace
+depth stack still separates ASM instructions inside parenthesized expressions.
+Header comments containing fake delimiters are included in the golden checks.
 The existing Classic `tests/check_formatter.py` also passes its exact goldens,
 idempotence, PE/ELF builds and Linux execution cases.
 
@@ -123,8 +158,8 @@ The full Python `test_*.py` suite has one existing failure:
 file lacks vectors for `mark_debug_location`, `mov_membase_disp_r16`,
 `mov_r16_membase_disp`, `movss_membase_disp_xmm` and `movss_xmm_membase_disp`.
 The same failure was reproduced with the unchanged original Python sources.
-The final full run contains 81 tests: 77 pass, 3 are skipped and that one
-baseline failure remains. All 16 Modern-specific test methods pass. Missing
+The final full run contains 93 tests: 89 pass, 3 are skipped and that one
+baseline failure remains. All 28 Modern-specific test methods pass. Missing
 platform-dependent checks are reported as skips rather than passed tests.
 
 The existing backend rejects a callback reference to a class static method in

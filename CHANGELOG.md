@@ -4,6 +4,12 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+- Add three-clause Modern `for (init; condition; update)` alongside range-for,
+  with ordered initializer/update lists, optional clauses and correct updates
+  after `continue`. Add variable-only `++`/`--` statements; preserve MiniLang
+  binding contracts, truthiness, arithmetic, errors and iterator behavior.
+- Keep Modern loop headers on one line in `mlfmt`; cover loop control flow,
+  lazy iterators and cached/mixed-module builds with shared regressions.
 - Add MiniLang Modern (`.ml2`) alongside Classic (`.ml`): C/Java-style braces,
   semicolons, type-first declarations, symbolic logical operators, range-for,
   foreach, named arguments and the full existing language feature set.

@@ -26,7 +26,7 @@ int add(int left, int right)
 dynamic main(dynamic args)
 {
     int total = 0;
-    for (i in 1..=5)
+    for (int i = 1; i <= 5; i++)
     {
         total += i;
     }
@@ -139,7 +139,61 @@ C-style scope. Identifiers remain case-sensitive and use the Classic alphabet.
 Range-for remains inclusive in both directions. Its endpoints are evaluated
 once; descending iteration is automatic. `0..=-1` therefore has two iterations.
 The existing counter binding, `continue` target and multilevel `break` rules
-remain in effect. There is no `for (init; condition; update)` form.
+remain in effect. The three-clause form below is available as an additional
+spelling; it has an explicitly repeated condition and explicit updates.
+
+### Three-clause for
+
+```csharp
+for (int i = 0; i < 10; i++)
+{
+    if (i == 3) { continue; }
+    print(i);
+}
+```
+
+The initializer runs once. The condition is evaluated before every iteration,
+including the first. After the body, the update clause runs, then the condition
+is evaluated again. `continue` reaches the update clause; `break`, `return` and
+automatic error propagation leave the loop without running its updates. The
+condition uses ordinary MiniLang `if`/`while` truthiness and error checks.
+
+Each clause may be empty. An omitted condition is `true`:
+
+```csharp
+for (;;) { break; }
+for (; ready(); step()) { work(); }
+for (int left = 0, right = 9; left < right; left++, right--)
+{
+    print(left + right);
+}
+```
+
+An initializer accepts `T name = value`, `dynamic name = value`,
+`checked<T> name = value`, or assignments/calls/increment statements. A
+declaration list shares its leading type/contract, as in `int i = 0, j = 9`.
+An ordinary initializer list and the update list run left to right. Update
+clauses do not accept declarations. Commas here separate statements; they do
+not introduce a comma expression elsewhere in the language.
+
+New header bindings are visible in the condition, updates and body, and leave
+scope when the loop ends. Body-only bindings are unavailable to the header.
+Existing MiniLang binding rules still apply: `int i = 0` requires a new binding
+and does not shadow a visible `i`; `i = 0` or `dynamic i = 0` writes an existing
+visible binding when there is one. Repeated body calls and captured variables
+keep MiniLang's existing closure semantics.
+
+`i++`, `++i`, `i--` and `--i` are also accepted as standalone statements and in
+initializer/update lists. They mean `i += 1` or `i -= 1`, including existing type
+contracts and overloaded arithmetic. Their target must be a simple variable.
+They do not produce expression values: `print(i++)` and `x = ++i` remain invalid.
+
+The frontend lowers this form directly to existing scoped `If`, `While` and
+assignment nodes. The first-pass/update selection sits at the loop head, so
+every existing `continue` path reaches updates once, including through switches
+and synchronized blocks. No new runtime loop or C numeric semantics are added.
+
+### Switch and match
 
 ```csharp
 switch (value)
@@ -157,8 +211,9 @@ existing handling of repeated defaults and overlapping cases is preserved.
 remain type tests. Use `div` for integer floor division: `//` is a comment.
 Other existing operators, `??`, `?.`, assignments and compound assignments keep
 their existing precedence, associativity and target restrictions. In particular,
-`??` keeps MiniLang's associativity. This frontend does not accept `++`, `--`,
-ternary expressions, assignment expressions or new pointer operators.
+`??` keeps MiniLang's associativity. Increment/decrement are statement-only
+forms as described above. Ternary expressions, assignment expressions and new
+pointer operators remain unsupported.
 
 Strings use the same decoder, including existing unknown-escape behavior and
 multiline literal values. Physical CRLF in a literal has the same LF value as
@@ -317,7 +372,7 @@ native repository; its parser-specific test is described below.
 
 ```sh
 # Python lexer/parser AST parity and negative syntax/constructor cases
-python3 -m unittest discover -s tests -p test_modern_parser.py
+python3 -m unittest discover -s tests -p 'test_modern*.py'
 
 # Independent runnable pairs through both implementations
 python3 tests/check_ml2.py --compiler mlc_win64.py \

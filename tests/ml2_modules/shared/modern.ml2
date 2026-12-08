@@ -1,4 +1,8 @@
 package shared.modern;
 dynamic modern_value() {
-    return 88;
+    dynamic sum = 0;
+    for (int ci = 0; ci < 4; ci++) {
+        sum += ci;
+    }
+    return 88 + sum - 6;
 }

@@ -272,11 +272,11 @@ class ModernParserParityTests(unittest.TestCase):
 
     def test_invalid_modern_forms(self):
         invalid = ["print(1)", "if(true) print(1);", "{print(1);}",
-                   "for(i=0;i<5;i+=1){}", "int a;", "x=void;", "x=not true;",
+                   "for(i=0;i<5;i+=1;i++){}", "int a;", "x=void;", "x=not true;",
                    "x=true and false;", "x=true or false;", "x=y is !int;",
                    "null value=1;", "checked<null> value=1;", "checked<dynamic> value=1;",
                    "x=y is null;", "x=y is foreach;", "then value=1;",
-                   "x=3; x++;", "f(name:1,2);", "f(name=1);",
+                   "x=3; y=x++;", "f(name:1,2);", "f(name=1);",
                    "dynamic f(int x=1,int y){}", "dynamic f(int ...x,int y){}",
                    "f=(int x=1)=>x;", "f=dynamic(int ...x)=>x;",
                    "namespace x{print(1);}", "global x;", "defer done();",

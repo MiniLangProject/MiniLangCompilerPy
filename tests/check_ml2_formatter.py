@@ -36,6 +36,11 @@ def main() -> int:
             original = (b'#option bool ENABLE = true\n'
                         b'dynamic main(dynamic args){ // start\n'
                         b'dynamic text = "' + literal + b'"; // keep with statement\n'
+                        b'dynamic total = 0;\n'
+                        b'for (int i = 0 /* fake ) ; */; i < (3); i++){total += i;}\n'
+                        b'++total; total--;\n'
+                        b'if (total != 3){return 2;}\n'
+                        b'for (;;){break;}\n'
                         b'#if ENABLE\n'
                         b'if (len(text) < 10){return 1;}\n'
                         b'#else\n'
@@ -47,6 +52,21 @@ def main() -> int:
                         b'dynamic main(dynamic args)\n'
                         b'{ // start\n'
                         b'    dynamic text = "' + literal + b'"; // keep with statement\n'
+                        b'    dynamic total = 0;\n'
+                        b'    for (int i = 0 /* fake ) ; */; i < (3); i++)\n'
+                        b'    {\n'
+                        b'        total += i;\n'
+                        b'    }\n'
+                        b'    ++total;\n'
+                        b'    total--;\n'
+                        b'    if (total != 3)\n'
+                        b'    {\n'
+                        b'        return 2;\n'
+                        b'    }\n'
+                        b'    for (;;)\n'
+                        b'    {\n'
+                        b'        break;\n'
+                        b'    }\n'
                         b'#if ENABLE\n'
                         b'    if (len(text) < 10)\n'
                         b'    {\n'
@@ -74,6 +94,19 @@ def main() -> int:
             after = checked(runtime(args.target, image), "after formatting", cwd=work)
             if before != after or before.replace(b"\r\n", b"\n") != b"[OK] ML2 formatter\n":
                 raise AssertionError("Formatting changed runtime output")
+            # ASM instructions remain statement boundaries even when the ASM
+            # expression occurs inside parentheses. Header semicolon handling
+            # must not flatten their layout or count delimiters in comments.
+            asm_source = work / "asm.ml2"
+            asm_source.write_bytes(b'dynamic value = (asm x64<int>() {mov result, 7;add result, 1;});\n')
+            asm_expected = (b'dynamic value = (asm x64<int>()\n{\n'
+                            b'    mov result, 7;\n    add result, 1;\n}\n);\n')
+            checked([*runner, str(asm_source), "--inplace"], "parenthesized ASM", cwd=ROOT)
+            if asm_source.read_bytes() != asm_expected:
+                raise AssertionError(f"Parenthesized ASM statement layout changed: {asm_source.read_bytes()!r}")
+            checked([*runner, str(asm_source), "--inplace"], "parenthesized ASM twice", cwd=ROOT)
+            if asm_source.read_bytes() != asm_expected:
+                raise AssertionError("Parenthesized ASM formatting is not idempotent")
             # Directory mode chooses dialect and its default indentation per file.
             tree = work / "mixed"
             tree.mkdir()
@@ -84,8 +117,8 @@ def main() -> int:
                 raise AssertionError("Classic directory formatting changed")
             if (tree / "modern.ML2").read_bytes() != b'dynamic main(dynamic args)\n{\n    print("modern");\n}\n':
                 raise AssertionError("Modern files missing from recursive formatting")
-            print("[OK] ML2 formatter: Allman, CRLF literals, comments, directives, "
-                  "idempotence, runtime and mixed recursion")
+            print("[OK] ML2 formatter: Allman, for headers, ASM, CRLF literals, comments, "
+                  "directives, idempotence, runtime and mixed recursion")
     except (AssertionError, OSError, subprocess.TimeoutExpired) as error:
         print(f"[FAIL] {error}", file=sys.stderr)
         return 1

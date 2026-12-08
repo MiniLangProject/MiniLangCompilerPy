@@ -7,7 +7,7 @@ int add(int left, int right)
 dynamic main(dynamic args)
 {
     int total = 0;
-    for (i in 1..=5)
+    for (int i = 1; i <= 5; i++)
     {
         total += i;
     }
