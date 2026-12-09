@@ -6,9 +6,9 @@ programs: their bodies can contain local variables, branches, loops, calls,
 recursion, imports, standard-library calls and managed objects. Classic `.ml`
 and Modern `.ml2` sources can be mixed in the same project.
 
-This guide describes the expanded mode in the current source revision. Rebuild
-the compiler to use it; the original 1.3.20/1.3.21 binary packages contain the
-earlier arithmetic-only library emitter.
+This guide describes the expanded mode released in **1.3.22**. Use version
+1.3.22 or later; the original 1.3.20/1.3.21 binary packages contain the earlier
+arithmetic-only library emitter.
 
 The same library supports two entry paths: a normal MiniLang `import`, and the
 native C interface for other languages or explicit `extern` declarations.
@@ -88,7 +88,7 @@ python3 /path/to/MiniLangCompilerPy/mlc_win64.py \
   app/main.ml2 app/main.exe --target windows-x64 -I lib
 ```
 
-The rebuilt self-hosted compiler accepts the same arguments; replace
+The self-hosted compiler accepts the same arguments; replace
 `python3 /path/to/MiniLangCompilerPy/mlc_win64.py` with its executable. Classic
 source uses the same import without the semicolon:
 

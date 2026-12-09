@@ -2,6 +2,26 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.22 - 2026-12-09
+
+- Build full-runtime Windows/Linux libraries with normal MiniLang function
+  bodies, managed values, recursion, imports, closures, async and iterators.
+  Keep `--emit library` and add `win-lib` / `linux-lib` target aliases.
+- Resolve compiled MiniLang DLLs/SOs through ordinary imports using embedded,
+  versioned declaration metadata. Deploy transitive native dependencies beside
+  the application and preserve replacement between process runs.
+- Share heap, globals, type identities, object/interface dispatch and GC roots
+  across the application and attached libraries; initialize each module once.
+  Preserve typed global contracts and application-defined type dispatch.
+- Validate interface/runtime compatibility and required native bindings. Track
+  native dependencies in project caches and restore deployment copies on hits.
+- Preserve explicit `extern` declarations and the standalone C ABI; generate
+  headers, expose managed handles and support foreign-thread/re-entrant calls.
+  Protect the lifetime of attached shared-runtime dependency graphs.
+- Add source-free cross-compiler import, replacement, semantic, cache, C ABI,
+  lifecycle and metadata regressions. See `docs/NATIVE_LIBRARIES.md` and the
+  1.3.22 release notes for platform scope and compatibility requirements.
+
 ## 1.3.21 - 2026-12-08
 
 - Add three-clause Modern `for (init; condition; update)` alongside range-for,

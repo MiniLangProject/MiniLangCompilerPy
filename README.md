@@ -8,7 +8,14 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.21.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.22.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.22 adds full MiniLang DLL/SO output and ordinary imports of compiled
+libraries on Windows and Linux. Imported code shares the application's managed
+values and runtime, while compatible libraries remain separately replaceable.
+The existing external-library ABI remains supported. See the
+[native library guide](docs/NATIVE_LIBRARIES.md) and
+[1.3.22 release notes](RELEASE_NOTES_1.3.22.md).
 
 Version 1.3.21 adds MiniLang Modern (`.ml2`) alongside Classic (`.ml`):
 C/Java-style braces, type-first declarations, symbolic operators and both
@@ -142,9 +149,9 @@ library also receives a generated C header (`output.dll.h` or `output.so.h`).
 See [Native libraries](docs/NATIVE_LIBRARIES.md) for the value/ownership API,
 generic calls with defaults and variadics, foreign-thread calls, errors and
 host examples. Managed integers retain their signed61 range even with an
-`int64_t` C carrier. Rebuild the compiler from this source revision to use the
-expanded mode; the original 1.3.20/1.3.21 packages contain the earlier restricted
-emitter. MinUX still uses that runtime-free, single-expression `i64` mode.
+`int64_t` C carrier. Use compiler version 1.3.22 or later for this expanded
+mode; the original 1.3.20/1.3.21 packages contain the earlier restricted emitter.
+MinUX still uses that runtime-free, single-expression `i64` mode.
 
 ## Language and runtime
 
