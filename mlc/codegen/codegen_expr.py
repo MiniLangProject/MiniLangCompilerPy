@@ -4793,7 +4793,8 @@ class CodegenExpr:
         a.mark(done)
 
     def emit_expr(self, e: Any, *, allow_float_box_elision: bool = True,
-                  allow_float_tree_elision: bool = True) -> None:
+                  allow_float_tree_elision: bool = True,
+                  skip_thread_method: bool = False) -> None:
         """Emit code so that RAX contains the Value."""
         ml = self.ml
         a = self.asm
@@ -7039,7 +7040,8 @@ class CodegenExpr:
 
             # Native Thread object methods. They intentionally share the member-call
             # spelling with user structs but dispatch by the reserved OBJ_THREAD id.
-            if isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None:
+            if (isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None
+                    and not skip_thread_method):
                 mname = str(getattr(callee_expr, 'name', getattr(callee_expr, 'field', '')) or '')
                 thread_methods = {
                     'Start': ((0, 1), 'fn_thread_start'),
@@ -7053,16 +7055,16 @@ class CodegenExpr:
                     'Result': (0, 'fn_thread_result'),
                     'Close': (0, 'fn_thread_close'),
                 }
-                if mname in thread_methods:
+                tgt = getattr(callee_expr, 'target', getattr(callee_expr, 'obj', None))
+                known_type = self._opt_expr_known_type(tgt)
+                # Concrete user types retain normal named/default argument normalization.
+                if (mname in thread_methods
+                        and not (isinstance(known_type, str) and known_type.startswith('struct:'))):
                     arity_spec, helper = thread_methods[mname]
                     args = list(getattr(e, 'args', []) or [])
-                    if any(name is not None for name in list(getattr(e, 'arg_names', []) or [])):
-                        raise self.error(f"Thread.{mname} does not accept named arguments", e)
+                    arg_names = list(getattr(e, 'arg_names', []) or [])
+                    named = any(name is not None for name in arg_names)
                     allowed = arity_spec if isinstance(arity_spec, tuple) else (arity_spec,)
-                    if len(args) not in allowed:
-                        allowed_s = ' or '.join(str(x) for x in allowed)
-                        raise self.error(f"Thread.{mname} expects {allowed_s} arguments, got {len(args)}", e)
-                    tgt = getattr(callee_expr, 'target', getattr(callee_expr, 'obj', None))
                     total = 1 + len(args)
                     base = self.alloc_expr_temps(total * 8)
                     self.emit_expr(tgt)
@@ -7072,51 +7074,75 @@ class CodegenExpr:
                         a.mov_rsp_disp32_rax(base + (i + 1) * 8)
 
                     fid = self.new_label_id()
-                    l_fail = f'thread_method_fail_{fid}'
+                    l_fallback = f'thread_method_fallback_{fid}'
                     l_bad_timeout = f'thread_method_bad_timeout_{fid}'
                     l_done = f'thread_method_done_{fid}'
                     a.mov_r64_membase_disp('rcx', 'rsp', base)
                     a.mov_r64_r64('r11', 'rcx')
                     a.and_r64_imm('r11', 7)
                     a.cmp_r64_imm('r11', TAG_PTR)
-                    a.jcc('ne', l_fail)
+                    a.jcc('ne', l_fallback)
+                    a.test_r64_r64('rcx', 'rcx')
+                    a.jcc('e', l_fallback)
                     a.mov_r32_membase_disp('r11d', 'rcx', 0)
                     a.cmp_r32_imm('r11d', OBJ_THREAD)
-                    a.jcc('ne', l_fail)
+                    a.jcc('ne', l_fallback)
 
-                    if mname == 'Start':
-                        if args:
+                    # The spelling alone does not establish a Thread receiver.
+                    # Signature errors belong only to the OBJ_THREAD branch.
+                    if named:
+                        self._emit_make_error_const(
+                            ERR_CALL_NOT_CALLABLE,
+                            f"Thread.{mname} does not accept named arguments")
+                    elif len(args) not in allowed:
+                        allowed_s = ' or '.join(str(x) for x in allowed)
+                        self._emit_make_error_const(
+                            ERR_CALL_NOT_CALLABLE,
+                            f"Thread.{mname} expects {allowed_s} arguments, got {len(args)}")
+                    else:
+                        if mname == 'Start':
+                            if args:
+                                a.mov_r64_membase_disp('rdx', 'rsp', base + 8)
+                                a.mov_r32_imm32('r8d', 1)
+                            else:
+                                a.mov_r64_imm64('rdx', enc_void())
+                                a.xor_r32_r32('r8d', 'r8d')
+                        elif mname == 'SetLogicalId':
                             a.mov_r64_membase_disp('rdx', 'rsp', base + 8)
-                            a.mov_r32_imm32('r8d', 1)
-                        else:
-                            a.mov_r64_imm64('rdx', enc_void())
-                            a.xor_r32_r32('r8d', 'r8d')
-                    elif mname == 'SetLogicalId':
-                        a.mov_r64_membase_disp('rdx', 'rsp', base + 8)
-                    elif mname == 'Join':
-                        if args:
-                            a.mov_r64_membase_disp('rdx', 'rsp', base + 8)
-                            a.mov_r64_r64('r11', 'rdx')
-                            a.and_r64_imm('r11', 7)
-                            a.cmp_r64_imm('r11', TAG_INT)
-                            a.jcc('ne', l_bad_timeout)
-                            a.sar_r64_imm8('rdx', 3)
-                            a.cmp_r64_imm('rdx', 0)
-                            a.jcc('l', l_bad_timeout)
-                            a.cmp_r64_imm('rdx', 0x7FFFFFFF)
-                            a.jcc('g', l_bad_timeout)
-                        else:
-                            a.mov_r32_imm32('edx', 0xFFFFFFFF)
-                    a.call(helper)
+                        elif mname == 'Join':
+                            if args:
+                                a.mov_r64_membase_disp('rdx', 'rsp', base + 8)
+                                a.mov_r64_r64('r11', 'rdx')
+                                a.and_r64_imm('r11', 7)
+                                a.cmp_r64_imm('r11', TAG_INT)
+                                a.jcc('ne', l_bad_timeout)
+                                a.sar_r64_imm8('rdx', 3)
+                                a.cmp_r64_imm('rdx', 0)
+                                a.jcc('l', l_bad_timeout)
+                                a.cmp_r64_imm('rdx', 0x7FFFFFFF)
+                                a.jcc('g', l_bad_timeout)
+                            else:
+                                a.mov_r32_imm32('edx', 0xFFFFFFFF)
+                        a.call(helper)
                     a.jmp(l_done)
                     a.mark(l_bad_timeout)
                     self._emit_make_error_const(
                         ERR_CALL_NOT_CALLABLE,
                         'Thread.Join timeout must be an integer in range 0..2147483647')
                     a.jmp(l_done)
-                    a.mark(l_fail)
-                    self._emit_make_error_const(ERR_METHOD_NOT_FOUND,
-                                                f"No matching Thread method '{mname}' for receiver")
+                    a.mark(l_fallback)
+                    # Preserve left-to-right, exactly-once evaluation while
+                    # reusing ordinary struct and native semantic dispatch.
+                    receiver = ml.DeferredCapture(base)
+                    captured_args = [ml.DeferredCapture(base + (i + 1) * 8)
+                                     for i in range(len(args))]
+                    fallback = ml.Call(ml.Member(receiver, mname), captured_args, arg_names)
+                    for attr in ('_pos', '_filename'):
+                        if hasattr(e, attr):
+                            setattr(fallback, attr, getattr(e, attr))
+                        if hasattr(callee_expr, attr):
+                            setattr(fallback.callee, attr, getattr(callee_expr, attr))
+                    self.emit_expr(fallback, skip_thread_method=True)
                     a.mark(l_done)
                     self._emit_auto_errprop()
                     self.free_expr_temps(total * 8)

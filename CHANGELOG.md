@@ -2,6 +2,19 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.23 - 2026-12-09
+
+- Dispatch user-defined methods with native Thread spellings through normal
+  struct and managed-library lookup. Check the receiver's native Thread identity
+  before applying Thread signatures or runtime helpers.
+- Preserve named/default arguments for known struct receivers and evaluate
+  dynamic receivers and arguments once in source order, keeping managed values
+  rooted during dispatch. Retain native Thread lifecycle and timeout validation.
+- Add shared source and source-free library regressions covering all ten Thread
+  spellings, host-defined types, mixed Python/native compiler builds, collection
+  between arguments, and non-object/void receiver errors. Linux runtime and
+  Windows cross-compilation checks pass; Windows execution was unavailable.
+
 ## 1.3.22 - 2026-12-09
 
 - Build full-runtime Windows/Linux libraries with normal MiniLang function
