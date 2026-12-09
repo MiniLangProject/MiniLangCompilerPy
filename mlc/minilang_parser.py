@@ -3728,10 +3728,18 @@ def prepare_language_features(program: List[Stmt]) -> List[Stmt]:
     helpers: List[Stmt] = []
     if lowerer.needs_await:
         helper = lowerer.await_helper()
-        helpers.append(_copy_source_pos(helper, lowerer.await_source) if lowerer.await_source is not None else helper)
+        # This shared helper is inserted before the combined modules. Giving
+        # it the first await's source-file identity would put a declaration
+        # before that module's `package`, and would bind the helper to that
+        # package instead of the compiler's global runtime namespace.
+        helper._filename = "__ml_generated__"
+        helper._pos = 0
+        helpers.append(helper)
     if lowerer.needs_select:
         helper = lowerer.select_helper()
-        helpers.append(_copy_source_pos(helper, lowerer.select_source) if lowerer.select_source is not None else helper)
+        helper._filename = "__ml_generated__"
+        helper._pos = 0
+        helpers.append(helper)
     if lowerer.needs_async_pool:
         pool_type: Expr = Member(Member(Member(Var("std"), "concurrent"), "thread_pool"), "ThreadPool")
         pool_init = Assign(lowerer.async_pool_name,
@@ -3739,6 +3747,8 @@ def prepare_language_features(program: List[Stmt]) -> List[Stmt]:
         # This initializer is compiler-generated infrastructure, not user code.
         # Keeping its neutral source position also keeps both frontends' debug
         # line tables deterministic.
+        pool_init._filename = "__ml_generated__"
+        pool_init._pos = 0
         helpers.insert(0, pool_init)
     return helpers + lowered
 

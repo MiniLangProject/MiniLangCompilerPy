@@ -2026,7 +2026,21 @@ class CodegenExpr:
         a.push_reg("r13")
         a.push_reg("r14")
         a.push_reg("r15")
-        a.sub_rsp_imm8(40)
+        library_callback = bool(self.heap_config.get('library_mode'))
+        if library_callback:
+            a.sub_rsp_imm32(296)
+            for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
+                a.mov_membase_disp_r64('rsp', 32 + index * 8, register)
+            for register in range(6, 16):
+                a.movdqu_membase_disp_xmm('rsp', 128 + (register - 6) * 16, f'xmm{register}')
+            a.lea_r64_membase_disp('rcx', 'rsp', 64)
+            a.call('ml_library_enter')
+            a.test_r64_r64('rax', 'rax')
+            a.jcc('ne', ret_zero_lbl + '_boundary_failed')
+            for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
+                a.mov_r64_membase_disp(register, 'rsp', 32 + index * 8)
+        else:
+            a.sub_rsp_imm8(40)
 
         # Convert WNDPROC(HWND, UINT, WPARAM, LPARAM) to MiniLang int values.
         a.shl_r64_imm8("rcx", 3)
@@ -2043,7 +2057,18 @@ class CodegenExpr:
         self._emit_native_callback_ret_lresult(ret_zero_lbl, ret_done_lbl)
 
         a.mark(ret_done_lbl)
-        a.add_rsp_imm8(40)
+        if library_callback:
+            a.lea_r64_membase_disp('rcx', 'rsp', 64)
+            a.call('ml_library_leave')
+            a.jmp(ret_zero_lbl + '_boundary_restore')
+            a.mark(ret_zero_lbl + '_boundary_failed')
+            a.xor_r32_r32('eax', 'eax')
+            a.mark(ret_zero_lbl + '_boundary_restore')
+            for register in range(6, 16):
+                a.movdqu_xmm_membase_disp(f'xmm{register}', 'rsp', 128 + (register - 6) * 16)
+            a.add_rsp_imm32(296)
+        else:
+            a.add_rsp_imm8(40)
         a.pop_reg("r15")
         a.pop_reg("r14")
         a.pop_reg("r13")
@@ -2343,6 +2368,12 @@ class CodegenExpr:
         a.mov_r32_membase_disp("r10d", "rax", 4)
         a.cmp_r32_imm("r10d", ERROR_STRUCT_ID)
         a.jcc("ne", l_noerr)
+        if getattr(self, '_library_init_ret_label', None) and not self.in_function:
+            for _ in range(sync_cleanup_depth):
+                a.call('fn_sync_leave')
+            a.jmp(self._library_init_ret_label)
+            a.mark(l_noerr)
+            return
         if sync_cleanup_depth > 0:
             # Synchronized assignments hold the recursive process monitor while
             # their RHS is evaluated. Any propagated error must unwind those
@@ -3801,7 +3832,7 @@ class CodegenExpr:
         def block(body, namespace=None):
             for st in body:
                 if not self.in_function:
-                    self._current_fn_file = getattr(st, '_filename', None) or self._current_fn_file
+                    self._current_fn_file = getattr(st, '_filename', None) or getattr(self, '_current_fn_file', self.filename)
                     self.current_file_prefix = self._file_prefix_map.get(self._current_fn_file, '')
                     self.current_qname_prefix = namespace if namespace is not None else self.current_file_prefix
                     self._current_fn_qname = (self.current_qname_prefix + '__toplevel__'
@@ -4451,6 +4482,13 @@ class CodegenExpr:
                       'enum', 'error', 'thread', 'void', 'unknown'}
         if array_code:
             self._emit_typed_array_test(loaded, array_code)
+        elif canonical == '__ml_native_number' and self.heap_config.get('library_mode'):
+            numeric_done = f'library_numeric_guard_{lid}'
+            self._emit_typeof_literal_check(loaded, 'int')
+            a.cmp_rax_imm8(enc_bool(True))
+            a.jcc('e', numeric_done)
+            self._emit_typeof_literal_check(loaded, 'float')
+            a.mark(numeric_done)
         elif e.binding_write and canonical in primitives:
             if canonical in ('error', 'unknown'):
                 self.emit_expr(loaded)
@@ -4849,6 +4887,24 @@ class CodegenExpr:
         if hasattr(ml, 'IsType') and isinstance(e, ml.IsType):
             ty_raw = str(getattr(e, 'type_name', '') or '')
             neg = bool(getattr(e, 'negated', False))
+            if self.heap_config.get('library_mode') and ty_raw in ('int', 'float', '__ml_native_number'):
+                off = self.alloc_expr_temps(8)
+                self.emit_expr(e.expr)
+                a.mov_rsp_disp32_rax(off)
+                loaded = ml.DeferredCapture(off)
+                if ty_raw == '__ml_native_number':
+                    done = f'library_is_number_{self.new_label_id()}'
+                    self._emit_typeof_literal_check(loaded, 'int')
+                    a.cmp_rax_imm8(enc_bool(True))
+                    a.jcc('e', done)
+                    self._emit_typeof_literal_check(loaded, 'float')
+                    a.mark(done)
+                else:
+                    self._emit_typeof_literal_check(loaded, ty_raw)
+                self.free_expr_temps(8)
+                if neg:
+                    a.xor_r64_imm8('rax', 8)
+                return
             array_code = ml.typed_array_code(ty_raw)
             if array_code:
                 self._emit_typed_array_test(e.expr, array_code, neg)

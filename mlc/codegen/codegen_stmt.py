@@ -5716,11 +5716,12 @@ class CodegenStmt:
         if getattr(self, '_incremental_cache', None) is not None:
             self._incremental_cache.prepare(program)
         a = self.asm
-        if self.debug_info:
+        library_mode = bool(self.heap_config.get('library_mode'))
+        if self.debug_info or library_mode:
             a.mark('__ml_entry')
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
-        self.native_threads_possible = self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
+        self.native_threads_possible = library_mode or self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
@@ -5828,7 +5829,7 @@ class CodegenStmt:
                         raise self.error(f"function name '{base_name}' is reserved", st)
 
                     # Special entrypoint: main(args) (top-level only)
-                    if base_name == "main":
+                    if base_name == "main" and not library_mode:
                         if prefix:
                             raise self.error(
                                 "main(args) must be declared at top-level (not inside a namespace or package)", st)
@@ -6114,7 +6115,7 @@ class CodegenStmt:
         self._file_prefix_map = file_prefix_map
         self.current_file_prefix = ''
         self._validate_modern_constructor_calls(program)
-        self._dead_functions = codegen_opt.unused_functions(self)
+        self._dead_functions = set() if library_mode else codegen_opt.unused_functions(self)
 
         # Step 10.0: materialize boxed string constants for typeName(x).
         # typeName() is like typeof(), but returns concrete struct/enum names.
@@ -6744,13 +6745,16 @@ class CodegenStmt:
         main_frame = align_to_mod(frame_end + 0x20, 16, 8)  # entry RSP is 8 mod 16
         root_rec_off = main_frame - 0x20
 
+        if library_mode:
+            for register in ('rbx', 'rbp', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15'):
+                a.push_reg(register)
         a.sub_rsp_imm32(main_frame)
 
         # For GUI / windows-subsystem builds, detach from any inherited console.
         # This preserves normal Win32 window behavior (e.g. fullscreen) while
         # preventing a console window/scrollbar from sticking around when started
         # from PowerShell/cmd.
-        if getattr(self, 'is_windows_subsystem', False):
+        if getattr(self, 'is_windows_subsystem', False) and not library_mode:
             a.mov_rax_rip_qword('iat_FreeConsole')
             a.call_rax()
 
@@ -6761,7 +6765,7 @@ class CodegenStmt:
         a.mov_rbx_rax()
 
         # SetConsoleOutputCP(CP_UTF8=65001) so UTF-8 bytes are displayed correctly if we fall back to WriteFile
-        if not getattr(self, 'is_windows_subsystem', False):
+        if not getattr(self, 'is_windows_subsystem', False) and not library_mode:
             a.mov_rcx_imm32(65001)
             a.mov_rax_rip_qword('iat_SetConsoleOutputCP')
             a.call_rax()
@@ -6799,6 +6803,8 @@ class CodegenStmt:
         self.emit_gc_push_root_frame(root_rec_off, entry_root_base, entry_root_static_top)
         self._current_root_rec_off = root_rec_off
         self._current_root_static_qwords = (entry_root_static_top - entry_root_base) // 8
+        if library_mode:
+            self._library_init_ret_label = '__ml_library_init_return'
 
         # Point global function names at immutable OBJ_FUNCTION objects in .rdata.
         voidv = enc_void()
@@ -7053,7 +7059,7 @@ class CodegenStmt:
 
         # If main(args) exists (top-level), call it after executing top-level code.
         main_name = getattr(self, "main_function", None)
-        if main_name:
+        if main_name and not library_mode:
             # args := build_args()  (argv[1..] as array<string>)
             a.call("fn_build_args")
             a.mov_r64_r64("rcx", "rax")  # RCX = args
@@ -7101,10 +7107,19 @@ class CodegenStmt:
             a.mov_rax_rip_qword("iat_ExitProcess")
             a.call_rax()
 
-        # No main(): default ExitProcess(0)
-        a.xor_ecx_ecx()
-        a.mov_rax_rip_qword('iat_ExitProcess')
-        a.call_rax()
+        if library_mode:
+            a.mov_rax_imm64(enc_void())
+            a.mark(self._library_init_ret_label)
+            self.emit_gc_pop_root_frame(root_rec_off)
+            a.add_rsp_imm32(main_frame)
+            for register in ('r15', 'r14', 'r13', 'r12', 'rdi', 'rsi', 'rbp', 'rbx'):
+                a.pop_reg(register)
+            a.ret()
+        else:
+            # No main(): default ExitProcess(0)
+            a.xor_ecx_ecx()
+            a.mov_rax_rip_qword('iat_ExitProcess')
+            a.call_rax()
 
         self.emit_deferred_cold_blocks()
         if self.debug_info:
@@ -7112,6 +7127,10 @@ class CodegenStmt:
             a.debug_functions.append(('__ml_entry', '__ml_entry_debug_end', '__ml_entry',
                                       os.path.abspath(self.filename), 1, '__ml_entry', -1))
         self.pop_cold_block_scope()
+        if library_mode:
+            self._library_init_ret_label = None
+            from .. import library
+            library.emit_runtime_exports(self)
 
         # Internal per-file module init blocks currently execute inline in the
         # entry stub (see above) so they share the entry frame/scratch area.

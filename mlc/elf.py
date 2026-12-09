@@ -326,3 +326,183 @@ def build_shared_elf64(text: bytes, name: str, exports: list[tuple[str, int, int
                             (section_names_off, section_names), (sections_off, sections)):
         image[offset:offset + len(content)] = content
     return bytes(image)
+
+
+@dataclass(frozen=True)
+class _SharedDynamicBlob:
+    data: bytes
+    table_offset: int
+    table_size: int
+    strings_offset: int
+    strings_size: int
+    symbols_offset: int
+    symbols_size: int
+    hash_offset: int
+    hash_size: int
+    rela_offset: int
+    rela_size: int
+
+
+def plan_shared_elf64(text_size: int, rdata_size: int, data_size: int,
+                      dynamic_size: int) -> ELFLayout:
+    """Plan a load-address-independent image using the normal section offsets."""
+    normal = plan_elf64(text_size, rdata_size, data_size, dynamic_size)
+    return ELFLayout(0, normal.text_off, normal.rdata_off, normal.data_off,
+                     normal.dynamic_off, normal.bss_off)
+
+
+def _shared_dynamic_blob(name: str, exports: Sequence[tuple[str, int, int]],
+                         imports: list[DynamicImport], relative_relocations: Sequence[Sequence[int]],
+                         text_off: int, data_off: int, blob_off: int,
+                         init_offset: int) -> _SharedDynamicBlob:
+    """Serialize exports, dependencies and loader-applied data-pointer fixups."""
+    libraries = list(dict.fromkeys(item.library for item in imports))
+    imported_symbols = list(dict.fromkeys(item.symbol for item in imports))
+    strings = bytearray(b'\0')
+    offsets: dict[str, int] = {}
+    for value in [name, *libraries, *(item[0] for item in exports), *imported_symbols]:
+        if value not in offsets:
+            if '\0' in value:
+                raise ValueError('ELF names cannot contain NUL')
+            offsets[value] = len(strings)
+            strings += value.encode('utf-8') + b'\0'
+    blob = bytearray(strings)
+    blob += b'\0' * (_align(len(blob), 8) - len(blob))
+    symbols_off = len(blob)
+    blob += bytes(24)
+    for symbol, offset, size in exports:
+        blob += struct.pack('<IBBHQQ', offsets[symbol], 0x12, 0, 1,
+                            text_off + int(offset), int(size))
+    import_indices: dict[str, int] = {}
+    for index, symbol in enumerate(imported_symbols, len(exports) + 1):
+        import_indices[symbol] = index
+        blob += struct.pack('<IBBHQQ', offsets[symbol], 0x12, 0, 0, 0, 0)
+    symbols_size = len(blob) - symbols_off
+    hash_off = len(blob)
+    hash_table = _sysv_hash(len(exports) + len(imported_symbols))
+    blob += hash_table
+    blob += b'\0' * (_align(len(blob), 8) - len(blob))
+    rela_off = len(blob)
+    for offset, addend in relative_relocations:
+        blob += struct.pack('<QQq', int(offset), 8, int(addend))  # R_X86_64_RELATIVE.
+    for item in imports:
+        blob += struct.pack('<QQq', data_off + item.slot_offset,
+                            (import_indices[item.symbol] << 32) | 6, 0)
+    rela_size = len(blob) - rela_off
+    table_off = len(blob)
+    tags = [(1, offsets[library]) for library in libraries]
+    tags += [(4, blob_off + hash_off), (5, blob_off), (6, blob_off + symbols_off),
+             (10, len(strings)), (11, 24), (14, offsets[name]),
+             (7, blob_off + rela_off), (8, rela_size), (9, 24)]
+    if relative_relocations:
+        tags.append((0x6FFFFFF9, len(relative_relocations)))  # DT_RELACOUNT.
+    if init_offset >= 0:
+        tags.append((12, text_off + init_offset))  # DT_INIT, native no-argument ABI.
+    tags.append((0, 0))
+    for tag, value in tags:
+        blob += struct.pack('<QQ', tag, value)
+    return _SharedDynamicBlob(bytes(blob), table_off, len(tags) * 16, 0,
+                              len(strings), symbols_off, symbols_size,
+                              hash_off, len(hash_table), rela_off, rela_size)
+
+
+def shared_dynamic_size(name: str, exports: Sequence[tuple[str, int, int]],
+                         imports: Iterable[DynamicImport | Sequence[object]],
+                         relative_count: int, init_offset: int = -1) -> int:
+    """Measure metadata before code/data labels have their final RVAs."""
+    if relative_count < 0:
+        raise ValueError('negative ELF relative relocation count')
+    base_size = len(_shared_dynamic_blob(name, exports, _normalize_imports(imports),
+                                        (), 0, 0, 0, init_offset).data)
+    return base_size + relative_count * 24 + (16 if relative_count else 0)
+
+
+def build_runtime_shared_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int,
+                               name: str, exports: Sequence[tuple[str, int, int]],
+                               imports: Iterable[DynamicImport | Sequence[object]],
+                               relative_relocations: Sequence[Sequence[int]],
+                               init_offset: int = -1) -> bytes:
+    """Build a relocatable shared object containing the normal MiniLang runtime.
+
+    Executable code remains RX throughout loading. Constant data is writable
+    while the dynamic loader applies its relative pointer relocations, then
+    PT_GNU_RELRO restores its read-only protection. No text relocations or
+    interpreter/process entry point are required.
+    """
+    imports = _normalize_imports(imports)
+    dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset)
+    layout = plan_shared_elf64(len(text), len(rdata), len(data), dyn_size)
+    dynamic = _shared_dynamic_blob(name, exports, imports, relative_relocations,
+                                   layout.text_off, layout.data_off, layout.dynamic_off, init_offset)
+    for offset, _addend in relative_relocations:
+        if not (layout.rdata_off <= offset <= layout.rdata_off + len(rdata) - 8
+                or layout.data_off <= offset <= layout.data_off + len(data) - 8):
+            raise ValueError('ELF relative relocation must reference an initialized data pointer')
+    for item in imports:
+        if item.slot_offset > len(data) - 8:
+            raise ValueError('ELF import slot lies outside initialized data')
+    for _symbol, offset, size in exports:
+        if offset < 0 or size < 0 or offset + size > len(text):
+            raise ValueError('ELF export lies outside executable text')
+    if init_offset >= len(text):
+        raise ValueError('ELF initializer lies outside executable text')
+
+    segments = [
+        (1, 4, 0, layout.text_off, layout.text_off, 0x1000),
+        (1, 5, layout.text_off, len(text), len(text), 0x1000),
+    ]
+    if rdata:
+        segments.append((1, 6, layout.rdata_off, len(rdata), len(rdata), 0x1000))
+    data_filesz = layout.bss_off - layout.data_off
+    segments += [(1, 6, layout.data_off, data_filesz, data_filesz + bss_size, 0x1000),
+                 (2, 6, layout.dynamic_off + dynamic.table_offset,
+                  dynamic.table_size, dynamic.table_size, 8),
+                 (0x6474E551, 6, 0, 0, 0, 16)]  # PT_GNU_STACK, non-executable.
+    if rdata:
+        relro_size = layout.data_off - layout.rdata_off
+        segments.append((0x6474E552, 4, layout.rdata_off, relro_size, relro_size, 1))
+
+    names = ['', '.text', '.rdata', '.data', '.bss', '.dynstr', '.dynsym',
+             '.hash', '.rela.dyn', '.dynamic', '.shstrtab']
+    name_offsets: dict[str, int] = {}
+    section_names = bytearray()
+    for value in names:
+        name_offsets[value] = len(section_names)
+        section_names += value.encode('ascii') + b'\0'
+    section_names_off = layout.bss_off
+    sections_off = _align(section_names_off + len(section_names), 8)
+
+    def sh(label: str, kind: int, flags: int, off: int, size: int, alignment: int,
+           link: int = 0, info: int = 0, entsize: int = 0) -> bytes:
+        return struct.pack('<IIQQQQIIQQ', name_offsets[label], kind, flags,
+                           off if flags & 2 else 0, off, size, link, info, alignment, entsize)
+
+    sections = bytes(64)
+    sections += sh('.text', 1, 6, layout.text_off, len(text), 16)
+    sections += sh('.rdata', 1, 2, layout.rdata_off, len(rdata), 8)
+    sections += sh('.data', 1, 3, layout.data_off, len(data), 8)
+    sections += sh('.bss', 8, 3, layout.bss_off, bss_size, 16)
+    sections += sh('.dynstr', 3, 2, layout.dynamic_off, dynamic.strings_size, 1)
+    sections += sh('.dynsym', 11, 2, layout.dynamic_off + dynamic.symbols_offset,
+                   dynamic.symbols_size, 8, 5, 1, 24)
+    sections += sh('.hash', 5, 2, layout.dynamic_off + dynamic.hash_offset,
+                   dynamic.hash_size, 4, 6, 0, 4)
+    sections += sh('.rela.dyn', 4, 2, layout.dynamic_off + dynamic.rela_offset,
+                   dynamic.rela_size, 8, 6, 0, 24)
+    sections += sh('.dynamic', 6, 3, layout.dynamic_off + dynamic.table_offset,
+                   dynamic.table_size, 8, 5, 0, 16)
+    sections += sh('.shstrtab', 3, 0, section_names_off, len(section_names), 1)
+
+    ident = b'\x7fELF' + bytes((2, 1, 1)) + bytes(9)
+    header = ident + struct.pack('<HHIQQQIHHHHHH', 3, 62, 1, 0, 64, sections_off,
+                                 0, 64, 56, len(segments), 64, len(names), len(names) - 1)
+    header += b''.join(_program_header(kind, flags, off, off, filesz, memsz, alignment)
+                       for kind, flags, off, filesz, memsz, alignment in segments)
+    if len(header) > layout.text_off:
+        raise ValueError('ELF headers overlap .text')
+    image = bytearray(sections_off + len(sections))
+    for offset, content in ((0, header), (layout.text_off, text), (layout.rdata_off, rdata),
+                            (layout.data_off, data), (layout.dynamic_off, dynamic.data),
+                            (section_names_off, section_names), (sections_off, sections)):
+        image[offset:offset + len(content)] = content
+    return bytes(image)

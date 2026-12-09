@@ -123,14 +123,19 @@ In a separately compiled MiniLang program, declare the function using
 On Windows, use `"miniadd.dll"` and put the DLL next to the program. On MinUX,
 use the basename `"libminiadd.so"` and install the library under `/lib` or `/usr/lib`.
 
-This initial mode exports each top-level function by its declared name. Each
-export takes up to six required `i64` parameters, returns `i64`, and contains a
-single return expression using parameters, integer literals, addition,
-subtraction, multiplication or unary minus. Arithmetic runs on 64-bit values.
-The code uses a fixed number of volatile registers, so deeply right-nested
-expressions can exceed this mode's register limit. The library has no runtime
-dependency. Source imports, globals, function calls, program packing and the
-object pipeline are outside this mode.
+Windows and Linux libraries now use the normal MiniLang backend and runtime:
+function bodies can contain branches, loops, recursion, imports, standard-library
+calls, strings, arrays, objects and closures. Native scalar annotations produce
+C ABI parameters/results; managed values use owned, GC-rooted handles. Each
+library also receives a generated C header (`output.dll.h` or `output.so.h`).
+`--target win-lib` and `--target linux-lib` are convenient library-output aliases.
+
+See [Native libraries](docs/NATIVE_LIBRARIES.md) for the value/ownership API,
+generic calls with defaults and variadics, foreign-thread calls, errors and
+host examples. Managed integers retain their signed61 range even with an
+`int64_t` C carrier. Rebuild the compiler from this source revision to use the
+expanded mode; the original 1.3.20/1.3.21 packages contain the earlier restricted
+emitter. MinUX still uses that runtime-free, single-expression `i64` mode.
 
 ## Language and runtime
 

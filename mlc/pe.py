@@ -265,6 +265,37 @@ def _exports(name: str, exports: list[tuple[str, int, int]], text_rva: int, base
     return directory + func_table + name_table + ordinal_table + strings
 
 
+def build_exports(name: str, exports: list[tuple[str, int, int]], text_rva: int, base_rva: int) -> bytes:
+    """Serialize the public exports of a full-runtime DLL."""
+    return _exports(name, exports, text_rva, base_rva)
+
+
+def build_base_relocations(relocations: list[int]) -> bytes:
+    """Group absolute 64-bit pointer RVAs into PE loader relocation blocks.
+
+    Code uses RIP-relative addressing; only pointers stored in data need
+    IMAGE_REL_BASED_DIR64 fixups. Each block is padded to a DWORD boundary.
+    """
+    addresses = sorted(set(int(value) for value in relocations))
+    if not addresses:
+        return struct.pack('<IIHH', 0, 12, 0, 0)
+    blocks = bytearray()
+    index = 0
+    while index < len(addresses):
+        page = addresses[index] & ~0xFFF
+        entries = bytearray()
+        while index < len(addresses) and addresses[index] & ~0xFFF == page:
+            address = addresses[index]
+            if address < 0 or address > 0xFFFFFFF8:
+                raise ValueError('PE base relocation lies outside the image RVA range')
+            entries += u16(0xA000 | (address - page))
+            index += 1
+        if len(entries) % 4:
+            entries += u16(0)  # IMAGE_REL_BASED_ABSOLUTE padding.
+        blocks += struct.pack('<II', page, 8 + len(entries)) + entries
+    return bytes(blocks)
+
+
 def build_dll(text: bytes, name: str, exports: list[tuple[str, int, int]]) -> bytes:
     """Build a relocatable PE DLL containing only position-independent leaf functions."""
     pe = PEBuilder()

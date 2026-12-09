@@ -1495,6 +1495,7 @@ def compile_to_exe(
     compile_defines: Optional[Dict[str, bool | int | str]] = None,
     incremental_cache: Optional[str] = None,
     syntax: str = "auto",
+    emit: str = "program",
 ) -> None:
     """Compile one MiniLang entry file and its imports to a native x64 image."""
 
@@ -1510,6 +1511,12 @@ def compile_to_exe(
     if callable(configure_defines):
         configure_defines(compile_defines or {})
     source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax)
+    library_mode = emit == 'library'
+    library_specs = []
+    if library_mode:
+        heap_config = dict(heap_config or {}, library_mode=True)
+        incremental_cache = None
+        program, library_specs = library.prepare_program(ml, program, input_ml, target)
     # Validate interface contracts and lower lambdas, iterators and async sugar
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
@@ -1541,6 +1548,11 @@ def compile_to_exe(
         subsystem='windows' if int(subsystem) == 2 and target == 'windows-x64' else 'console',
         target=target,
     )
+    cg.library_specs = library_specs
+    cg.library_exports = []
+    if library_mode:
+        from . import library_boundary
+        library_boundary.prepare(cg)
 
     if incremental_cache and not asm_listing and not dump_labels_out and not debug_info:
         from .incremental import FunctionCache
@@ -1561,17 +1573,26 @@ def compile_to_exe(
     if target in ('linux-x64', 'minux-x64'):
         from . import linux_runtime, minux_runtime
         runtime = minux_runtime if target == 'minux-x64' else linux_runtime
-        runtime.emit_startup(cg)
+        if not library_mode:
+            runtime.emit_startup(cg)
     cg.emit_program(program)
     if getattr(cg, '_incremental_cache', None) is not None:
         cg._incremental_cache.report()
 
     if target in ('linux-x64', 'minux-x64'):
-        from .elf import build_elf64, dynamic_size, plan_elf64
+        from .elf import (build_elf64, dynamic_size, plan_elf64,
+                          build_runtime_shared_elf64, shared_dynamic_size,
+                          plan_shared_elf64)
         runtime.emit_runtime(cg)
         dynamic_imports = runtime.dynamic_imports(cg)
-        layout = plan_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
-                            dynamic_size(dynamic_imports, target=target), target=target)
+        exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
+        if library_mode:
+            relative_count = len(cg.rdata.patches) + len(cg.data.patches)
+            layout = plan_shared_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
+                shared_dynamic_size(os.path.basename(output_exe), exports, dynamic_imports, relative_count))
+        else:
+            layout = plan_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
+                                dynamic_size(dynamic_imports, target=target), target=target)
         text_rva = layout.text_off
         rdata_rva = layout.rdata_off
         data_rva = layout.data_off
@@ -1596,9 +1617,10 @@ def compile_to_exe(
                 raise RuntimeError(f"Unknown ELF patch kind: {kind}")
             cg.asm.buf[pos:pos + 4] = u32(disp)
 
-        for blob, patches in (
-            (cg.rdata.data, getattr(cg.rdata, 'patches', []) or []),
-            (cg.data.data, getattr(cg.data, 'patches', []) or []),
+        relative_relocations = []
+        for blob, patches, section_rva in (
+            (cg.rdata.data, getattr(cg.rdata, 'patches', []) or [], rdata_rva),
+            (cg.data.data, getattr(cg.data, 'patches', []) or [], data_rva),
         ):
             for pos, patch_target, kind in patches:
                 if patch_target not in label_rva_map:
@@ -1606,21 +1628,30 @@ def compile_to_exe(
                 if kind != 'abs64':
                     raise RuntimeError(f"Unknown ELF data patch kind: {kind}")
                 blob[pos:pos + 8] = u64(layout.base + label_rva_map[patch_target])
+                if library_mode:
+                    relative_relocations.append((section_rva + pos, label_rva_map[patch_target]))
 
         debug_sections = {}
         debug_functions = []
         if debug_info:
             from .debug_info import build_dwarf
             debug_sections, debug_functions = build_dwarf(cg.asm, layout.base + layout.text_off)
-        image = build_elf64(
-            bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
-            int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
-            entry_offset=int(cg.asm.labels.get('_start', 0)),
-            imports=dynamic_imports, target=target,
-            debug_sections=debug_sections, debug_functions=debug_functions,
-        )
+        if library_mode:
+            image = build_runtime_shared_elf64(bytes(cg.asm.buf), bytes(cg.rdata.data),
+                bytes(cg.data.data), int(cg.bss.size if getattr(cg, 'bss', None) else 0),
+                os.path.basename(output_exe), exports, dynamic_imports, relative_relocations)
+        else:
+            image = build_elf64(
+                bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
+                int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
+                entry_offset=int(cg.asm.labels.get('_start', 0)),
+                imports=dynamic_imports, target=target,
+                debug_sections=debug_sections, debug_functions=debug_functions,
+            )
         with open(output_exe, 'wb') as f:
             f.write(image)
+        if library_mode:
+            library.write_header(library_specs, output_exe)
         # Native Unix hosts require the executable permission bit in addition to
         # a valid ELF image.  Windows cross-builds cannot represent that bit and
         # leave it to the copy/deployment step (WSL tests invoke chmod there).
@@ -1666,6 +1697,9 @@ def compile_to_exe(
     # Build PE with 2-pass layout (important!)
     pe = PEBuilder()
     pe.subsystem = int(subsystem or 3)
+    if library_mode:
+        pe.is_dll = True
+        pe.image_base = 0x180000000
 
     text_sec = pe.add_section('.text', bytes(cg.asm.buf), 0x60000020)
     rdata_sec = pe.add_section('.rdata', bytes(cg.rdata.data), 0x40000040)
@@ -1677,6 +1711,11 @@ def compile_to_exe(
     bss_sec.virt_size = int(getattr(cg, 'bss', None).size) if getattr(cg, 'bss', None) is not None else 0
 
     idata_sec = pe.add_section('.idata', b'', 0xC0000040)
+    if library_mode:
+        from .pe import build_exports, build_base_relocations
+        exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
+        edata_sec = pe.add_section('.edata', build_exports(os.path.basename(output_exe), exports, 0, 0), 0x40000040)
+        reloc_sec = pe.add_section('.reloc', b'', 0x42000040)
 
     # First layout
     pe.layout()
@@ -1697,7 +1736,7 @@ def compile_to_exe(
     bss_rva = bss_sec.virt_addr
 
     # Entry is start of .text
-    pe.entry_rva = text_rva
+    pe.entry_rva = 0 if library_mode else text_rva
 
     # Patch labels (rip32 + rel32)
     label_rva_map: Dict[str, int] = {}
@@ -1756,9 +1795,10 @@ def compile_to_exe(
             raise RuntimeError(f"Unknown patch kind: {kind}")
 
     # apply .rdata / .data absolute-address patches
-    for blob, patches in (
-        (cg.rdata.data, getattr(cg.rdata, 'patches', []) or []),
-        (cg.data.data, getattr(cg.data, 'patches', []) or []),
+    base_relocations = []
+    for blob, patches, section_rva in (
+        (cg.rdata.data, getattr(cg.rdata, 'patches', []) or [], rdata_rva),
+        (cg.data.data, getattr(cg.data, 'patches', []) or [], data_rva),
     ):
         for pos, target, kind in patches:
             if target not in label_rva_map:
@@ -1767,11 +1807,19 @@ def compile_to_exe(
                 raise RuntimeError(f"Unknown data patch kind: {kind}")
             target_va = pe.image_base + label_rva_map[target]
             blob[pos:pos + 8] = u64(target_va)
+            if library_mode:
+                base_relocations.append(section_rva + pos)
 
     # update .text with patched bytes
     text_sec.data = bytearray(cg.asm.buf)
     rdata_sec.data = bytearray(cg.rdata.data)
     data_sec.data = bytearray(cg.data.data)
+    if library_mode:
+        edata_sec.data = bytearray(build_exports(os.path.basename(output_exe), exports, text_rva, edata_sec.virt_addr))
+        reloc_sec.data = bytearray(build_base_relocations(base_relocations))
+        pe.layout()
+        pe.export_rva, pe.export_size = edata_sec.virt_addr, len(edata_sec.data)
+        pe.reloc_rva, pe.reloc_size = reloc_sec.virt_addr, len(reloc_sec.data)
 
     if debug_info:
         from .debug_info import build_dwarf
@@ -1793,6 +1841,8 @@ def compile_to_exe(
     exe = pe.build()
     with open(output_exe, 'wb') as f:
         f.write(exe)
+    if library_mode:
+        library.write_header(library_specs, output_exe)
 
     if isinstance(dump_labels_out, str) and dump_labels_out:
         labels: List[Tuple[str, int]] = []
@@ -2128,7 +2178,7 @@ def main(argv: List[str]) -> int:
                                        help='accepted for project parity; Python emits the equivalent monolithic image')
     object_pipeline_group.add_argument('--no-object-pipeline', action='store_true',
                                        help='force monolithic mode (the Python compiler default)')
-    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64'),
+    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64', 'win-lib', 'windows-lib', 'linux-lib'),
                         help='native output target (default: windows-x64)')
     parser.add_argument('--incremental-cache', metavar='DIR',
                         help='reuse validated native functions across changed builds')
@@ -2190,6 +2240,13 @@ def main(argv: List[str]) -> int:
                         help='PE subsystem: console|cui or windows|window|gui (Windows target only)')
 
     args = parser.parse_args(argv[1:])
+    library_aliases = {'win-lib': 'windows-x64', 'windows-lib': 'windows-x64', 'linux-lib': 'linux-x64'}
+    if args.target in library_aliases:
+        args.target = library_aliases[args.target]
+        args.emit = 'library'
+    if args.emit == 'library' and (pack_options.mode or args.object_pipeline or args.debug_info or args.pdb):
+        print('CompileOptionError: --emit library cannot be combined with packing, object pipeline or debug options')
+        return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')
         return 2
@@ -2240,7 +2297,7 @@ def main(argv: List[str]) -> int:
         return 2
 
     project_digest = ""
-    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile)
+    project_cache_enabled = bool(args.emit == 'program' and project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile)
     if project_cache_enabled:
         try:
             project_digest = project_fingerprint(project_build, inp, include_dirs)
@@ -2312,7 +2369,7 @@ def main(argv: List[str]) -> int:
         heap_config['gc_disable_periodic'] = True
 
     try:
-        if args.emit == 'library':
+        if args.emit == 'library' and args.target == 'minux-x64':
             library.compile_library(inp, out, args.target, compile_defines, syntax=args.syntax)
             print(f"OK: wrote {out} (native x64 shared library, MiniLang Python compiler {COMPILER_VERSION})")
             return 0
@@ -2340,6 +2397,7 @@ def main(argv: List[str]) -> int:
             target=str(getattr(args, "target", "windows-x64") or "windows-x64"),
             compile_defines=compile_defines,
             syntax=args.syntax,
+            emit=args.emit,
             incremental_cache=(str(project_build.cache_dir) if project_build is not None else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )

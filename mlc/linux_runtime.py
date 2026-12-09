@@ -33,7 +33,12 @@ def linux_dynamic_imports(cg: Any) -> list[tuple[str, str, int]]:
     # glibc TLS block, so libc sees every worker as the creating thread; that
     # breaks recursive mutex ownership and can corrupt malloc state when native
     # libraries are called concurrently.
-    for library, symbol, loader_label in _RUNTIME_DYNAMIC_IMPORTS:
+    runtime_imports = list(_RUNTIME_DYNAMIC_IMPORTS)
+    if getattr(cg, 'heap_config', {}).get('library_mode'):
+        # A foreign library can temporarily replace a managed worker's GS.
+        # Recover its own context by the full pthread identity at host entry.
+        runtime_imports.append(('libpthread.so.0', 'pthread_self', 'elfiat_runtime_pthread_self'))
+    for library, symbol, loader_label in runtime_imports:
         if loader_label not in cg.data.labels:
             cg.data.pad_align(8)
             cg.data.add_u64(loader_label, 0)

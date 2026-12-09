@@ -10,8 +10,11 @@ import subprocess
 import sys
 import tempfile
 
+from check_general_libraries import elf_exports, pe_exports
+
 
 ROOT = Path(__file__).resolve().parents[1]
+REFERENCE_ROOT = ROOT if (ROOT/'mlc_win64.py').is_file() else ROOT.parent/'MiniLangCompilerPy'
 LIBRARY = """\
 function weighted(a as i64, b as i64, c as i64, d as i64, e as i64, f as i64) returns i64
   return a + b + c + d + e * 2 - -f
@@ -82,16 +85,21 @@ def main():
         invalid = work/'invalid.ml'
         invalid.write_text('function invalid(a as i64) returns i64\n  print a\n  return a\nend function\n',
                            encoding='utf-8')
+        reserved = work/'reserved.ml'
+        reserved.write_text('function ml_value_i64(a as i64) returns i64\n  return a\nend function\n',
+                            encoding='utf-8')
         empty = work/'empty.ml'
         empty.touch()
         compilers = {
-            'python': [sys.executable, ROOT/'mlc_win64.py'],
+            'python': [sys.executable, REFERENCE_ROOT/'mlc_win64.py'],
             'native': [args.native.resolve()],
         }
         for target in ('windows-x64', 'linux-x64', 'minux-x64'):
             windows = target == 'windows-x64'
             library_name = 'miniadd.dll' if windows else 'libminiadd.so'
             outputs = []
+            exports = []
+            headers = []
             for name, compiler in compilers.items():
                 folder = work/target/name
                 folder.mkdir(parents=True)
@@ -99,14 +107,29 @@ def main():
                 exe = folder/('caller.exe' if windows else 'caller')
                 options = ['--target', target, '-I', ROOT, '--no-incremental']
                 bad_output = folder/'invalid-library'
-                for bad_source, diagnostic in ((invalid, 'requires one return expression'),
+                # The full-runtime Windows/Linux mode deliberately accepts
+                # normal multi-statement bodies. Only MinUX retains the old
+                # runtime-free expression restriction.
+                rejected_body = (invalid, 'requires one return expression') if target == 'minux-x64' else (
+                    reserved, 'reserved library export')
+                for bad_source, diagnostic in (rejected_body,
                                                (empty, 'at least one exported function')):
                     message = run([*compiler, bad_source, bad_output, *options, '--emit', 'library'], expected=2)
                     if bad_output.exists() or diagnostic not in message:
                         raise RuntimeError(f'{name} {target}: unexpected result for {bad_source.name}\n{message}')
+                if target != 'minux-x64':
+                    body_library = folder/('body.dll' if windows else 'libbody.so')
+                    run([*compiler, invalid, body_library, *options, '--emit', 'library'])
+                    if not body_library.is_file() or not Path(str(body_library) + '.h').is_file():
+                        raise RuntimeError(f'{name} {target}: normal library body/header was not emitted')
                 run([*compiler, source, library, *options, '--emit', 'library'])
                 run([*compiler, caller, exe, *options, '--emit', 'program'])
                 outputs.append(library.read_bytes())
+                if target != 'minux-x64':
+                    exports.append(pe_exports(library) if windows else elf_exports(library))
+                    headers.append(Path(str(library) + '.h').read_text(encoding='utf-8'))
+                    if not {'add', 'weighted', 'constantValue', 'ml_invoke'} <= exports[-1]:
+                        raise RuntimeError(f'{name} {target}: missing public library exports')
                 if windows and os.name == 'nt':
                     result = run([exe], expected=37)
                 elif target == 'linux-x64':
@@ -118,14 +141,25 @@ def main():
                                   '--work', linux_path(folder/'guest'),
                                   '--native-libraries', linux_path(folder), linux_path(exe)])
                 else:
-                    print(f'{target} {name}: compiled', flush=True)
+                    print(f'{target} {name}: compiled; target execution not run', flush=True)
                     continue
                 if 'miniadd=ok' not in result:
                     raise RuntimeError(f'{name} {target}: missing caller confirmation\n{result}')
                 print(f'{target} {name}: shared library call passed', flush=True)
-            if outputs[0] != outputs[1]:
-                raise RuntimeError(f'{target}: the two compilers emitted different library bytes')
-            print(f'{target}: byte parity', flush=True)
+            if target == 'minux-x64':
+                if outputs[0] != outputs[1]:
+                    raise RuntimeError(f'{target}: the two compilers emitted different library bytes')
+                print(f'{target}: byte parity', flush=True)
+            else:
+                # The former expression-only emitter produced identical bytes.
+                # Full-runtime libraries now use the ordinary compiler pipelines;
+                # these already differ in normal program output (verified with a
+                # baseline hello program before this feature). Check the public
+                # ABI and valid images here, and execute each caller above.
+                # check_general_libraries.py covers managed runtime semantics.
+                if exports[0] != exports[1] or headers[0] != headers[1]:
+                    raise RuntimeError(f'{target}: the two compilers emitted different public library APIs')
+                print(f'{target}: valid images, export and header parity', flush=True)
 
 
 if __name__ == '__main__':
