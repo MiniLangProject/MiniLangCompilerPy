@@ -1,0 +1,11 @@
+package import_contracts;
+
+interface Readable
+{
+    int read();
+}
+
+interface Mutable extends Readable
+{
+    void write(int value);
+}

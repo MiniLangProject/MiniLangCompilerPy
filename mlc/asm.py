@@ -48,6 +48,13 @@ class Asm:
         # kind: 'rel32' (jump/call), 'rip32' (rip-relative address disp32)
         self.patches: List[Tuple[int, str, str]] = []
 
+        # Optional module-ABI indirection. Each value names a local qword slot
+        # containing the actual data/code address. Empty maps retain the normal
+        # instruction stream byte for byte; the module binder owns the slots.
+        # Explicit indirect calls already name a slot and are never remapped.
+        self.shared_data_slots: Dict[str, str] = {}
+        self.shared_call_slots: Dict[str, str] = {}
+
         # optional listing / trace (for debugging)
         self._listing_path: Optional[str] = None
         self._trace: List[TraceEntry] = []
@@ -559,6 +566,10 @@ class Asm:
         # two-byte rel8 form when possible. Forward edges start with rel32;
         # marking a nearby target can subsequently relax the last branch.
         self._forward_branch = None
+        slot = self.shared_call_slots.get(label)
+        if slot is not None:
+            self._emit_rip_indirect(b"\xFF\x25", slot)
+            return
         target = self.labels.get(str(label))
         if target is not None:
             disp8 = int(target) - (self.pos + 2)
@@ -605,6 +616,18 @@ class Asm:
             raise ValueError(f"Unknown jcc: {cc}")
 
         self._forward_branch = None
+        slot = self.shared_call_slots.get(label)
+        if slot is not None:
+            # The inverse short branch skips one indirect JMP. Neither
+            # instruction changes flags or consumes a scratch register.
+            start = self.pos
+            self.emit(bytes([0x70 | ((cc_map[cc] & 15) ^ 1), 6]))
+            if self._trace_enabled:
+                inverse = ("o", "no", "b", "ae", "e", "ne", "be", "a",
+                           "s", "ns", "p", "np", "l", "ge", "le", "g")[(cc_map[cc] & 15) ^ 1]
+                self._trace.append(TraceEntry(start, self.pos, f"j{inverse} $+8"))
+            self._emit_rip_indirect(b"\xFF\x25", slot)
+            return
         target = self.labels.get(str(label))
         if target is not None:
             disp8 = int(target) - (self.pos + 2)
@@ -741,6 +764,10 @@ class Asm:
                 cb(label)
             except Exception:
                 pass
+        slot = self.shared_call_slots.get(label)
+        if slot is not None:
+            self._emit_rip_indirect(b"\xFF\x15", slot)
+            return
         self.emit(b"\xE8")
         p = self.pos
         self.emit32(0)
@@ -795,12 +822,59 @@ class Asm:
     # RIP-relative loads/stores/LEA (disp32 patched)
     # ---------------------------------------------------------------------
 
+    def _emit_rip_indirect(self, opcode: bytes, slot: str) -> None:
+        """Reference a local address slot without recursively remapping it."""
+        start = self.pos
+        self.emit(opcode)
+        position = self.pos
+        self.emit32(0)
+        self.patches.append((position, slot, "rip32"))
+        if self._trace_enabled and opcode in (b"\xFF\x15", b"\xFF\x25"):
+            mnemonic = "call" if opcode == b"\xFF\x15" else "jmp"
+            self._trace.append(TraceEntry(start, self.pos, f"{mnemonic} qword [rip+{slot}]", (slot,)))
+
+    def _emit_rip_pointer(self, dst: str, slot: str) -> None:
+        """Load one address slot, preserving flags and every other register."""
+        reg = self._rid_any(dst)
+        start = self.pos
+        self._emit_rip_indirect(
+            self._rex(w=1, r=int(reg >= 8)) + b"\x8B" + bytes([((reg & 7) << 3) | 5]), slot)
+        if self._trace_enabled:
+            self._trace.append(TraceEntry(start, self.pos, f"mov {dst}, qword [rip+{slot}]", (slot,)))
+
+    def _shared_address_slot(self, label: str) -> Optional[str]:
+        """Find the address slot for LEA, including imported code addresses."""
+        slot = self.shared_data_slots.get(label)
+        return self.shared_call_slots.get(label) if slot is None else slot
+
+    def _emit_shared_store(self, src: str, label: str, *, qword: bool = True) -> bool:
+        """Store through a data-address slot without clobbering live state."""
+        slot = self.shared_data_slots.get(label)
+        if slot is None:
+            return False
+        # No call or safepoint occurs while RSP is displaced. PUSH/MOV/POP all
+        # preserve flags; the original instruction also preserved every GPR.
+        scratch = "r11" if self._rid_any(src) == 10 else "r10"
+        self.push_reg(scratch)
+        self._emit_rip_pointer(scratch, slot)
+        if qword:
+            self.mov_membase_disp_r64(scratch, 0, src)
+        else:
+            self.mov_membase_disp_r32(scratch, 0, src)
+        self.pop_reg(scratch)
+        return True
+
     def mov_eax_rip_dword(self, label: str) -> None:
         """Emit `MOV` instruction helper.
 
         Args:
             label: Label name.
         """
+        slot = self.shared_data_slots.get(label)
+        if slot is not None:
+            self._emit_rip_pointer("rax", slot)
+            self.mov_r32_membase_disp("eax", "rax", 0)
+            return
         # mov eax, [rip+disp32]
         self.emit(b"\x8B\x05")
         p = self.pos
@@ -813,6 +887,8 @@ class Asm:
         Args:
             label: Label name.
         """
+        if self._emit_shared_store("eax", label, qword=False):
+            return
         # mov [rip+disp32], eax
         self.emit(b"\x89\x05")
         p = self.pos
@@ -832,6 +908,11 @@ class Asm:
             self.mov_r64_membase_disp("rax", "r10", tmp_off)
             self.pop_reg("r10")
             return
+        slot = self.shared_data_slots.get(label)
+        if slot is not None:
+            self._emit_rip_pointer("rax", slot)
+            self.mov_r64_membase_disp("rax", "rax", 0)
+            return
         # mov rax, [rip+disp32]
         self.emit(b"\x48\x8B\x05")
         p = self.pos
@@ -850,6 +931,11 @@ class Asm:
             self.mov_r10_gs_qword_28()
             self.mov_r64_membase_disp("rdx", "r10", tmp_off)
             self.pop_reg("r10")
+            return
+        slot = self.shared_data_slots.get(label)
+        if slot is not None:
+            self._emit_rip_pointer("rdx", slot)
+            self.mov_r64_membase_disp("rdx", "rdx", 0)
             return
         # mov rdx, [rip+disp32]
         # encoding: 48 8B 15 <disp32>
@@ -871,6 +957,8 @@ class Asm:
             self.mov_membase_disp_r64("r10", tmp_off, "rax")
             self.pop_reg("r10")
             return
+        if self._emit_shared_store("rax", label):
+            return
         # mov [rip+disp32], rax
         self.emit(b"\x48\x89\x05")
         p = self.pos
@@ -889,6 +977,8 @@ class Asm:
             self.mov_r10_gs_qword_28()
             self.mov_membase_disp_r64("r10", tmp_off, "rdx")
             self.pop_reg("r10")
+            return
+        if self._emit_shared_store("rdx", label):
             return
         # mov [rip+disp32], rdx
         self.emit(b"\x48\x89\x15")
@@ -909,6 +999,8 @@ class Asm:
             self.mov_membase_disp_r64("r10", tmp_off, "r11")
             self.pop_reg("r10")
             return
+        if self._emit_shared_store("r11", label):
+            return
         # mov [rip+disp32], r11
         self.emit(b"\x4C\x89\x1D")
         p = self.pos
@@ -927,6 +1019,8 @@ class Asm:
             self.mov_r10_gs_qword_28()
             self.mov_membase_disp_r64("r10", tmp_off, "r8")
             self.pop_reg("r10")
+            return
+        if self._emit_shared_store("r8", label):
             return
         # mov [rip+disp32], r8
         self.emit(b"\x4C\x89\x05")
@@ -947,6 +1041,8 @@ class Asm:
             self.mov_membase_disp_r64("r10", tmp_off, "r9")
             self.pop_reg("r10")
             return
+        if self._emit_shared_store("r9", label):
+            return
         # mov [rip+disp32], r9
         self.emit(b"\x4C\x89\x0D")
         p = self.pos
@@ -955,6 +1051,10 @@ class Asm:
 
     def lea_r64_rip(self, dst: str, label: str) -> None:
         """Load a RIP-relative address; the destination extends through REX.R."""
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer(dst, slot)
+            return
         reg = self._rid_any(dst)
         self.emit(self._rex(w=1, r=int(reg >= 8)) + b"\x8D" + bytes([((reg & 7) << 3) | 5]))
         position = self.pos
@@ -967,6 +1067,10 @@ class Asm:
         Args:
             label: Label name.
         """
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer("rdx", slot)
+            return
         self.emit(b"\x48\x8D\x15")
         p = self.pos
         self.emit32(0)
@@ -978,6 +1082,10 @@ class Asm:
         Args:
             label: Label name.
         """
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer("rax", slot)
+            return
         self.emit(b"\x48\x8D\x05")
         p = self.pos
         self.emit32(0)
@@ -989,6 +1097,10 @@ class Asm:
         Args:
             label: Label name.
         """
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer("r9", slot)
+            return
         self.emit(b"\x4C\x8D\x0D")
         p = self.pos
         self.emit32(0)
@@ -1000,6 +1112,10 @@ class Asm:
         Args:
             label: Label name.
         """
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer("r8", slot)
+            return
         self.emit(b"\x4C\x8D\x05")
         p = self.pos
         self.emit32(0)
@@ -1011,6 +1127,10 @@ class Asm:
         Args:
             label: Label name.
         """
+        slot = self._shared_address_slot(label)
+        if slot is not None:
+            self._emit_rip_pointer("r11", slot)
+            return
         self.emit(b"\x4C\x8D\x1D")
         p = self.pos
         self.emit32(0)

@@ -1,0 +1,124 @@
+package import_values;
+
+import import_contracts as contracts;
+
+int initializationCount = 0;
+int initializationToken = import_values.initializeModule();
+int sharedCount = 10;
+dynamic keptValue = null;
+dynamic keptCallback = null;
+
+int initializeModule()
+{
+    global initializationCount;
+    initializationCount = initializationCount + 1;
+    return initializationCount;
+}
+
+class Counter implements contracts.Mutable
+{
+    int value = 0;
+
+    int read() { return this.value; }
+    void write(int value) { this.value = value; }
+}
+
+class Node
+{
+    int value = 0;
+    dynamic link = null;
+}
+
+struct Record
+{
+    int value;
+    dynamic nested;
+}
+
+enum State { Ready = 4, Done }
+
+Counter makeCounter(int value) { return new Counter(value: value); }
+Node makeNode(int value) { return new Node(value: value); }
+bool isReady(import_values.State value) { return value == State.Ready; }
+int? maybeNumber(int? value) { return value; }
+int readContract(import_contracts.Readable value) { return value.read(); }
+bool isReadable(dynamic value) { return value is import_contracts.Readable; }
+bool isCounter(dynamic value) { return value is Counter; }
+int initCount() { return initializationCount; }
+int state() { return sharedCount; }
+int revision() { return 1; }
+
+void addState(int value)
+{
+    global sharedCount;
+    sharedCount = sharedCount + value;
+}
+
+void changeFirst(array values, int value) { values[0] = value; }
+void changeByte(bytes values, int value) { values[0] = value; }
+void setLink(Node value, dynamic link) { value.link = link; }
+
+void retainValue(dynamic value)
+{
+    global keptValue;
+    keptValue = value;
+}
+
+dynamic retainedValue() { return keptValue; }
+
+void clearRetained()
+{
+    global keptValue, keptCallback;
+    keptValue = null;
+    keptCallback = null;
+}
+
+void retainCallback(dynamic value)
+{
+    global keptCallback;
+    keptCallback = value;
+}
+
+int invokeRetained(int value) { return keptCallback(value); }
+
+dynamic makeReader(array values)
+{
+    return int (int extra) => values[0] + extra;
+}
+
+void collect() { gc_collect(); }
+
+int sumEight(int a, int b, int c, int d, int e, int f, int g, int h)
+{
+    return a + b + c + d + e + f + g + h;
+}
+
+float scale(float value) { return value * 1.25; }
+bool positive(int value) { return value > 0; }
+string greeting(string name) { return "Hello, " + name; }
+int withDefault(int value, int extra = 12) { return value + extra; }
+
+int variadic(int first, dynamic ...rest)
+{
+    int result = first;
+    foreach (value in rest) { result = result + value; }
+    return result;
+}
+
+dynamic expectedFailure() { return error(1921, "native module error"); }
+
+namespace arithmetic
+{
+    int add(int left, int right) { return left + right; }
+}
+
+namespace nested
+{
+    const defaultValue = 17;
+
+    class Box
+    {
+        int value = defaultValue;
+        int read() { return this.value; }
+    }
+}

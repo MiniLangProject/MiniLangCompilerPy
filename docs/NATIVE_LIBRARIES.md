@@ -10,9 +10,171 @@ This guide describes the expanded mode in the current source revision. Rebuild
 the compiler to use it; the original 1.3.20/1.3.21 binary packages contain the
 earlier arithmetic-only library emitter.
 
-The compiler emits native ABI entry points and includes the required MiniLang
-runtime in the library. It also writes a C header next to the output, using the
-exact filename plus `.h`, for example `libsample.so.h` or `sample.dll.h`.
+The same library supports two entry paths: a normal MiniLang `import`, and the
+native C interface for other languages or explicit `extern` declarations.
+MiniLang imports share the application's managed runtime and preserve ordinary
+language values across module boundaries. The C interface uses the scalar and
+handle conventions described later in this guide. A standalone C caller can
+still use the runtime included in the library.
+
+The compiler also writes a C header next to the output, using the exact filename
+plus `.h`, for example `libsample.so.h` or `sample.dll.h`.
+
+## Use a compiled library with a normal import
+
+A MiniLang program can import a separately compiled DLL or SO with its normal
+module name. No `extern` declarations, wrappers or manual value handles are
+needed. The library contains a versioned declaration interface, so its original
+`.ml`/`.ml2` files are not needed when compiling the application. Function bodies
+execute from the loaded native image.
+
+Keep library sources, compiled libraries and application sources in separate
+directories. For example, save this as `src/greetings.ml2`:
+
+```csharp
+package greetings;
+
+string greet(string name = "World") { return "Hello, " + name; }
+int revision() { return 1; }
+
+void changeFirst(array values, int value) { values[0] = value; }
+
+class Counter
+{
+    int value = 0;
+    int read() { return this.value; }
+    void add(int amount) { this.value = this.value + amount; }
+}
+```
+
+Save the caller as `app/main.ml2`:
+
+```csharp
+import greetings as g;
+
+dynamic main(dynamic args)
+{
+    dynamic values = [1, 2];
+    dynamic alias = values;
+    g.changeFirst(values, 42);
+    print(alias[0]);                         // 42: the same array
+
+    dynamic counter = new g.Counter(value: 10);
+    counter.add(5);
+    print(counter.read());                   // 15
+    print(g.greet());                        // Hello, World
+    print(g.revision());                     // 1
+    return 0;
+}
+```
+
+Build the Linux x64 library and application from the project directory:
+
+```sh
+mkdir -p lib app
+python3 /path/to/MiniLangCompilerPy/mlc_win64.py \
+  src/greetings.ml2 lib/libgreetings.so --target linux-lib
+python3 /path/to/MiniLangCompilerPy/mlc_win64.py \
+  app/main.ml2 app/main --target linux-x64 -I lib
+./app/main
+```
+
+For Windows x64, use the corresponding output names and targets:
+
+```sh
+python3 /path/to/MiniLangCompilerPy/mlc_win64.py \
+  src/greetings.ml2 lib/greetings.dll --target win-lib
+python3 /path/to/MiniLangCompilerPy/mlc_win64.py \
+  app/main.ml2 app/main.exe --target windows-x64 -I lib
+```
+
+The rebuilt self-hosted compiler accepts the same arguments; replace
+`python3 /path/to/MiniLangCompilerPy/mlc_win64.py` with its executable. Classic
+source uses the same import without the semicolon:
+
+```text
+import greetings as g
+
+function main(args)
+  print g.greet("Classic")
+  return 0
+end function
+```
+
+### Lookup and deployment
+
+For `import example.values`, the compiler looks for the normal source module
+and target-specific native candidates:
+
+| Target | Native candidate paths under an import root |
+| --- | --- |
+| Windows x64 | `example/values.dll` |
+| Linux x64 | `example/values.so`, `example/libvalues.so` |
+
+When matching candidates are all native libraries, explicitly supplied `-I`
+directories take priority in their supplied order, followed by the importer’s
+local directory. This lets a repeat build select the requested library even
+when an older deployed copy already exists beside the application. Explicit
+quoted filenames retain their usual relative-path lookup.
+
+A source module and a binary module with the same import name are ambiguous.
+Use a directory containing only compiled modules in `-I`, and keep the library
+source directory outside the application's import search roots. This makes the
+choice of native implementation explicit while keeping the source-level import
+ordinary.
+
+The compiler copies imported native libraries, including their declared native
+dependencies, beside the generated application. On Linux the executable uses
+`$ORIGIN` for this lookup, so it can start from a different working directory.
+On Windows the dependent DLLs are deployed beside the executable. Distribute
+these files together. Different dependency images must have distinct deployment
+filenames; a conflicting filename is rejected rather than overwritten silently.
+
+### Values, initialization and replacement
+
+Native imports support the ordinary compiled language interface: functions,
+defaults and named arguments, variadic calls, namespaces, globals, structs,
+classes, inheritance, interfaces, enums, nullable values and callable values.
+Arrays, bytes, class instances and closure captures retain their identity.
+Mutating an object in a library is visible through aliases held by the caller
+or another imported library. The application and its imported modules use one
+managed heap, with module globals and live closure values registered as GC
+roots. A class implemented by the application can satisfy an interface declared
+by a library.
+
+Dependencies are attached before module initializers run. A module initializes
+once even when several imported libraries depend on it. Module globals remain
+shared throughout that dependency graph. Calls and errors use normal MiniLang
+semantics; the `ml_value` handle API below is not used by an ordinary import.
+
+To update an implementation, rebuild the DLL/SO and replace the deployed file
+while the application is stopped. Keep its module identity, compiled public
+interface, runtime ABI version, target and GC configuration compatible. Then
+start the existing executable again. For example, changing only `revision()`
+to return `2` can take effect without rebuilding `app/main`. This is a separate
+dynamic library image; the application does not recompile the library's source
+or statically include its function bodies.
+
+Compatibility is deliberately conservative. Use the same compiler ABI and GC
+options for the application and all libraries. Changes to exported signatures,
+type declarations/layouts, relevant declaration defaults or dependency
+interfaces can require rebuilding the affected consumers. The loader checks
+the compiled interface fingerprint, runtime configuration and required native
+bindings before module initialization and reports incompatible libraries. A
+replacement that introduces a dynamic dispatch requirement absent from the
+original application's type/callable catalog also requires rebuilding that
+application. This is replacement between
+process runs, not live hot reload or individual module unloading. An attached
+module's `ml_library_shutdown()` returns busy because it must not free the
+application's shared runtime. The same applies to a standalone C-loaded image
+that owns the runtime for attached native dependencies: the dependency graph
+stays loaded for the process lifetime, including after its C handles are released.
+
+Missing, corrupt or unsupported MiniLang module metadata is a compilation
+error. Native libraries created by another language still use explicit
+`extern` declarations and their own ABI. The existing MiniLang C exports and
+their per-library handles remain available; a C handle is not an ordinary
+MiniLang import value and must not be passed as one.
 
 ## Compile a library
 
@@ -228,14 +390,17 @@ convert every runtime failure into a recoverable error value.
 
 ## Initialization, threads and lifetime
 
-Module initialization runs once, on the first exported call. Windows does not
+For a standalone C/`extern` caller, module initialization runs once, on the first
+exported call. Windows does not
 execute MiniLang initialization under `DllMain` and the Windows loader lock.
 Subsequent calls observe persistent library globals. A function named `main`
 is an ordinary export in a library; initialization does not call it.
 
-Each loaded image has its own runtime, heap and handle table. External host
-threads can enter exports; the boundary coordinates their access to the
-managed runtime and restores the host thread state when the call returns.
+An image used only through the C interface has its own runtime, heap and handle
+table. An image attached by a normal MiniLang import uses the application's
+runtime and heap, while its C handles remain local to that image. External host
+threads can enter exports; the boundary coordinates their access to the managed
+runtime and restores the host thread state when the call returns.
 Errors are recorded for the calling OS thread. Native MiniLang worker threads
 continue to use the normal runtime's synchronization and GC coordination.
 
@@ -333,3 +498,46 @@ feature, as confirmed with a baseline hello program. The smaller MinUX library
 emitter still has a byte-parity check. The lifecycle test also checks that
 native resource mappings are released and that active calls and owned handles
 prevent shutdown.
+
+The native-import regression builds three DLLs/SOs in dependency order, removes
+their sources, compiles Modern and Classic callers, and checks their deployment:
+
+```sh
+python3 tests/check_native_imports.py \
+  --native ../MiniLangCompilerML/build/mlc_linux_x64 \
+  --work /tmp/minilang-native-import-check
+
+# Cross-build and inspect Windows artifacts without claiming Windows execution:
+python3 tests/check_native_imports.py --target windows-x64 --compile-only \
+  --work /tmp/minilang-native-import-windows
+
+# C entry into a native dependency graph must not free its shared runtime:
+python3 tests/check_native_dependency_lifecycle.py \
+  --compiler ../MiniLangCompilerML/build/mlc_linux_x64
+
+# Host-only types, fixed global contracts, and both producer/consumer directions:
+python3 tests/check_native_import_semantics.py \
+  --native ../MiniLangCompilerML/build/mlc_linux_x64
+python3 tests/check_native_import_bindings.py \
+  --native ../MiniLangCompilerML/build/mlc_linux_x64
+
+# Async/iterator execution, transitive cache invalidation and redeployment:
+python3 tests/check_native_import_async_cache.py \
+  --compiler ../MiniLangCompilerML/build/mlc_linux_x64
+```
+
+On a matching x64 host it executes 37 Modern assertions plus the Classic caller,
+rebuilds only one deployed library, checks that the original executable hashes
+are unchanged, and verifies that the new implementation runs. The fixture
+covers mutable aliases, shared globals, diamond initialization, imported and
+host-defined classes/interfaces, virtual dispatch, closures in both directions,
+cross-module GC roots and cyclic garbage. It also checks repeat-build include
+priority, a rejected runtime interface change, corrupt metadata and ordinary
+native images without a MiniLang interface. Compile-only results explicitly
+leave runtime behavior marked as not run.
+
+The dependency lifecycle regression compiles a C caller that loads library B,
+lets B attach native library A, and keeps a managed C handle owned by A. It checks
+collection from B, refuses shutdown of either image, and verifies that the handle
+and both libraries remain usable. This covers the case where B owns the shared
+heap even though B itself was entered through the ordinary C ABI.

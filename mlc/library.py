@@ -212,8 +212,8 @@ def prepare_program(frontend, program, input_path, target):
         if fn.is_async or fn.is_iterator:
             result_abi = 'handle'
         specs.append([public, qname, param_abi, result_abi, list(fn.params)])
-    if not specs:
-        raise CompileError('library requires at least one exported function', filename=input_path)
+    # A native MiniLang module may expose only types, interfaces or globals.
+    # The ownership/lifecycle C API still supplies valid native exports.
     if len(specs) + len(API_SPECS) > 65536:
         raise CompileError('library supports at most 65536 exports', filename=input_path)
 

@@ -1,0 +1,128 @@
+import import_contracts as contracts;
+import import_values as values;
+import import_callbacks as callbacks;
+
+class HostCounter implements contracts.Mutable
+{
+    int value = 0;
+    int read() { return this.value; }
+    void write(int value) { this.value = value; }
+}
+
+void installRetainedCallback()
+{
+    dynamic captured = [30, bytes(131072, 53)];
+    dynamic callback = int (int extra) => captured[0] + extra + captured[1][0] - 53;
+    values.retainCallback(callback);
+}
+
+void installRetainedGraph()
+{
+    dynamic node = values.makeNode(73);
+    dynamic graph = [node, bytes(131072, 29)];
+    values.setLink(node, graph);
+    values.retainValue(graph);
+}
+
+void makeUnreachableCycle()
+{
+    dynamic node = values.makeNode(91);
+    dynamic graph = [node, bytes(2 * 1024 * 1024, 17)];
+    values.setLink(node, graph);
+}
+
+dynamic main(dynamic args)
+{
+    if (values.initCount() != 1 || callbacks.initCount() != 1) { return 1; }
+    values.addState(5);
+    if (callbacks.state() != 15 || values.state() != 15) { return 2; }
+
+    if (values.arithmetic.add(20, 22) != 42) { return 3; }
+    if (values.sumEight(1, 2, 3, 4, 5, 6, 7, 8) != 36) { return 4; }
+    if (values.scale(1.5) != 1.875) { return 5; }
+    if (!values.positive(1) || values.positive(-1)) { return 6; }
+    if (values.greeting("Nils") != "Hello, Nils") { return 7; }
+    if (values.withDefault(30) != 42) { return 8; }
+    if (values.withDefault(extra: 22, value: 20) != 42) { return 9; }
+    if (values.variadic(1, 2, 3, 4) != 10) { return 10; }
+
+    dynamic numbers = [1, 2, 3];
+    dynamic alias = numbers;
+    values.changeFirst(numbers, 42);
+    if (alias[0] != 42) { return 11; }
+    dynamic data = bytes(4, 7);
+    dynamic dataAlias = data;
+    values.changeByte(data, 19);
+    if (dataAlias[0] != 19) { return 12; }
+
+    dynamic counter = new values.Counter(value: 41);
+    if (!(counter is contracts.Readable) || !(counter is contracts.Mutable)) { return 13; }
+    if (!values.isCounter(counter) || !values.isReadable(counter)) { return 14; }
+    counter.write(42);
+    if (callbacks.readContract(counter) != 42) { return 15; }
+    dynamic host = new HostCounter(value: 52);
+    if (values.readContract(host) != 52 || !values.isReadable(host)) { return 16; }
+    if (values.isCounter(host)) { return 17; }
+
+    dynamic derived = callbacks.makeDerived(7);
+    if (!(derived is values.Counter) || !(derived is contracts.Readable)) { return 18; }
+    if (values.readContract(derived) != 107 || callbacks.readContract(derived) != 107) { return 19; }
+    dynamic node = values.makeNode(20);
+    dynamic same = callbacks.echoObject(node);
+    same.value = 42;
+    if (node.value != 42) { return 20; }
+
+    dynamic captured = [10];
+    dynamic reader = values.makeReader(captured);
+    captured[0] = 30;
+    if (callbacks.invokeAfterGc(reader, 12) != 42) { return 21; }
+    installRetainedCallback();
+    gc_collect();
+    callbacks.collect();
+    if (values.invokeRetained(12) != 42) { return 22; }
+
+    installRetainedGraph();
+    gc_collect();
+    values.collect();
+    dynamic graph = values.retainedValue();
+    if (graph[0].value != 73 || graph[1][131071] != 29) { return 23; }
+    graph[0].link[0].value = 74;
+    if (graph[0].value != 74) { return 24; }
+
+    dynamic failure = try(values.expectedFailure());
+    if (!(failure is error) || failure.code != 1921 || failure.message != "native module error") { return 25; }
+
+    values.clearRetained();
+    gc_collect();
+    int before = gc_stat(1);
+    makeUnreachableCycle();
+    gc_collect();
+    gc_collect();
+    if (gc_stat(1) > before + 65536) { return 26; }
+
+    if (values.sharedCount != 15) { return 27; }
+    values.sharedCount = 18;
+    if (callbacks.state() != 18) { return 28; }
+    dynamic record = values.Record(61, numbers);
+    dynamic sameRecord = callbacks.echoObject(record);
+    sameRecord.value = 62;
+    if (record.value != 62 || !(record is values.Record)) { return 29; }
+    sameRecord.nested[1] = 87;
+    if (numbers[1] != 87) { return 30; }
+    if (!values.isReady(values.State.Ready) || values.isReady(values.State.Done)) { return 31; }
+    dynamic exportedFunction = values.withDefault;
+    if (exportedFunction(30, 12) != 42) { return 32; }
+    dynamic exportedClass = values.Counter;
+    dynamic constructed = exportedClass(43);
+    if (constructed.read() != 43) { return 33; }
+    if (values.maybeNumber(null) != null || values.maybeNumber(42) != 42) { return 34; }
+    dynamic nestedBox = new values.nested.Box();
+    if (nestedBox.read() != 17) { return 35; }
+    dynamic localCounter = callbacks.makeLocalCounter();
+    if (localCounter.read() != 88 || !(localCounter is callbacks.Counter)) { return 36; }
+    if (localCounter is values.Counter || counter is callbacks.Counter) { return 37; }
+
+    print("native-import=ok; identity, interfaces, closures and GC");
+    print("native-import-revision=" + values.revision());
+    return 0;
+}

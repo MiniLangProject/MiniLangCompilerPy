@@ -1,0 +1,2022 @@
+{
+  "format": "MiniLang-native-module-ast",
+  "version": 1,
+  "limits": {
+    "bytes": 67108864,
+    "depth": 128,
+    "nodes": 2000000
+  },
+  "records": {
+    "node": [
+      "node",
+      "kind",
+      "ordered-field-pairs"
+    ],
+    "array": [
+      "array",
+      "children"
+    ],
+    "float": [
+      "float",
+      "ieee754-f64-little-endian-bytes"
+    ]
+  },
+  "nodes": [
+    {
+      "kind": "Num",
+      "constructor": "Num",
+      "fields": [
+        {
+          "name": "value",
+          "wire_name": "value",
+          "ast": false,
+          "float": true,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Str",
+      "constructor": "Str",
+      "fields": [
+        {
+          "name": "value",
+          "wire_name": "value",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Bool",
+      "constructor": "Bool",
+      "fields": [
+        {
+          "name": "value",
+          "wire_name": "value",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "VoidLit",
+      "constructor": "VoidLit",
+      "fields": [
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Var",
+      "constructor": "Var",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ArrayLit",
+      "constructor": "ArrayLit",
+      "fields": [
+        {
+          "name": "items",
+          "wire_name": "items",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "stack_variadic",
+          "wire_name": "stack_variadic",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Unary",
+      "constructor": "Unary",
+      "fields": [
+        {
+          "name": "op",
+          "wire_name": "op",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "right",
+          "wire_name": "right",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Bin",
+      "constructor": "Bin",
+      "fields": [
+        {
+          "name": "left",
+          "wire_name": "left",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "op",
+          "wire_name": "op",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "right",
+          "wire_name": "right",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "IsType",
+      "constructor": "IsType",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "type_name",
+          "wire_name": "type_name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "negated",
+          "wire_name": "negated",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "TypeGuard",
+      "constructor": "TypeGuard",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "type_name",
+          "wire_name": "type_name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "optional",
+          "wire_name": "optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "binding_write",
+          "wire_name": "binding_write",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "AsmExpr",
+      "constructor": "AsmExpr",
+      "fields": [
+        {
+          "name": "args",
+          "wire_name": "args",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "names",
+          "wire_name": "names",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "types",
+          "wire_name": "types",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "optional",
+          "wire_name": "optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "modes",
+          "wire_name": "modes",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "result_type",
+          "wire_name": "result_type",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "result_optional",
+          "wire_name": "result_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "instructions",
+          "wire_name": "instructions",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "unsafe",
+          "wire_name": "unsafe",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Coalesce",
+      "constructor": "Coalesce",
+      "fields": [
+        {
+          "name": "left",
+          "wire_name": "left",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "right",
+          "wire_name": "right",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Call",
+      "constructor": "Call",
+      "fields": [
+        {
+          "name": "callee",
+          "wire_name": "callee",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "args",
+          "wire_name": "args",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "arg_names",
+          "wire_name": "arg_names",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_modern_new",
+          "wire_name": "_modern_new",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Index",
+      "constructor": "Index",
+      "fields": [
+        {
+          "name": "target",
+          "wire_name": "target",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "index",
+          "wire_name": "index",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Member",
+      "constructor": "Member",
+      "fields": [
+        {
+          "name": "target",
+          "wire_name": "target",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SafeMember",
+      "constructor": "SafeMember",
+      "fields": [
+        {
+          "name": "target",
+          "wire_name": "target",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Lambda",
+      "constructor": "Lambda",
+      "fields": [
+        {
+          "name": "params",
+          "wire_name": "params",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "param_types",
+          "wire_name": "param_types",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "param_optional",
+          "wire_name": "param_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "param_defaults",
+          "wire_name": "param_defaults",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "variadic_index",
+          "wire_name": "variadic_index",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "return_type",
+          "wire_name": "return_type",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "return_optional",
+          "wire_name": "return_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "DeferredCapture",
+      "constructor": "DeferredCapture",
+      "fields": [
+        {
+          "name": "offset",
+          "wire_name": "offset",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Import",
+      "constructor": "Import",
+      "fields": [
+        {
+          "name": "path",
+          "wire_name": "path",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "alias",
+          "wire_name": "alias",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "module",
+          "wire_name": "module",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "NamespaceDecl",
+      "constructor": "NamespaceDecl",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "NamespaceDef",
+      "constructor": "NamespaceDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Print",
+      "constructor": "Print",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Assign",
+      "constructor": "Assign",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "declared_type",
+          "wire_name": "declared_type",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "declared_optional",
+          "wire_name": "declared_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SynchronizedDecl",
+      "constructor": "SynchronizedDecl",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SynchronizedBlock",
+      "constructor": "SynchronizedBlock",
+      "fields": [
+        {
+          "name": "lock",
+          "wire_name": "lock",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "cleanup",
+          "wire_name": "cleanup",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SetMember",
+      "constructor": "SetMember",
+      "fields": [
+        {
+          "name": "obj",
+          "wire_name": "obj",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "field",
+          "wire_name": "field",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SetIndex",
+      "constructor": "SetIndex",
+      "fields": [
+        {
+          "name": "target",
+          "wire_name": "target",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "index",
+          "wire_name": "index",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ConstDecl",
+      "constructor": "ConstDecl",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ExprStmt",
+      "constructor": "ExprStmt",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "FunctionDef",
+      "constructor": "FunctionDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "params",
+          "wire_name": "params",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "is_static",
+          "wire_name": "is_static",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_inline",
+          "wire_name": "is_inline",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_synchronized",
+          "wire_name": "is_synchronized",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "param_types",
+          "wire_name": "param_types",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "param_optional",
+          "wire_name": "param_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "param_defaults",
+          "wire_name": "param_defaults",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "variadic_index",
+          "wire_name": "variadic_index",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "return_type",
+          "wire_name": "return_type",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "return_optional",
+          "wire_name": "return_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_async",
+          "wire_name": "is_async",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_iterator",
+          "wire_name": "is_iterator",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Return",
+      "constructor": "Return",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Yield",
+      "constructor": "Yield",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Defer",
+      "constructor": "Defer",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "site_id",
+          "wire_name": "site_id",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "offsets",
+          "wire_name": "offsets",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "capture_kind",
+          "wire_name": "capture_kind",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "If",
+      "constructor": "If",
+      "fields": [
+        {
+          "name": "cond",
+          "wire_name": "cond",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "then_body",
+          "wire_name": "then_body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "elifs",
+          "wire_name": "elifs",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "else_body",
+          "wire_name": "else_body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "While",
+      "constructor": "While",
+      "fields": [
+        {
+          "name": "cond",
+          "wire_name": "cond",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "For",
+      "constructor": "For",
+      "fields": [
+        {
+          "name": "var",
+          "wire_name": "var",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "start",
+          "wire_name": "start",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "end_expr",
+          "wire_name": "end_expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ForEach",
+      "constructor": "ForEach",
+      "fields": [
+        {
+          "name": "var",
+          "wire_name": "var",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "iterable",
+          "wire_name": "iterable",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Break",
+      "constructor": "Break",
+      "fields": [
+        {
+          "name": "count",
+          "wire_name": "count",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Continue",
+      "constructor": "Continue",
+      "fields": [
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "GlobalDecl",
+      "constructor": "GlobalDecl",
+      "fields": [
+        {
+          "name": "names",
+          "wire_name": "names",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "DoWhile",
+      "constructor": "DoWhile",
+      "fields": [
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "cond",
+          "wire_name": "cond",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "SwitchCase",
+      "constructor": "SwitchCase",
+      "fields": [
+        {
+          "name": "kind",
+          "wire_name": "kind",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "values",
+          "wire_name": "values",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "range_start",
+          "wire_name": "range_start",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "range_end",
+          "wire_name": "range_end",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "body",
+          "wire_name": "body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "Switch",
+      "constructor": "Switch",
+      "fields": [
+        {
+          "name": "expr",
+          "wire_name": "expr",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "cases",
+          "wire_name": "cases",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "default_body",
+          "wire_name": "default_body",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "StructDef",
+      "constructor": "StructDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "fields",
+          "wire_name": "fields",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "methods",
+          "wire_name": "methods",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "field_types",
+          "wire_name": "field_types",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "field_optional",
+          "wire_name": "field_optional",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "field_defaults",
+          "wire_name": "field_defaults",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "interfaces",
+          "wire_name": "interfaces",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_extern_field_types",
+          "wire_name": "_extern_field_types",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "base",
+          "wire_name": "base",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "is_class",
+          "wire_name": "is_class",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "override_methods",
+          "wire_name": "override_methods",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_abstract",
+          "wire_name": "is_abstract",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_final",
+          "wire_name": "is_final",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "field_visibility",
+          "wire_name": "field_visibility",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "method_visibility",
+          "wire_name": "method_visibility",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "abstract_methods",
+          "wire_name": "abstract_methods",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "final_methods",
+          "wire_name": "final_methods",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_binary",
+          "wire_name": "is_binary",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "InterfaceDef",
+      "constructor": "InterfaceDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "methods",
+          "wire_name": "methods",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "bases",
+          "wire_name": "bases",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "EnumDef",
+      "constructor": "EnumDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "variants",
+          "wire_name": "variants",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "values",
+          "wire_name": "values",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ExternParam",
+      "constructor": "ExternParam",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "ty",
+          "wire_name": "ty",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "is_out",
+          "wire_name": "is_out",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    },
+    {
+      "kind": "ExternFunctionDef",
+      "constructor": "ExternFunctionDef",
+      "fields": [
+        {
+          "name": "name",
+          "wire_name": "name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "params",
+          "wire_name": "params",
+          "ast": true,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "dll",
+          "wire_name": "dll",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "symbol_name",
+          "wire_name": "symbol_name",
+          "ast": false,
+          "float": false,
+          "zero_is_void": true
+        },
+        {
+          "name": "ret_ty",
+          "wire_name": "ret_ty",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_pos",
+          "wire_name": "_pos",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        },
+        {
+          "name": "_filename",
+          "wire_name": "_filename",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false
+        }
+      ]
+    }
+  ]
+}

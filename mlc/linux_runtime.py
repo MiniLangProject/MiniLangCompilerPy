@@ -45,6 +45,11 @@ def linux_dynamic_imports(cg: Any) -> list[tuple[str, str, int]]:
         item = (library, symbol, int(cg.data.labels[loader_label]))
         seen.add(item)
         result.append(item)
+    for library, symbol, loader_label in getattr(cg, 'native_dynamic_imports', []):
+        item = (library, symbol, int(cg.data.labels[loader_label]))
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
     for qname, sig in dict(getattr(cg, 'extern_sigs', {}) or {}).items():
         if not isinstance(sig, dict):
             continue

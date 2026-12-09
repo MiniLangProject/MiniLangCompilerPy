@@ -91,7 +91,7 @@ def _program_header(kind: int, flags: int, off: int, addr: int, filesz: int, mem
 
 
 def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: int,
-                  blob_off: int, target: str = 'linux-x64') -> _DynamicBlob:
+                  blob_off: int, target: str = 'linux-x64', runpath: str | None = None) -> _DynamicBlob:
     """Build dynamic strings, symbols, relocations and the ``DT_*`` table."""
     interp = elf_interpreter(target)
     blob = bytearray(interp)
@@ -111,7 +111,7 @@ def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: in
     dynstr_off = len(blob)
     dynstr = bytearray(b'\x00')
     string_offsets: dict[str, int] = {}
-    for value in libraries + symbols:
+    for value in libraries + symbols + ([runpath] if runpath else []):
         if value in string_offsets:
             continue
         string_offsets[value] = len(dynstr)
@@ -143,6 +143,8 @@ def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: in
     blob_addr = image_base + blob_off
     entries: list[tuple[int, int]] = []
     entries.extend((1, string_offsets[library]) for library in libraries)  # DT_NEEDED
+    if runpath:
+        entries.append((29, string_offsets[runpath]))  # DT_RUNPATH
     entries.extend((
         (4, blob_addr + hash_off),       # DT_HASH
         (5, blob_addr + dynstr_off),     # DT_STRTAB
@@ -159,24 +161,24 @@ def _dynamic_blob(imports: list[DynamicImport], *, image_base: int, data_off: in
     return _DynamicBlob(bytes(blob), 0, len(interp), table_off, len(entries) * 16)
 
 
-def dynamic_size(imports: Iterable[DynamicImport | Sequence[object]], *, target: str = 'linux-x64') -> int:
+def dynamic_size(imports: Iterable[DynamicImport | Sequence[object]], *, target: str = 'linux-x64', runpath: str | None = None) -> int:
     """Return the loader-metadata size needed by an import set."""
     normalized = _normalize_imports(imports)
     if not normalized:
         return 0
-    return len(_dynamic_blob(normalized, image_base=0, data_off=0, blob_off=0, target=target).data)
+    return len(_dynamic_blob(normalized, image_base=0, data_off=0, blob_off=0, target=target, runpath=runpath).data)
 
 
 def build_elf64(text: bytes, rdata: bytes, data: bytes, bss_size: int, *, entry_offset: int = 0,
                 imports: Iterable[DynamicImport | Sequence[object]] = (), target: str = 'linux-x64',
                 debug_sections: dict[str, bytes] | None = None,
-                debug_functions: Sequence[tuple[str, int, int]] = ()) -> bytes:
+                debug_functions: Sequence[tuple[str, int, int]] = (), runpath: str | None = None) -> bytes:
     """Build a static or minimally dynamic ET_EXEC image."""
     normalized_imports = _normalize_imports(imports)
-    dyn_size = dynamic_size(normalized_imports, target=target)
+    dyn_size = dynamic_size(normalized_imports, target=target, runpath=runpath)
     layout = plan_elf64(len(text), len(rdata), len(data), dyn_size, target=target)
     dynamic_info = (_dynamic_blob(normalized_imports, image_base=layout.base, data_off=layout.data_off,
-                                  blob_off=layout.dynamic_off, target=target) if normalized_imports else None)
+                                  blob_off=layout.dynamic_off, target=target, runpath=runpath) if normalized_imports else None)
     dynamic = dynamic_info.data if dynamic_info is not None else b''
     phnum = 6 if normalized_imports else 4
     header_size = 64 + phnum * 56
@@ -354,13 +356,13 @@ def plan_shared_elf64(text_size: int, rdata_size: int, data_size: int,
 def _shared_dynamic_blob(name: str, exports: Sequence[tuple[str, int, int]],
                          imports: list[DynamicImport], relative_relocations: Sequence[Sequence[int]],
                          text_off: int, data_off: int, blob_off: int,
-                         init_offset: int) -> _SharedDynamicBlob:
+                         init_offset: int, runpath: str | None = None) -> _SharedDynamicBlob:
     """Serialize exports, dependencies and loader-applied data-pointer fixups."""
     libraries = list(dict.fromkeys(item.library for item in imports))
     imported_symbols = list(dict.fromkeys(item.symbol for item in imports))
     strings = bytearray(b'\0')
     offsets: dict[str, int] = {}
-    for value in [name, *libraries, *(item[0] for item in exports), *imported_symbols]:
+    for value in [name, *libraries, *(item[0] for item in exports), *imported_symbols, *([runpath] if runpath else [])]:
         if value not in offsets:
             if '\0' in value:
                 raise ValueError('ELF names cannot contain NUL')
@@ -391,6 +393,8 @@ def _shared_dynamic_blob(name: str, exports: Sequence[tuple[str, int, int]],
     rela_size = len(blob) - rela_off
     table_off = len(blob)
     tags = [(1, offsets[library]) for library in libraries]
+    if runpath:
+        tags.append((29, offsets[runpath]))
     tags += [(4, blob_off + hash_off), (5, blob_off), (6, blob_off + symbols_off),
              (10, len(strings)), (11, 24), (14, offsets[name]),
              (7, blob_off + rela_off), (8, rela_size), (9, 24)]
@@ -408,12 +412,12 @@ def _shared_dynamic_blob(name: str, exports: Sequence[tuple[str, int, int]],
 
 def shared_dynamic_size(name: str, exports: Sequence[tuple[str, int, int]],
                          imports: Iterable[DynamicImport | Sequence[object]],
-                         relative_count: int, init_offset: int = -1) -> int:
+                         relative_count: int, init_offset: int = -1, runpath: str | None = None) -> int:
     """Measure metadata before code/data labels have their final RVAs."""
     if relative_count < 0:
         raise ValueError('negative ELF relative relocation count')
     base_size = len(_shared_dynamic_blob(name, exports, _normalize_imports(imports),
-                                        (), 0, 0, 0, init_offset).data)
+                                        (), 0, 0, 0, init_offset, runpath).data)
     return base_size + relative_count * 24 + (16 if relative_count else 0)
 
 
@@ -421,7 +425,7 @@ def build_runtime_shared_elf64(text: bytes, rdata: bytes, data: bytes, bss_size:
                                name: str, exports: Sequence[tuple[str, int, int]],
                                imports: Iterable[DynamicImport | Sequence[object]],
                                relative_relocations: Sequence[Sequence[int]],
-                               init_offset: int = -1) -> bytes:
+                               init_offset: int = -1, runpath: str | None = None) -> bytes:
     """Build a relocatable shared object containing the normal MiniLang runtime.
 
     Executable code remains RX throughout loading. Constant data is writable
@@ -430,10 +434,10 @@ def build_runtime_shared_elf64(text: bytes, rdata: bytes, data: bytes, bss_size:
     interpreter/process entry point are required.
     """
     imports = _normalize_imports(imports)
-    dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset)
+    dyn_size = shared_dynamic_size(name, exports, imports, len(relative_relocations), init_offset, runpath)
     layout = plan_shared_elf64(len(text), len(rdata), len(data), dyn_size)
     dynamic = _shared_dynamic_blob(name, exports, imports, relative_relocations,
-                                   layout.text_off, layout.data_off, layout.dynamic_off, init_offset)
+                                   layout.text_off, layout.data_off, layout.dynamic_off, init_offset, runpath)
     for offset, _addend in relative_relocations:
         if not (layout.rdata_off <= offset <= layout.rdata_off + len(rdata) - 8
                 or layout.data_off <= offset <= layout.data_off + len(data) - 8):

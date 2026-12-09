@@ -109,6 +109,8 @@ Use `--emit library` with a separate MiniLang source file and an output name suc
 The default mode is `--emit program`.
 
 ```minilang
+package miniadd
+
 function add(left as i64, right as i64) returns i64
   return left + right
 end function
@@ -118,7 +120,14 @@ end function
 python3 mlc_win64.py add.ml libminiadd.so --target linux-x64 --emit library
 ```
 
-In a separately compiled MiniLang program, declare the function using
+On Windows and Linux, another MiniLang program can use `import miniadd` and
+call `miniadd.add(...)` directly. Put the DLL/SO in an import directory and pass
+that directory with `-I` when needed. The compiler reads declarations from the
+library and deploys its native dependencies beside the executable. Imported
+values share the application's managed runtime; a compatible DLL/SO can be
+replaced between process runs without rebuilding that executable.
+
+The explicit external ABI remains available. Declare the function using
 `extern function add(left as i64, right as i64) from "$ORIGIN/libminiadd.so" returns i64`.
 On Windows, use `"miniadd.dll"` and put the DLL next to the program. On MinUX,
 use the basename `"libminiadd.so"` and install the library under `/lib` or `/usr/lib`.

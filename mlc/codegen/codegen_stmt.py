@@ -430,6 +430,8 @@ class CodegenStmt:
         maximum = 0
         if isinstance(expr, ml.Call):
             maximum = len(expr.args)
+            if bool(getattr(self, 'native_module_mode', False) or (self.heap_config or {}).get('native_module_mode')):
+                maximum += 1
             functions = getattr(self, 'user_functions', {}) or {}
             externs = getattr(self, 'extern_sigs', {}) or {}
             structs = getattr(self, 'struct_fields', {}) or {}
@@ -3706,6 +3708,13 @@ class CodegenStmt:
             return
 
         if isinstance(s, ml.Assign):
+            if (not self.in_function
+                    and str(getattr(s, '_filename', '')).startswith('<native:')):
+                # The native module initializes this shared slot. Its
+                # declaration may retain a fixed-type guard for host writes,
+                # but the placeholder value is never an initializer here.
+                self.declare_global_binding_root(s.name, node=s)
+                return
             # Resolve global aliases using the same binding as the store.
             contracts = self._global_binding_contracts
             global_name = None
@@ -4835,6 +4844,11 @@ class CodegenStmt:
                 self.emit_store_existing_global(full, s)
                 return
 
+            from .. import native_semantics
+            if native_semantics.active(self):
+                self._emit_native_semantic_call('set:' + field, [obj_expr, s.expr], s)
+                return
+
             known_struct = self._opt_expr_known_type(obj_expr)
             if isinstance(known_struct, str) and known_struct.startswith('struct:'):
                 struct_qname = known_struct.split(':', 1)[1]
@@ -5721,11 +5735,14 @@ class CodegenStmt:
             a.mark('__ml_entry')
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
-        self.native_threads_possible = library_mode or self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
+        self.native_threads_possible = library_mode or bool(getattr(self, 'native_host_mode', False)) or self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
         self.heap_config['gc_frame_requested'] = self._program_uses_native_threads(program, 'gc_frame_step')
+        if getattr(self, 'native_host_mode', False) or getattr(self, 'native_module_mode', False):
+            self.heap_config['gc_stats_requested'] = True
+            self.heap_config['gc_frame_requested'] = True
         # Step 10: value-enum storage (EnumName -> {Member -> Expr})
         self.value_enum_values = {}
 
@@ -5829,7 +5846,7 @@ class CodegenStmt:
                         raise self.error(f"function name '{base_name}' is reserved", st)
 
                     # Special entrypoint: main(args) (top-level only)
-                    if base_name == "main" and not library_mode:
+                    if base_name == "main" and not library_mode and not getattr(st, '_ml_native_key', None):
                         if prefix:
                             raise self.error(
                                 "main(args) must be declared at top-level (not inside a namespace or package)", st)
@@ -5842,14 +5859,17 @@ class CodegenStmt:
                     if not in_ns:
                         file_seen_nonpackage[current_file or ''] = True
 
-                    qname = prefix + base_name
+                    # Constructor factories are global helpers whose names
+                    # already encode the fully qualified class. Keep their
+                    # original source file for default-expression lookup.
+                    qname = base_name if base_name.startswith("__ml_ctor$") else prefix + base_name
                     setattr(st, "name", qname)  # rewrite name in-place (used by codegen/calls)
                     if qname in self.user_functions:
                         raise self.error(f"duplicate function: {qname}", st)
                     self.user_functions[qname] = st
 
                     # record main for later codegen stages
-                    if base_name == "main" and not prefix:
+                    if base_name == "main" and not prefix and not getattr(st, '_ml_native_key', None):
                         self.main_function = qname
                     continue
 
@@ -5957,7 +5977,7 @@ class CodegenStmt:
                                 return_optional=bool(getattr(mfn, "return_optional", False)),
                             )
                             # preserve source position/filename if present
-                            for attr in ("_pos", "_filename"):
+                            for attr in ("_pos", "_filename", "_ml_native_key", "_ml_native_owner"):
                                 if hasattr(mfn, attr):
                                     setattr(fn_node, attr, getattr(mfn, attr))
 
@@ -6115,7 +6135,10 @@ class CodegenStmt:
         self._file_prefix_map = file_prefix_map
         self.current_file_prefix = ''
         self._validate_modern_constructor_calls(program)
-        self._dead_functions = set() if library_mode else codegen_opt.unused_functions(self)
+        self._dead_functions = set() if library_mode or getattr(self, 'native_host_mode', False) else codegen_opt.unused_functions(self)
+        if getattr(self, 'native_imports', None):
+            from .. import native_link
+            native_link.plan(self)
 
         # Step 10.0: materialize boxed string constants for typeName(x).
         # typeName() is like typeof(), but returns concrete struct/enum names.
@@ -6635,6 +6658,8 @@ class CodegenStmt:
         self.inline_functions = {}
         self.inline_function_stats = {}
         for qn, fn in (getattr(self, "user_functions", {}) or {}).items():
+            if getattr(fn, '_ml_native_key', None) or str(qn).startswith('__ml_native_semantic_'):
+                continue
             explicit_inline = bool(getattr(fn, "is_inline", False))
             params = list(getattr(fn, 'params', []) or [])
             param_types = list(getattr(fn, 'param_types', []) or [])
@@ -6786,10 +6811,16 @@ class CodegenStmt:
 
         # Install the main managed-thread context before heap initialization;
         # GC temporary roots are per-thread and route through gs:[0x28].
+        if library_mode and getattr(self, 'native_module_mode', False):
+            a.mov_rax_rip_qword('ml_native_attached_host')
+            a.test_r64_r64('rax', 'rax')
+            a.jcc('ne', 'ml_native_entry_runtime_ready')
         self.emit_sync_init()
         # Initialize the one process-wide managed heap and collector metadata.
         self.emit_heap_init()
         a.call('fn_cpu_init')
+        if library_mode and getattr(self, 'native_module_mode', False):
+            a.mark('ml_native_entry_runtime_ready')
 
         # Top-level module initializers execute inline in this entry frame and
         # use the same expression-temp arena as normal functions.  Publish that
@@ -7014,6 +7045,14 @@ class CodegenStmt:
 
             if cur_items:
                 groups.append((cur_file or '<module:entry>', cur_items))
+            if getattr(self, 'native_module_mode', False) or getattr(self, 'native_host_mode', False):
+                # Generated constructor declarations are appended after the
+                # original source groups. Give each canonical module exactly
+                # one shared initialization guard, including those declarations.
+                combined = {}
+                for filename, statements in groups:
+                    combined.setdefault(filename, []).extend(statements)
+                return list(combined.items())
             return groups
 
         module_init_recs: List[Tuple[str, List[Any], str, str, str]] = []
@@ -7034,6 +7073,9 @@ class CodegenStmt:
         # We still keep internal per-module guard labels/flags so each block executes
         # at most once, but the execution itself stays inside the entry stub.
         self.push_cold_block_scope()
+        if getattr(self, 'native_imports', None):
+            from .. import native_link
+            native_link.emit_startup(self)
         for _mfile, _mstmts, _fn_lbl, _flag_lbl, _status_lbl in module_init_recs:
             _done_lbl = f"{_fn_lbl}_done"
             a.mov_rax_rip_qword(_flag_lbl)
@@ -7184,12 +7226,19 @@ class CodegenStmt:
 
         # Internal helpers: only emit what was actually referenced
 
+        if getattr(self, 'native_host_mode', False):
+            from .. import shared_runtime
+            self.used_helpers.update(shared_runtime.runtime_helpers(self))
         self.emit_used_helpers()
 
     # ---------- user functions ----------
 
     def emit_user_function(self, fn: Any) -> None:
         """Reuse a validated native fragment or lower its function normally."""
+        if getattr(fn, '_ml_native_key', None):
+            from .. import native_link
+            if native_link.emit_function(self, fn):
+                return
         cache = getattr(self, '_incremental_cache', None)
         if cache is not None:
             return cache.emit(self, fn, self._emit_user_function_uncached)

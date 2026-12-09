@@ -11,6 +11,7 @@ import struct
 import sys
 import ctypes
 import tempfile
+import copy
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
@@ -198,7 +199,8 @@ def _is_abs_like(p: str) -> bool:
 
 
 
-def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], module: Optional[str] = None) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
+def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], module: Optional[str] = None,
+                    target: str = "windows-x64", native_include_dirs=None) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
     """Resolve an import to an absolute path.
 
     Search order:
@@ -229,6 +231,8 @@ def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], m
     if module:
         stem = module.replace(".", os.sep)
         candidates = [stem + ".ml", stem + ".ml2"]
+        from .native_module import import_candidates
+        candidates.extend(import_candidates(module, target))
     for candidate in candidates:
         if _is_abs_like(candidate):
             add_cand(candidate, kind="abs", root=None)
@@ -240,6 +244,17 @@ def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], m
                 add_cand(os.path.join(inc_abs, candidate), kind="include", root=inc_abs)
 
     matches = [ap for ap in tried if os.path.exists(ap)]
+    # Explicit binary include roots take priority over deployed copies beside
+    # the executable. Quoted library filenames retain importer-relative lookup.
+    # Source/source and source/binary ambiguity remains an error as before.
+    if matches and all(path.lower().endswith(('.dll', '.so')) for path in matches):
+        if module:
+            preferred = [os.path.realpath(os.path.abspath(path)) for path in (native_include_dirs or [])]
+            def native_priority(path):
+                kind, root = origins[path]
+                return (preferred.index(root) if kind == 'include' and root in preferred else len(preferred), tried.index(path))
+            matches.sort(key=native_priority)
+        matches = matches[:1]
     resolved = matches[0] if matches else None
     if not resolved:
         return None, tried, matches, None, None
@@ -254,8 +269,12 @@ def _path_to_package(rel_path: str) -> Optional[str]:
     if rp.startswith('../') or '/..' in rp:
         return None
     base, ext = os.path.splitext(rp)
-    if ext.lower() in ('.ml', '.ml2'):
+    if ext.lower() in ('.ml', '.ml2', '.dll', '.so'):
         rp = base
+        if ext.lower() == '.so':
+            directory, name = os.path.split(rp)
+            if name.startswith('lib') and len(name) > 3:
+                rp = os.path.join(directory, name[3:]).replace('\\', '/')
     if not rp:
         return None
     parts = [p for p in rp.split('/') if p and p not in ('.', '..')]
@@ -439,6 +458,7 @@ def load_modules_recursive(
     keep_going: bool = False,
     max_errors: int = 20,
     syntax: str = "auto",
+    target: str = "windows-x64",
 ) -> tuple[str, List[Any], Dict[str, str], Dict[str, Optional[str]]]:
     """Load entry file + all transitive imports.
 
@@ -463,6 +483,17 @@ def load_modules_recursive(
     cache: Dict[str, List[Any]] = {}
     sources: Dict[str, str] = {}
     failed: set[str] = set()
+    from . import native_imports
+    native_records = {}
+    source_records = {}
+    native_libraries = {}
+    ml._native_imports = []
+
+    def source_content(statements, filename, module_id):
+        from . import native_module_ast
+        return native_imports.identity(native_module_ast.project(
+            [statement for statement in statements if not _is_import_stmt(ml, statement)],
+            filenames={filename: native_imports.canonical_filename(module_id)}, omit_positions=True))
 
     entry_abs = os.path.realpath(os.path.abspath(entry_path))
     entry_root = os.path.dirname(entry_abs)
@@ -620,6 +651,60 @@ def load_modules_recursive(
         visiting_edges.append(edge)
 
         try:
+            if native_imports.is_native_path(ap):
+                imported = native_imports.read(ap, target)
+                previous = native_libraries.get(imported.entry_id)
+                if previous is not None:
+                    if previous.path != imported.path:
+                        raise CompileError(f"Multiple native libraries provide {imported.entry_id}: {previous.path} and {imported.path}", filename=ap)
+                    return
+                native_libraries[imported.entry_id] = imported
+                # Binary dependencies remain separate artifacts. Resolve them
+                # next to their owner before consulting explicit include roots.
+                for dependency, dependency_id, crc, castagnoli in imported.dependencies:
+                    child, tried, matches, _, _ = _resolve_import(
+                        dependency, base_dir=os.path.dirname(ap), include_dirs=include_dirs_norm, target=target)
+                    if not child or len(matches) != 1:
+                        raise CompileError(f"Missing or ambiguous native dependency {dependency} of {ap}", filename=ap)
+                    load_one(child, is_main=False)
+                    actual = native_libraries.get(dependency_id)
+                    if actual is None or actual.api != [crc, castagnoli]:
+                        raise CompileError(f"Incompatible native dependency {dependency} of {ap}", filename=ap)
+                for record in imported.records:
+                    module_id, package, interface, content = record
+                    canonical = native_imports.canonical_filename(module_id)
+                    known = native_records.get(module_id)
+                    if known is not None:
+                        if known[0] != content:
+                            raise CompileError(f"Conflicting native definitions of {module_id}: {known[1]} and {ap}", filename=ap)
+                        continue
+                    source_known = source_records.get(module_id)
+                    if source_known is not None:
+                        if source_content(source_known[1], source_known[0], module_id) != content:
+                            raise CompileError(f"Conflicting source and native definitions of {module_id}: {source_known[0]} and {ap}", filename=ap)
+                        # The compiled source provider is already in this build;
+                        # the library binds its identical dependency to it.
+                        native_records[module_id] = (content, ap)
+                        continue
+                    statements = native_imports.declarations(ml, record, imported)
+                    for statement in statements:
+                        _check_decl_only_recursive(ml, statement, module_path=canonical)
+                    native_records[module_id] = (content, ap)
+                    cache[canonical] = statements
+                    sources[canonical] = ''
+                    packages[canonical] = package
+                    order.append(canonical)
+                for alias, package in imported.aliases:
+                    previous_alias = import_aliases.get(alias)
+                    if previous_alias is not None and previous_alias != package:
+                        raise CompileError(f"Import alias {alias} refers to multiple packages: {previous_alias} and {package}", filename=ap)
+                    import_aliases[alias] = package
+                entry_record = next(record for record in imported.records if record[0] == imported.entry_id)
+                packages[ap] = entry_record[1]
+                cache[ap] = []
+                sources[ap] = ''
+                ml._native_imports.append(imported)
+                return
             try:
                 module_syntax = syntax if ap == entry_abs else "auto"
                 if keep_going:
@@ -659,6 +744,16 @@ def load_modules_recursive(
                         pkg_name = nm
                     break
             packages[ap] = pkg_name
+            module_id = 'p:' + pkg_name if pkg_name else 'f:' + os.path.relpath(ap, entry_root).replace('\\', '/')
+            source_records[module_id] = (ap, stmts)
+            known_native = native_records.get(module_id)
+            if known_native is not None:
+                content = source_content(stmts, ap, module_id)
+                if known_native[0] != content:
+                    raise CompileError(f"Conflicting source and native definitions of {module_id}: {ap} and {known_native[1]}", filename=ap)
+                cache[ap] = []
+                order.append(ap)
+                return
             # Imported modules are libraries and must be declaration-only.
             if ap != entry_abs:
                 for st in stmts:
@@ -689,6 +784,8 @@ def load_modules_recursive(
                     base_dir=base_dir,
                     include_dirs=include_dirs_norm,
                     module=getattr(st, "module", None),
+                    target=target,
+                    native_include_dirs=include_dirs,
                 )
 
                 if not resolved:
@@ -878,7 +975,7 @@ def load_modules_recursive(
         async_module = os.path.join("std", "concurrent", "thread_pool.ml")
         resolved, tried, matches, _, _ = _resolve_import(
             async_module, base_dir=entry_root, include_dirs=include_dirs_norm,
-            module="std.concurrent.thread_pool")
+            module="std.concurrent.thread_pool", target=target, native_include_dirs=include_dirs)
         if not resolved:
             tried_s = "\n".join("  - " + path for path in tried)
             raise CompileError(
@@ -1510,8 +1607,15 @@ def compile_to_exe(
     configure_defines = getattr(ml, "set_compile_defines", None)
     if callable(configure_defines):
         configure_defines(compile_defines or {})
-    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax)
+    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax, target=target)
     library_mode = emit == 'library'
+    from . import native_imports, native_link, native_module, native_semantics, shared_runtime
+    native_dependencies = list(getattr(ml, '_native_imports', []))
+    native_enabled = target in ('windows-x64', 'linux-x64') and (library_mode or bool(native_dependencies))
+    module_snapshot = (native_imports.snapshot(ml, program, packages_by_file, import_aliases,
+                        input_ml, target, native_dependencies) if library_mode and native_enabled else None)
+    if native_dependencies:
+        incremental_cache = None
     library_specs = []
     if library_mode:
         heap_config = dict(heap_config or {}, library_mode=True)
@@ -1520,7 +1624,18 @@ def compile_to_exe(
     # Validate interface contracts and lower lambdas, iterators and async sugar
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
-        program = ml.prepare_language_features(program)
+        program = ml.prepare_language_features(program, import_aliases)
+    if native_enabled:
+        # A private/protected method's native symbol includes the mangled
+        # declaration name. Preserve the defining class on inherited methods.
+        for node in library._nodes(program):
+            key = getattr(node, '_ml_native_key', None)
+            if key and isinstance(node, ml.FunctionDef) and '.' in key:
+                node._ml_native_key = key.rsplit('.', 1)[0] + '.' + node.name
+        requested = sorted({key for item in native_dependencies for key in item.semantic_keys})
+        program, semantic_catalog = native_semantics.prepare(program, requested)
+    else:
+        semantic_catalog = {}
 
     extern_sigs = collect_extern_sigs(ml, program, packages_by_file)
 
@@ -1533,11 +1648,12 @@ def compile_to_exe(
         from .minux_runtime import validate_externs
         validate_externs(extern_sigs)
 
-    cg = Codegen(
+    def make_codegen(probe=None):
+        result = Codegen(
         ml,
         source,
         input_ml,
-        heap_config=heap_config,
+        heap_config=copy.deepcopy(heap_config),
         import_aliases=import_aliases,
         extern_sigs=extern_sigs,
         extern_structs=extern_structs,
@@ -1547,12 +1663,33 @@ def compile_to_exe(
         # Runtime helpers must use the same subsystem as the PE header.
         subsystem='windows' if int(subsystem) == 2 and target == 'windows-x64' else 'console',
         target=target,
-    )
-    cg.library_specs = library_specs
-    cg.library_exports = []
-    if library_mode:
-        from . import library_boundary
-        library_boundary.prepare(cg)
+        )
+        result.library_specs = library_specs
+        result.library_exports = []
+        if module_snapshot:
+            shared_runtime.prepare_module(result, module_snapshot.config, probe)
+        if native_enabled:
+            native_link.prepare(result, native_dependencies, packages_by_file, input_ml)
+            result.native_semantic_host = not library_mode
+            for key in semantic_catalog:
+                native_semantics.request(result, key)
+        if library_mode:
+            from . import library_boundary
+            library_boundary.prepare(result)
+        return result
+
+    probe = None
+    if module_snapshot:
+        # The first pass plans complete stable symbol names. The second emits
+        # the same program with data/call indirection before any bytes exist.
+        probe = make_codegen()
+        probe.emit_program(copy.deepcopy(program))
+        if target == 'linux-x64':
+            from . import linux_runtime
+            linux_runtime.emit_runtime(probe)
+        native_link.finalize(probe)
+        module_snapshot.enrich_globals(probe)
+    cg = make_codegen(probe)
 
     if incremental_cache and not asm_listing and not dump_labels_out and not debug_info:
         from .incremental import FunctionCache
@@ -1579,20 +1716,30 @@ def compile_to_exe(
     if getattr(cg, '_incremental_cache', None) is not None:
         cg._incremental_cache.report()
 
+    native_manifest = None
+    runpath = '$ORIGIN' if native_dependencies else None
+    if target == 'windows-x64':
+        native_link.finalize(cg)
+        if module_snapshot:
+            native_manifest = shared_runtime.finalize_module(cg)
+
     if target in ('linux-x64', 'minux-x64'):
         from .elf import (build_elf64, dynamic_size, plan_elf64,
                           build_runtime_shared_elf64, shared_dynamic_size,
                           plan_shared_elf64)
         runtime.emit_runtime(cg)
+        native_link.finalize(cg)
+        if module_snapshot:
+            native_manifest = shared_runtime.finalize_module(cg)
         dynamic_imports = runtime.dynamic_imports(cg)
         exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
         if library_mode:
             relative_count = len(cg.rdata.patches) + len(cg.data.patches)
             layout = plan_shared_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
-                shared_dynamic_size(os.path.basename(output_exe), exports, dynamic_imports, relative_count))
+                shared_dynamic_size(os.path.basename(output_exe), exports, dynamic_imports, relative_count, runpath=runpath))
         else:
             layout = plan_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
-                                dynamic_size(dynamic_imports, target=target), target=target)
+                                dynamic_size(dynamic_imports, target=target, runpath=runpath), target=target)
         text_rva = layout.text_off
         rdata_rva = layout.rdata_off
         data_rva = layout.data_off
@@ -1639,17 +1786,20 @@ def compile_to_exe(
         if library_mode:
             image = build_runtime_shared_elf64(bytes(cg.asm.buf), bytes(cg.rdata.data),
                 bytes(cg.data.data), int(cg.bss.size if getattr(cg, 'bss', None) else 0),
-                os.path.basename(output_exe), exports, dynamic_imports, relative_relocations)
+                os.path.basename(output_exe), exports, dynamic_imports, relative_relocations, runpath=runpath)
         else:
             image = build_elf64(
                 bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
                 int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
                 entry_offset=int(cg.asm.labels.get('_start', 0)),
                 imports=dynamic_imports, target=target,
-                debug_sections=debug_sections, debug_functions=debug_functions,
+                debug_sections=debug_sections, debug_functions=debug_functions, runpath=runpath,
             )
+        if module_snapshot:
+            image = native_module.append_module(image, module_snapshot.envelope(native_manifest))
         with open(output_exe, 'wb') as f:
             f.write(image)
+        native_imports.deploy(native_dependencies, output_exe)
         if library_mode:
             library.write_header(library_specs, output_exe)
         # Native Unix hosts require the executable permission bit in addition to
@@ -1839,8 +1989,11 @@ def compile_to_exe(
         pe.debug_size = 28
 
     exe = pe.build()
+    if module_snapshot:
+        exe = native_module.append_module(exe, module_snapshot.envelope(native_manifest))
     with open(output_exe, 'wb') as f:
         f.write(exe)
+    native_imports.deploy(native_dependencies, output_exe)
     if library_mode:
         library.write_header(library_specs, output_exe)
 
@@ -2301,7 +2454,28 @@ def main(argv: List[str]) -> int:
     if project_cache_enabled:
         try:
             project_digest = project_fingerprint(project_build, inp, include_dirs)
-            if project_restore(project_build, project_digest, out):
+            restored = project_restore(project_build, project_digest, out)
+            if restored and project_build.native_inputs:
+                # The image cache does not own deployed DLL/SO copies. Resolve
+                # the import graph again so deleted/replaced runtime files are
+                # restored even when the output lies outside all source roots.
+                try:
+                    cached_frontend = load_minilang_frontend(inp)
+                    configure_target = getattr(cached_frontend, "set_compile_target", None)
+                    if callable(configure_target):
+                        configure_target(args.target)
+                    configure_defines = getattr(cached_frontend, "set_compile_defines", None)
+                    if callable(configure_defines):
+                        configure_defines(compile_defines)
+                    load_modules_recursive(cached_frontend, inp, include_dirs=include_dirs,
+                                           syntax=args.syntax, target=args.target)
+                    from . import native_imports
+                    native_imports.deploy(getattr(cached_frontend, "_native_imports", []), out)
+                except Exception:
+                    # A cache optimization must not bypass the ordinary
+                    # compilation path's diagnostics on a changed input.
+                    restored = False
+            if restored:
                 print(f"OK: cache hit; restored {out}")
                 return 0
         except OSError as e:

@@ -362,6 +362,12 @@ def _emit_shutdown_prepare(cg):
         a.mov_r32_imm32('eax', 1)
         _epilogue(a, 0x28)
         return
+    if getattr(cg, 'native_module_mode', False):
+        # Recheck after acquiring the library entry lock: another thread may
+        # have finished first-call dependency attachment since the fast guard.
+        a.mov_rax_rip_qword('ml_native_roots_head')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('ne', 'ml_library_shutdown_busy')
     a.test_r64_r64('rdx', 'rdx')
     a.jcc('ne', 'ml_library_shutdown_busy')
     a.mov_r64_membase_disp('rax', 'r12', 8)
@@ -505,6 +511,20 @@ def emit_lifecycle(cg, live_slot_label):
 
     start = a.pos
     a.mark('ml_library_shutdown')
+    if getattr(cg, 'native_module_mode', False):
+        a.mov_rax_rip_qword('ml_native_attached_host')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('ne', 'ml_library_shutdown_shared_busy')
+        # A standalone C-loaded image can itself own the shared heap for native
+        # dependencies. Their roots/handles outlive this image's own handles;
+        # without coordinated graph shutdown the owning heap must stay alive.
+        a.mov_rax_rip_qword('ml_native_roots_head')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'ml_library_shutdown_private')
+        a.mark('ml_library_shutdown_shared_busy')
+        a.mov_r32_imm32('eax', 1)
+        a.ret()
+        a.mark('ml_library_shutdown_private')
     saves = ('rbx', 'rbp', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15')
     for reg in saves:
         a.push_reg(reg)

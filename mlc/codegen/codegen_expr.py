@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from . import codegen_opt
+from .. import native_semantics
 
 import os
 import copy
@@ -48,6 +49,30 @@ class CodegenExpr:
     # - We match runtime "truthiness" used by emit_jmp_if_false_rax.
 
     _OPT_NO = object()
+
+    def _emit_native_semantic_call(self, key: str, arguments: list[Any], node: Any) -> None:
+        """Call a managed bridge with left-to-right, GC-rooted arguments."""
+        name = native_semantics.function_name(key)
+        if name not in (getattr(self, 'user_functions', {}) or {}):
+            raise self.error(f"Missing native semantic bridge '{key}'", node)
+        label = native_semantics.request(self, key)
+        count = len(arguments)
+        a = self.asm
+        base = self.alloc_expr_temps(count * 8)
+        for i, argument in enumerate(arguments):
+            self.emit_expr(argument)
+            a.mov_rsp_disp32_rax(base + i * 8)
+        for i, register in enumerate(('rcx', 'rdx', 'r8', 'r9')[:count]):
+            a.mov_r64_membase_disp(register, 'rsp', base + i * 8)
+        for i in range(4, count):
+            a.mov_r64_membase_disp('r11', 'rsp', base + i * 8)
+            a.mov_membase_disp_r64('rsp', 0x20 + (i - 4) * 8, 'r11')
+        a.mov_r64_imm64('r10', enc_void())
+        a.call(label)
+        self._emit_auto_errprop()
+        self.free_expr_temps(count * 8)
+        for i in range(4, count):
+            a.mov_membase_disp_imm32('rsp', 0x20 + (i - 4) * 8, enc_void(), qword=True)
 
     def _declared_default_expr(self, expr: Any, qname: str, filename=None) -> Any:
         """Keep inserted defaults independent of the caller's local bindings."""
@@ -148,6 +173,8 @@ class CodegenExpr:
         Mutation, returning/passing the array, and closure capture retain the
         ordinary heap array. This keeps the stack view strictly call-scoped.
         """
+        if getattr(fn, '_ml_native_key', None):
+            return False
         cached = getattr(fn, '_ml_stack_variadic_safe', None)
         if isinstance(cached, bool):
             return cached
@@ -2891,7 +2918,7 @@ class CodegenExpr:
             a.mov_rsp_disp32_rax(base_off)
             a.mov_r11_rax()
             a.mov_membase_disp_imm32('r11', 0, OBJ_STRUCT, qword=False)
-            a.mov_membase_disp_imm32('r11', 4, sid, qword=False)
+            native_semantics.type_store(self, 'r11', 4, 'struct', sid)
             for i, (fty, foff) in enumerate(zip(types, offsets)):
                 self._emit_extern_out_from_stack(fty, int(stack_off) + int(foff), pos)
                 a.mov_r64_membase_disp('r11', 'rsp', base_off)
@@ -4197,6 +4224,8 @@ class CodegenExpr:
 
     def _proved_direct_leaf_type(self, fn: Any) -> str:
         """Summarize the successful return of a literal leaf function."""
+        if getattr(fn, '_ml_native_key', None):
+            return ''
         ml = self.ml
         if not fn or not fn.body or not isinstance(fn.body[-1], ml.Return):
             return ''
@@ -4424,7 +4453,7 @@ class CodegenExpr:
             if any(layout.get('binary') and self.struct_id.get(name) == sid
                    for name, layout in (getattr(self, 'extern_structs', {}) or {}).items()):
                 continue
-            a.cmp_r32_imm('r10d', sid)
+            native_semantics.type_cmp(self, 'r10d', 'struct', sid)
             a.jcc('e', f"icall_field_guards_{lid}_{sid}")
         a.jmp(done)
         for sid, entries in contracts:
@@ -4947,6 +4976,13 @@ class CodegenExpr:
                 matches = [name for name in interface_names if name.endswith('.' + ty_raw)]
                 if len(matches) == 1:
                     ty_q = matches[0]
+            if (native_semantics.active(self)
+                    and (ty_q in getattr(self, 'struct_id', {})
+                         or ty_q in getattr(self, 'enum_id', {}) or ty_q in interface_names)):
+                self._emit_native_semantic_call('is:' + ty_q, [e.expr], e)
+                if neg:
+                    a.xor_r64_imm8('rax', 8)
+                return
             if ty_q in getattr(self, 'struct_id', {}) or ty_q in interface_names:
                 if ty_q in interface_names:
                     accepted = list((getattr(self, 'interface_implementers', {}) or {}).get(ty_q, []))
@@ -4987,7 +5023,7 @@ class CodegenExpr:
 
                 a.mark(l_struct_sid)
                 for sid in accepted_ids:
-                    a.cmp_r32_imm('edx', sid)
+                    native_semantics.type_cmp(self, 'edx', 'struct', sid)
                     a.jcc('e', l_true)
                 a.jmp(l_false)
 
@@ -5022,7 +5058,7 @@ class CodegenExpr:
                 a.mov_r64_r64('r10', 'rax')
                 a.shr_r64_imm8('r10', 3)
                 a.and_r64_imm('r10', 0xFFFF)
-                a.cmp_r64_imm('r10', eid)
+                native_semantics.type_cmp(self, 'r10', 'enum', eid, ty_q, width=64)
                 a.jcc('e', l_true)
                 a.jmp(l_false)
 
@@ -5241,10 +5277,10 @@ class CodegenExpr:
                         raise self.error(f"Enum {enum_qname} has no variant {variant}", e)
                     enum_id = self.enum_id[enum_qname]
                     variant_id = variants.index(variant)
-                    a.mov_rax_imm64(enc_enum(enum_id, variant_id))
+                    native_semantics.emit_enum(self, enum_qname, enum_id, variant_id)
                     return
 
-                    a.mov_rax_imm64(enc_enum(enum_id, variant_id))
+                    native_semantics.emit_enum(self, enum_qname, enum_id, variant_id)
                     return
 
             # Struct static method reference: StructName.method  -> StructName.__static__.method
@@ -5321,6 +5357,11 @@ class CodegenExpr:
             if tgt is None:
                 raise self.error("Invalid member access node", e)
 
+            if native_semantics.active(self):
+                field = str(getattr(e, 'name', getattr(e, 'field', '')))
+                self._emit_native_semantic_call('get:' + field, [tgt], e)
+                return
+
             # A local initialized exclusively by one concrete struct
             # constructor has a fixed field layout. Resolve the field offset at
             # compile time instead of emitting tag/object/id dispatch.
@@ -5388,7 +5429,7 @@ class CodegenExpr:
             if binary_arms:
                 normal = f'memb_normal_{fid}'
                 for sid, _ in binary_arms:
-                    a.cmp_r32_imm('edx', sid)
+                    native_semantics.type_cmp(self, 'edx', 'struct', sid)
                     a.jcc('e', f'memb_binary_{fid}_{sid}')
                 a.jmp(normal)
                 for sid, field_layout in binary_arms:
@@ -7093,7 +7134,7 @@ class CodegenExpr:
                 if tgt is None:
                     tgt = getattr(callee_expr, 'obj', None)
 
-                if mname and (getattr(self, 'struct_methods', {}) or {}):
+                if mname and ((getattr(self, 'struct_methods', {}) or {}) or native_semantics.active(self)):
                     args = list(getattr(e, 'args', []) or [])
 
                     # Type flow can prove the concrete receiver for locals that
@@ -7117,6 +7158,9 @@ class CodegenExpr:
                     elif any(name is not None for name in list(getattr(e, 'arg_names', []) or [])):
                         raise self.error("Named method arguments require a statically known struct receiver", e)
                     total = 1 + len(args)  # receiver + normalized explicit args
+                    if native_semantics.active(self):
+                        self._emit_native_semantic_call(f'method:{mname}:{len(args)}', [tgt] + args, e)
+                        return
                     polymorphic_known = known_qname in (getattr(self, 'polymorphic_class_names', set()) or set())
                     if (known_def is not None and not polymorphic_known
                             and len(list(getattr(known_def, 'params', []) or [])) == total):
@@ -7235,7 +7279,7 @@ class CodegenExpr:
                             for index, (sid, fn_qn) in enumerate(candidates):
                                 last = index == len(candidates) - 1
                                 next_label = (l_fail if last else f"mcall_small_next_{fid}_{index}")
-                                a.cmp_r32_imm("r10d", sid)
+                                native_semantics.type_cmp(self, 'r10d', 'struct', sid)
                                 a.jcc("ne", next_label)
                                 a.mov_r64_imm64("r10", enc_void())
                                 a.call(f"fn_user_{fn_qn}")
@@ -7274,7 +7318,7 @@ class CodegenExpr:
                                     return
                                 middle = len(entries) // 2
                                 sid = entries[middle][0]
-                                a.cmp_r32_imm("r10d", sid)
+                                native_semantics.type_cmp(self, 'r10d', 'struct', sid)
                                 a.jcc("e", f"mcall_case_{fid}_{sid}")
                                 left = entries[:middle]
                                 right = entries[middle + 1:]
@@ -8898,6 +8942,16 @@ class CodegenExpr:
                     if not isinstance(e.args[1], ml.Str):
                         raise self.error('nativeBinaryOffset() requires a literal field name', e)
                     field_name = e.args[1].value
+                if native_semantics.active(self):
+                    if is_offset:
+                        if native_semantics._member_name(field_name):
+                            self._emit_native_semantic_call('binary:offset:' + field_name, [e.args[0]], e)
+                            return
+                    else:
+                        operation = next(key for key, name in native_semantics.BINARY_BUILTINS.items()
+                                         if name == callee_name)
+                        self._emit_native_semantic_call('binary:' + operation, list(e.args), e)
+                        return
                 self.emit_expr(e.args[0])
                 if is_ref_offset:
                     obj_off = self.alloc_expr_temps(8)
@@ -8931,7 +8985,7 @@ class CodegenExpr:
                     sid = self.struct_id.get(name)
                     if sid is None:
                         continue
-                    a.cmp_r32_imm('r11d', sid)
+                    native_semantics.type_cmp(self, 'r11d', 'struct', sid)
                     arm = f'binary_native_arm_{lid}_{sid}'
                     a.jcc('e', arm)
                     # The matched arm follows a jump over its body.
@@ -9317,7 +9371,7 @@ class CodegenExpr:
                 # header: type / struct_id
                 a.mov_membase_disp_imm32("r11", 0, OBJ_STRUCT, qword=False)
                 sid = self.struct_id.get(sname, 0)
-                a.mov_membase_disp_imm32("r11", 4, sid, qword=False)
+                native_semantics.type_store(self, 'r11', 4, 'struct', sid)
                 if binary_layout:
                     self._emit_binary_zero_payload('r11', int(binary_layout['size']))
 
@@ -9665,6 +9719,14 @@ class CodegenExpr:
             a.jmp(l_done)
 
             a.mark(l_stt)
+            if native_semantics.active(self):
+                # Host helpers know binary layouts and contracts of types that
+                # were not visible when this library was built. Arguments and
+                # the type object are already rooted and evaluated exactly once.
+                self._emit_native_semantic_call(
+                    f'call:{nargs}',
+                    [ml.DeferredCapture(base + i * 8) for i in range(nargs + 1)], e)
+                a.jmp(l_done)
             # Structtype flags: bit 0 forbids abstract construction; bit 1
             # points to a legacy initializer; bit 2 selects class factories.
             lid_class = self.new_label_id()
@@ -9752,7 +9814,7 @@ class CodegenExpr:
                 a.mov_r64_membase_disp('r11', 'rsp', base)
                 a.mov_r32_membase_disp('r10d', 'r11', 8)
                 for sid, _ in binary_indirect:
-                    a.cmp_r32_imm('r10d', sid)
+                    native_semantics.type_cmp(self, 'r10d', 'struct', sid)
                     a.jcc('e', f'icall_binary_{sid}_{regular_indirect}')
                 a.jmp(regular_indirect)
                 for sid, layout in binary_indirect:
@@ -9761,7 +9823,7 @@ class CodegenExpr:
                     a.call('fn_alloc')
                     a.mov_r64_r64('r12', 'rax')
                     a.mov_membase_disp_imm32('r12', 0, OBJ_STRUCT, qword=False)
-                    a.mov_membase_disp_imm32('r12', 4, sid, qword=False)
+                    native_semantics.type_store(self, 'r12', 4, 'struct', sid)
                     self._emit_binary_zero_payload('r12', int(layout['size']))
                     for i, typ in enumerate(layout['types']):
                         a.mov_r64_membase_disp('rax', 'rsp', base + (i + 1) * 8)

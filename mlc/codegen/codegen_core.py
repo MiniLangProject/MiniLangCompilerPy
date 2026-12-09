@@ -98,6 +98,20 @@ class CodegenCore:
         # Heap/GC configuration passed from CLI (Step 2+)
         self.heap_config = heap_config or {}
         self.asm = Asm()
+        self.native_module_config = None
+        self.native_data_symbols = []
+        self.native_call_symbols = []
+        self.native_type_slots = {}
+        self.native_semantic_requests = {}
+        self.native_module_mode = False
+        self.native_semantic_host = False
+        self.native_host_mode = False
+        self.native_host_helpers_emitted = False
+        self.native_imports = []
+        self.native_function_bindings = {}
+        self.native_descriptor_imports = {}
+        self.native_dynamic_imports = []
+        self.native_semantic_catalog = []
 
         # Track which internal runtime helpers (fn_*) are actually called.
         # This lets us emit only the helpers that are needed by the compiled program.
@@ -782,6 +796,8 @@ class CodegenCore:
         """Return the current function's qualified prefix ("pkg.ns.")."""
         try:
             qn = getattr(self, '_current_fn_qname', None)
+            if isinstance(qn, str) and qn.startswith('__ml_ctor$'):
+                qn = qn[len('__ml_ctor$'):].rsplit('$', 1)[0]
             if isinstance(qn, str) and '.' in qn:
                 return qn.rsplit('.', 1)[0] + '.'
         except Exception:

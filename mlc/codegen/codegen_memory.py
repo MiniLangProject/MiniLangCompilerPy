@@ -2130,6 +2130,30 @@ class CodegenMemory:
                 a.mov_rax_rip_qword(glb)
                 a.call(L_MARK_VALUE)
 
+        # Native modules register private global slots before initialization.
+        # The list can grow without baking a DLL's private root count into the
+        # host, so replacing a compatible DLL preserves collector reachability.
+        if 'ml_native_roots_head' in self.data.labels:
+            a.mov_rax_rip_qword('ml_native_roots_head')
+            a.mov_r64_r64('r13', 'rax')
+            a.mark(L_BODY + '_native_roots')
+            a.test_r64_r64('r13', 'r13')
+            a.jcc('e', L_ROOT_FRAMES)
+            a.mov_r64_membase_disp('r14', 'r13', 8)
+            a.mov_r64_membase_disp('rbx', 'r13', 16)
+            a.mark(L_BODY + '_native_root_slot')
+            a.test_r64_r64('rbx', 'rbx')
+            a.jcc('e', L_BODY + '_native_roots_next')
+            a.mov_r64_membase_disp('rax', 'r14', 0)
+            a.mov_r64_membase_disp('rax', 'rax', 0)
+            a.call(L_MARK_VALUE)
+            a.add_r64_imm('r14', 8)
+            a.dec_r64('rbx')
+            a.jmp(L_BODY + '_native_root_slot')
+            a.mark(L_BODY + '_native_roots_next')
+            a.mov_r64_membase_disp('r13', 'r13', 0)
+            a.jmp(L_BODY + '_native_roots')
+
         a.mark(L_ROOT_FRAMES)
         if threaded_gc:
             a.mov_rax_rip_qword("thread_contexts_head")

@@ -1,0 +1,36 @@
+package import_callbacks;
+
+import import_contracts as contracts;
+import import_values as values;
+
+class Counter
+{
+    int value = 88;
+    int read() { return this.value; }
+}
+
+Counter makeLocalCounter() { return new Counter(); }
+
+class DerivedCounter extends values.Counter
+{
+    override int read() { return super.read() + 100; }
+}
+
+DerivedCounter makeDerived(int value)
+{
+    return new DerivedCounter(value: value);
+}
+
+int readContract(import_contracts.Readable value) { return value.read(); }
+dynamic echoObject(dynamic value) { return value; }
+int initCount() { return values.initCount(); }
+int state() { return values.state(); }
+void collect() { gc_collect(); }
+
+int invokeAfterGc(dynamic callable, int value)
+{
+    gc_collect();
+    int result = callable(value);
+    gc_collect();
+    return result;
+}

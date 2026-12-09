@@ -3217,18 +3217,46 @@ class _LanguageLowerer:
         ])
 
 
-def _expand_classes(program: List[Stmt]) -> None:
+def _language_type_declarations(program: List[Stmt]) -> List[tuple[str, Stmt]]:
+    """Keep package scopes when language lowering sees a merged module graph."""
+    packages = {
+        getattr(st, "_filename", "") or "": st.name + "."
+        for st in program if isinstance(st, NamespaceDecl)
+    }
+    declarations: List[tuple[str, Stmt]] = []
+
+    def collect(body: List[Stmt], prefix: Optional[str] = None) -> None:
+        for st in body:
+            scope = prefix if prefix is not None else packages.get(getattr(st, "_filename", "") or "", "")
+            if isinstance(st, NamespaceDef):
+                collect(st.body, scope + st.name + ".")
+            elif isinstance(st, (StructDef, InterfaceDef)):
+                declarations.append((scope + st.name, st))
+
+    collect(program)
+    return declarations
+
+
+def _language_resolve_alias(name: str, import_aliases: Optional[dict[str, str]]) -> str:
+    """Resolve declaration references by the same import aliases as codegen."""
+    for _ in range(8):
+        if "." not in name:
+            break
+        first, rest = name.split(".", 1)
+        target = (import_aliases or {}).get(first)
+        if not target:
+            break
+        name = target + "." + rest
+    return name
+
+
+def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> None:
     """Resolve single inheritance before ordinary struct lowering and codegen."""
     declarations: dict[str, StructDef] = {}
 
-    def collect(body: List[Stmt], prefix: str = "") -> None:
-        for st in body:
-            if isinstance(st, NamespaceDef):
-                collect(st.body, prefix + st.name + ".")
-            elif isinstance(st, StructDef):
-                declarations[prefix + st.name] = st
-
-    collect(program)
+    for qname, st in _language_type_declarations(program):
+        if isinstance(st, StructDef):
+            declarations[qname] = st
     visiting: set[str] = set()
     finished: set[str] = set()
 
@@ -3303,6 +3331,7 @@ def _expand_classes(program: List[Stmt]) -> None:
         return node
 
     def resolve_base(raw: str, qname: str) -> str:
+        raw = _language_resolve_alias(raw, import_aliases)
         prefix = qname.rsplit(".", 1)[0] + "." if "." in qname else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations:
@@ -3418,6 +3447,7 @@ def _expand_classes(program: List[Stmt]) -> None:
     def resolve_class_type(raw: Optional[str], current: str) -> Optional[str]:
         if not raw:
             return None
+        raw = _language_resolve_alias(raw, import_aliases)
         prefix = current.rsplit(".", 1)[0] + "." if "." in current else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations and declarations[candidate].is_class:
@@ -3536,21 +3566,16 @@ def _expand_classes(program: List[Stmt]) -> None:
             method.name = getattr(method, "_hidden_name", method.name)
 
 
-def _validate_interfaces(program: List[Stmt]) -> None:
+def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> None:
     global LANGUAGE_INTERFACE_NAMES
     interfaces: dict[str, InterfaceDef] = {}
     structs: List[tuple[str, StructDef]] = []
 
-    def collect(body: List[Stmt], prefix: str = "") -> None:
-        for st in body:
-            if isinstance(st, NamespaceDef):
-                collect(st.body, prefix + st.name + ".")
-            elif isinstance(st, InterfaceDef):
-                interfaces[prefix + st.name] = st
-            elif isinstance(st, StructDef):
-                structs.append((prefix + st.name, st))
-
-    collect(program)
+    for qname, st in _language_type_declarations(program):
+        if isinstance(st, InterfaceDef):
+            interfaces[qname] = st
+        elif isinstance(st, StructDef):
+            structs.append((qname, st))
     LANGUAGE_INTERFACE_NAMES = set(interfaces)
 
     def signature_matches(requirement: FunctionDef, actual: FunctionDef) -> bool:
@@ -3574,6 +3599,7 @@ def _validate_interfaces(program: List[Stmt]) -> None:
         simple.setdefault(qname.rsplit(".", 1)[-1], []).append(qname)
 
     def resolve_interface(raw: str, prefix: str) -> str:
+        raw = _language_resolve_alias(raw, import_aliases)
         for candidate in (prefix + raw, raw):
             if candidate in interfaces:
                 return candidate
@@ -3637,16 +3663,8 @@ def _validate_interfaces(program: List[Stmt]) -> None:
 
 def _make_class_factories(program: List[Stmt]) -> None:
     """Give direct and first-class class construction one callable contract."""
-    classes: List[tuple[str, StructDef]] = []
-
-    def collect(body: List[Stmt], prefix: str = "") -> None:
-        for st in body:
-            if isinstance(st, NamespaceDef):
-                collect(st.body, prefix + st.name + ".")
-            elif isinstance(st, StructDef) and st.is_class:
-                classes.append((prefix + st.name, st))
-
-    collect(program)
+    classes = [(qname, st) for qname, st in _language_type_declarations(program)
+               if isinstance(st, StructDef) and st.is_class]
     generated: List[Stmt] = []
     for qname, st in classes:
         if st.is_abstract:
@@ -3706,10 +3724,10 @@ def _make_class_factories(program: List[Stmt]) -> None:
     program.extend(generated)
 
 
-def prepare_language_features(program: List[Stmt]) -> List[Stmt]:
+def prepare_language_features(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> List[Stmt]:
     """Validate contracts and lower new syntax before semantic analysis/codegen."""
-    _expand_classes(program)
-    _validate_interfaces(program)
+    _expand_classes(program, import_aliases)
+    _validate_interfaces(program, import_aliases)
     _make_class_factories(program)
     lowerer = _LanguageLowerer()
     lowered = lowerer.lower_block(program)
