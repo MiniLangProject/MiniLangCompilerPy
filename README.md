@@ -8,7 +8,13 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.23.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.24.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.24 corrects the Windows copy declaration used by generated library
+support. The companion self-hosted compiler also preserves field and parameter
+name arrays when producing native module metadata. See the
+[1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the targeted verification
+and a separate mixed-compiler content-identity limitation.
 
 Version 1.3.23 fixes user-defined methods whose names overlap native Thread
 methods, including calls across compiled MiniLang libraries. Dynamic calls

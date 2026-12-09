@@ -1,0 +1,78 @@
+{
+  "schema": "minilang.native-library-support-verification.v1",
+  "version": "1.3.24",
+  "date": "2026-12-09",
+  "host": "Linux x64",
+  "native_compiler_sha256": "4b17ea07257ee89d2f98c0c492fe6f77f3291148d8fb5e79da380f94a7c832f8",
+  "native_bootstrap": {
+    "command": "bash build.sh --compiler build/mlc_linux_x64_library_blockers_candidate --output build/mlc_linux_x64",
+    "bootstrap_sha256": "fcb1002056d424bbe0b6edda299f8a39fb971054158c678a64d35c6f262f9c4a",
+    "smokes": [
+      "monolithic",
+      "object pipeline",
+      "project"
+    ],
+    "result": "passed"
+  },
+  "matrices": [
+    {
+      "name": "thread-method-dispatch",
+      "exit_code": 0,
+      "elapsed_seconds": 10.098,
+      "log": "build/final-1.3.24-thread-method-dispatch.log",
+      "output": [
+        "PASS: python source dispatch (linux-x64, executed=True)",
+        "PASS: python source-free library -> python host (linux-x64, executed=True)",
+        "PASS: python source-free library -> native host (linux-x64, executed=True)",
+        "PASS: native source dispatch (linux-x64, executed=True)",
+        "PASS: native source-free library -> python host (linux-x64, executed=True)",
+        "PASS: native source-free library -> native host (linux-x64, executed=True)",
+        "PASS: python source dispatch (windows-x64, executed=False)",
+        "PASS: python source-free library -> python host (windows-x64, executed=False)",
+        "PASS: python source-free library -> native host (windows-x64, executed=False)",
+        "PASS: native source dispatch (windows-x64, executed=False)",
+        "PASS: native source-free library -> python host (windows-x64, executed=False)",
+        "PASS: native source-free library -> native host (windows-x64, executed=False)"
+      ]
+    },
+    {
+      "name": "library-copy-abi",
+      "exit_code": 0,
+      "elapsed_seconds": 5.184,
+      "log": "build/final-1.3.24-library-copy-abi.log",
+      "output": [
+        "PASS: python library -> python host (windows-x64, executed=False)",
+        "PASS: python library -> native host (windows-x64, executed=False)",
+        "PASS: native library -> python host (windows-x64, executed=False)",
+        "PASS: native library -> native host (windows-x64, executed=False)",
+        "PASS: python library -> python host (linux-x64, executed=True)",
+        "PASS: python library -> native host (linux-x64, executed=True)",
+        "PASS: native library -> python host (linux-x64, executed=True)",
+        "PASS: native library -> native host (linux-x64, executed=True)"
+      ]
+    },
+    {
+      "name": "native-metadata-names",
+      "exit_code": 0,
+      "elapsed_seconds": 7.24,
+      "log": "build/final-1.3.24-native-metadata-names.log",
+      "output": [
+        "PASS: python library -> python host (linux-x64, executed=True)",
+        "PASS: python library -> native host (linux-x64, executed=True)",
+        "PASS: python source (linux-x64, executed=True)",
+        "PASS: native library -> python host (linux-x64, executed=True)",
+        "PASS: native library -> native host (linux-x64, executed=True)",
+        "PASS: native source (linux-x64, executed=True)",
+        "PASS: python library -> python host (windows-x64, executed=False)",
+        "PASS: python library -> native host (windows-x64, executed=False)",
+        "PASS: python source (windows-x64, executed=False)",
+        "PASS: native library -> python host (windows-x64, executed=False)",
+        "PASS: native library -> native host (windows-x64, executed=False)",
+        "PASS: native source (windows-x64, executed=False)"
+      ]
+    }
+  ],
+  "windows_native_execution": false,
+  "interface_checks_bypassed": false,
+  "scope": "These are focused compiler/support checks. Full MiniCrypTool2 build and application tests are recorded by that project. No general arbitrary mixed-compiler compatibility claim is made."
+}

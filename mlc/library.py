@@ -262,8 +262,9 @@ def prepare_program(frontend, program, input_path, target):
     native_lib = 'msvcrt.dll' if target == 'windows-x64' else 'libc.so.6'
     native_copy_lib = 'kernel32.dll' if target == 'windows-x64' else native_lib
     native_copy = 'RtlMoveMemory' if target == 'windows-x64' else 'memmove'
+    native_copy_result = 'void' if target == 'windows-x64' else 'ptr'
     prefix = (f'extern function __ml_lib_memmove(destination as ptr, source as ptr, count as u64) '
-              f'from "{native_copy_lib}" symbol "{native_copy}" returns ptr\n'
+              f'from "{native_copy_lib}" symbol "{native_copy}" returns {native_copy_result}\n'
               f'extern function __ml_lib_strlen(value as ptr) from "{native_lib}" symbol "strlen" returns u64\n')
     support = _support_program(frontend, prefix + SUPPORT_SOURCE + '\n' + '\n'.join(dispatch))
     # Ownership globals must exist before user module initializers can call

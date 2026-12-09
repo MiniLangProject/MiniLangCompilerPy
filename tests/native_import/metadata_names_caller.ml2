@@ -1,0 +1,33 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import metadata_names as fixture;
+struct HostDragNode { dynamic node; int x; int y; }
+struct HostPair { string @array; string items; }
+int checks = 0;
+dynamic check(bool condition, string message)
+{
+    global checks;
+    if (!condition) { return error(7902, message); }
+    checks += 1;
+    return true;
+}
+dynamic fromHost(dynamic node, int x, int y) { return HostDragNode(node, x, y); }
+int main(dynamic args)
+{
+    dynamic item = fixture.make("original", 2, 7);
+    check(item is fixture.DragNode, "library struct identity");
+    check(item.node == "original" && item.x == 2 && item.y == 7, "library field names remain data");
+    item.x = 11;
+    check(item.x == 11 && item.y == 7, "imported fields preserve their positions");
+    check(fixture.label("node", "x", "y") == "node:x:y", "three parameter names remain data");
+    dynamic words = fixture.defaults();
+    check(len(words) == 3 && words[0] == "node" && words[1] == "x" && words[2] == "y", "default array content is unchanged");
+    check(fixture.defaults(["array", "items"])[1] == "items", "explicit array content is unchanged");
+    dynamic pair = fixture.pair("array", "items");
+    check(pair.@array == "array" && pair.items == "items", "two field and parameter names remain data");
+    dynamic returned = fixture.invoke(fromHost);
+    check(returned is HostDragNode && returned.node == "node" && returned.x == 4 && returned.y == 9, "source-free library calls host with tag-shaped parameter names");
+    dynamic host = HostPair("field", "payload");
+    check(host.@array == "field" && host.items == "payload", "host declarations are captured safely beside binary imports");
+    print("NATIVE METADATA NAMES PASS: " + str(checks) + " checks");
+    return 0;
+}

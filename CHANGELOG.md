@@ -2,6 +2,20 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.24 - 2026-12-09
+
+- Declare Windows `kernel32.dll!RtlMoveMemory` with its `void` result in
+  generated library support. Preserve Linux `memmove`'s pointer result and
+  compatibility with ordinary source declarations of the same native symbol.
+- Fix the companion self-hosted compiler's metadata traversal so ordinary
+  field/parameter-name arrays such as `["node", "x", "y"]` remain data instead
+  of being interpreted as internal AST records. The metadata format and runtime
+  ABI versions are unchanged.
+- Add shared source-free producer/consumer regressions for copy signatures and
+  metadata names. Targeted Python/native matrices pass Linux execution and
+  Windows cross-compilation; Windows execution remains unverified. Document a
+  separate observed `std.time` full-body identity mismatch in mixed builds.
+
 ## 1.3.23 - 2026-12-09
 
 - Dispatch user-defined methods with native Thread spellings through normal
