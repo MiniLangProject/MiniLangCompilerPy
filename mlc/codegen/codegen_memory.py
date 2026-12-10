@@ -3009,6 +3009,7 @@ class CodegenMemory:
         a.mark('fn_incref')
         if not MEMORY_ENABLE_REFCOUNT:
             a.ret()
+            return
         lid = self.new_label_id()
         l_ret = f"incref_ret_{lid}"
 
@@ -3052,6 +3053,7 @@ class CodegenMemory:
         a.mark('fn_decref')
         if not MEMORY_ENABLE_REFCOUNT:
             a.ret()
+            return
         lid = self.new_label_id()
         l_ret = f"decref_ret_{lid}"
         l_push = f"decref_push_{lid}"
