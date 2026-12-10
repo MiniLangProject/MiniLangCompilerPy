@@ -82,6 +82,7 @@ def main() -> int:
             shutil.copy2(notes, package / notes.name)
         for document in ('EXECUTABLE_PACKING.md', 'INCREMENTAL_BUILDS.md',
                          'LANGUAGE_REFERENCE.md', 'MEMORY_SPACES.md', 'NATIVE_PRIMITIVES.md',
+                         'NATIVE_LIBRARIES.md', 'reports/native-library-1.3.24.json',
                          'MINUX.md',
                          'PLATFORM_SERVICES.md', 'OOP.md',
                          'reports/NATIVE_COPY_AND_LENGTH_2026-11-25.md',

@@ -14,6 +14,18 @@ All notable changes to the MiniLang compiler are documented here.
 - Add parser-to-native-declaration regression coverage for package preservation
   and the corresponding negative duplicate/conflict cases.
 
+- Match native-library support, semantic-adapter debug metadata, initializer
+  guards and initializer error returns to the reference code stream.
+- Emit binary-struct GC dispatch and pointer saves only where required, while
+  preserving reference tracing; align binary-field conversion diagnostics.
+- Preserve imported global values instead of emitting metadata placeholders;
+  align persistent library data allocation and ELF dynamic-tag ordering.
+- Stop Python disabled-reference-counting emitters after their return stubs.
+- Preserve the inlined callee identity for native semantic dispatch inside
+  generated library wrappers, including standard-library imports.
+- Cover both CLI entry paths, full native-library images, mixed producers,
+  binary-layout collection and rejected field assignments with regressions.
+
 ## 1.3.24 - 2026-12-09
 
 - Declare Windows `kernel32.dll!RtlMoveMemory` with its `void` result in

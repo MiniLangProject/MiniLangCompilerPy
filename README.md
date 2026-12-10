@@ -11,15 +11,19 @@ The reference compiler is distributed as source. See the [latest release](https:
 [release notes](RELEASE_NOTES_1.3.25.md) and [changelog](CHANGELOG.md).
 
 Version 1.3.25 preserves native-library package identities while collecting
-external function signatures and struct layouts. Equal FFI names in separate
-packages remain independent, including `std._linux_fs._open` and
-`std.io.file._open`. See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md).
+external function signatures and struct layouts. It aligns struct ABI parameter
+qualification and ASM scratch metadata with the self-hosted compiler, keeping
+equal FFI names in separate packages independent and complete native content
+identities comparable. The packages also include the 1.3.23 and 1.3.24 source
+corrections described below. See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md)
+and [release verification matrix](docs/reports/release-1.3.25-version-matrix.json).
 
 Version 1.3.24 corrects the Windows copy declaration used by generated library
 support. The companion self-hosted compiler also preserves field and parameter
 name arrays when producing native module metadata. See the
-[1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the targeted verification
-and a separate mixed-compiler content-identity limitation.
+[1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the historical targeted
+verification. The later 1.3.25 ASM correction addresses the specific mixed-compiler
+`std.time` content-identity difference recorded in that investigation.
 
 Version 1.3.23 fixes user-defined methods whose names overlap native Thread
 methods, including calls across compiled MiniLang libraries. Dynamic calls
@@ -253,7 +257,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.21 verification report](docs/reports/release-1.3.21-version-matrix.json).
+[1.3.25 verification report](docs/reports/release-1.3.25-version-matrix.json).
 
 ## Documentation and development
 

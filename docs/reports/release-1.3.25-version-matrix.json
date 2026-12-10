@@ -1,0 +1,2211 @@
+{
+  "version": "1.3.25",
+  "date": "2026-12-10",
+  "passed": true,
+  "scope": "Local final release verification; no GitHub Actions were used",
+  "source": {
+    "MiniLangCompilerPy": {
+      "tag": "MiniLangProject/MiniLangCompilerPy@v1.3.25",
+      "implementationCheckpoint": "c064084b7ffaf18806d1c0d8e2d4a7c4491c6308",
+      "trees": {
+        "mlc": "981edf72ce99820fccba01d714a1ea530d01a7a6",
+        "std": "acc740e5c68c8d045e5dc2d002da44ff74f8d5de",
+        "tools": "4ab9edc6431a0bd2e4e0ca4b7eeae1a8b4383bbb"
+      },
+      "entrySha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d"
+    },
+    "MiniLangCompilerML": {
+      "tag": "MiniLangProject/MiniLangCompilerML@v1.3.25",
+      "implementationCheckpoint": "58a7c647da3849df2d8420f28f98ecf553cdf0ff",
+      "trees": {
+        "mlc": "07cd67950fd03580b83ae2fbefc617ef14ca0c23",
+        "std": "11ba8e89b91b031d47875016e30313edfc9b8d1b",
+        "tools": "59c03cb24e887cc9507d2720a8185e22e6929bb7"
+      },
+      "entrySha256": "7d3af0765d1442a58f026dccddb370bf6adc558b79423b3f3332204ee0c579cc"
+    }
+  },
+  "buildHost": {
+    "distribution": "Debian",
+    "distributionVersion": "13.7",
+    "architecture": "x86_64",
+    "libc": [
+      "glibc",
+      "2.41"
+    ],
+    "python": "3.12.16"
+  },
+  "verification": {
+    "pythonUnitSuite": {
+      "repository": "MiniLangProject/MiniLangCompilerPy",
+      "revision": "c064084b7ffaf18806d1c0d8e2d4a7c4491c6308",
+      "version": "1.3.25",
+      "runtimeSourcesUnchangedFromRevision": true,
+      "compilerSourceTreeGitObject": "981edf72ce99820fccba01d714a1ea530d01a7a6",
+      "runtimeSourceManifestSha256": "168e97a39d9837d9e96f34f5eeb4a2a56522f2c3a550b9513566751b5cd52d22",
+      "runtimeSourceFiles": 49,
+      "changedSource": {
+        "path": "mlc/codegen/codegen_memory.py",
+        "sha256": "f2d2d99e60fb11e2d7b3b86f1994ce612cd28ab858302d931d3ff636a21c3bc5"
+      },
+      "runs": [
+        {
+          "name": "python-unit-suite-final",
+          "command": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_*.py"
+          ],
+          "cwd": "MiniLangCompilerPy",
+          "tests": 127,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 3,
+          "passed": 124,
+          "success": true,
+          "seconds": 10.719,
+          "skipReasons": [
+            {
+              "test": "test_compact_native_results_and_flags (test_asm_opcodes.TestAsmOpcodeVectors.test_compact_native_results_and_flags)",
+              "reason": "native Windows x64 flag equivalence test"
+            },
+            {
+              "test": "test_optional_nasm_verification (test_asm_opcodes.TestAsmOpcodeVectors.test_optional_nasm_verification)",
+              "reason": "MINILANG_ASM_VERIFY_NASM not enabled"
+            },
+            {
+              "test": "test_native_reuse_bitmap_boundaries_growth_and_oom (test_concurrent_gc_codegen.ConcurrentGCCodegenTests.test_native_reuse_bitmap_boundaries_growth_and_oom)",
+              "reason": "native Windows x64 snapshot helper checks"
+            }
+          ],
+          "log": "verification/python-unit-suite-final.log",
+          "logSha256": "5d4a10ca96088e4c17fe66823683414ab85bbc7ab32c51279edad2eab530c3e8"
+        }
+      ],
+      "runtimeSourceManifest": [
+        {
+          "path": "mlc/__init__.py",
+          "sha256": "b9a5b9a7ac92cecf1a4d054f2695b3c8b13aa72382c7a3be4a062ea4020dd5fc"
+        },
+        {
+          "path": "mlc/asm.py",
+          "sha256": "424005d29190a0a260327955e962e5b71e37a8c73a9aba88e90f6616e22ef798"
+        },
+        {
+          "path": "mlc/codegen/__init__.py",
+          "sha256": "d45ba64f2c9d72e5db520f9b821a8f1a6b64be203e7e93a90b07080d7f7d08ae"
+        },
+        {
+          "path": "mlc/codegen/codegen.py",
+          "sha256": "5f295da44eddfb052d4df20cfde84a351b26646fd31cd7a9471c1e4bff09f4ce"
+        },
+        {
+          "path": "mlc/codegen/codegen_builtins_alloc.py",
+          "sha256": "099b198bd3b6209cfe28ed1f788a7faf8f29eb3b53efcfdeb06e22066244886a"
+        },
+        {
+          "path": "mlc/codegen/codegen_concurrent_gc.py",
+          "sha256": "9981cf62b8046b0e8daa1309469e8317404f2dbefa9c095bc587a6b4f1b144b5"
+        },
+        {
+          "path": "mlc/codegen/codegen_core.py",
+          "sha256": "9bce01379de6ece71bdcbb0f89164cfcf527d767b1ef1d1e0ce2590f806cd018"
+        },
+        {
+          "path": "mlc/codegen/codegen_expr.py",
+          "sha256": "de48f8ea7dc2fe8cef832fae66c94ac7cc3fe77a70dc91997cf56858340be53d"
+        },
+        {
+          "path": "mlc/codegen/codegen_inline_asm.py",
+          "sha256": "557b05d435a8dfe888124a19b8d369ddb80c113a5d659ed71200743eef1cf8c1"
+        },
+        {
+          "path": "mlc/codegen/codegen_memory.py",
+          "sha256": "f2d2d99e60fb11e2d7b3b86f1994ce612cd28ab858302d931d3ff636a21c3bc5"
+        },
+        {
+          "path": "mlc/codegen/codegen_opt.py",
+          "sha256": "b5bbb48ed655f08735f98b86aa0506541429154d47da899a9b55956eee1f56f5"
+        },
+        {
+          "path": "mlc/codegen/codegen_runtime.py",
+          "sha256": "f9a929225f03782d9e5f5de93af40710633bbcffa32e938617205aa70676a278"
+        },
+        {
+          "path": "mlc/codegen/codegen_scope.py",
+          "sha256": "c7d0073d4563628df58fe46402545c11c86bdfce510bd8d2ad361f219c150d76"
+        },
+        {
+          "path": "mlc/codegen/codegen_stmt.py",
+          "sha256": "3ea9e00c883a3cf8c8a1b8c93fa723bd6d4f0ded9bb1922212b0919b635cf550"
+        },
+        {
+          "path": "mlc/codegen/codegen_threads.py",
+          "sha256": "abc0d8bfa7df763f53862db4a68e594b945c7962c610481a0c803246ab7a9455"
+        },
+        {
+          "path": "mlc/compiler.py",
+          "sha256": "8aae56bfa049856a8b2dd7439b05b2e6c0bf77f725988488565be63460c21a2e"
+        },
+        {
+          "path": "mlc/constants.py",
+          "sha256": "66a8c441d241a80481b1999c396302669011cf5f53a3718be4cf8bef602ec5f8"
+        },
+        {
+          "path": "mlc/context.py",
+          "sha256": "ad7d531c743dfa0aab433199bec9a842ba9bf5ef6e6d605822416d50ca66a35d"
+        },
+        {
+          "path": "mlc/data.py",
+          "sha256": "1eecb2c6d3b649adf4c684a68ccc3b40cd8fde08ef3e93cbc2c576cfe33c33de"
+        },
+        {
+          "path": "mlc/debug_info.py",
+          "sha256": "64aafb84b5c3a5a1397d7e8f42ac46f0d896343e221f1bbb70052076408087ad"
+        },
+        {
+          "path": "mlc/elf.py",
+          "sha256": "d6cc864e05dfa88abbdd2d24cbf78d97885bcb47a15132c5c736fec7c9794373"
+        },
+        {
+          "path": "mlc/errors.py",
+          "sha256": "fde4ad44af89a2268fe4144e4d179bc505fcf28776cd2feb64bb0e490b3d2ae2"
+        },
+        {
+          "path": "mlc/frontend.py",
+          "sha256": "d87abb6369b3c8d8e0cefba70f418ee4bccac9ed6f2c2b90f4712c1dc3f1ed97"
+        },
+        {
+          "path": "mlc/incremental.py",
+          "sha256": "5530e7c499b4880bd017d666a616728975260122b4c161c79047e980ed494bc0"
+        },
+        {
+          "path": "mlc/library.py",
+          "sha256": "27cce238c58525e4527df1b7c0355769d52010d45a3177d80fb374f0e36e6535"
+        },
+        {
+          "path": "mlc/library_boundary.py",
+          "sha256": "e25e11d20ea3afaa86788e3d3c726897d842ac1285568f467542f6599b997dee"
+        },
+        {
+          "path": "mlc/library_support.py",
+          "sha256": "0c247a0101a1cd9ef5790b4ba492039c58ae58695536726e816443c5fc784f4f"
+        },
+        {
+          "path": "mlc/linux_runtime.py",
+          "sha256": "10e537a813cbc23e47cc041bc16a1d7e25689cee5a9ac5961dae22f7f689af5e"
+        },
+        {
+          "path": "mlc/minilang_parser.py",
+          "sha256": "a171b9b708cd5b207841389fecdc96ac648333b6af36c43ab930556740c5300e"
+        },
+        {
+          "path": "mlc/minux_blob.py",
+          "sha256": "5430f67337050c5ac442e8857370cca4d2489246b2ffb16b57a08f936de1d0fb"
+        },
+        {
+          "path": "mlc/minux_runtime.py",
+          "sha256": "c593286e37abd530c79ebf7c8c103e75b7e1cdd0780a80711b144114d1699476"
+        },
+        {
+          "path": "mlc/modern_lexer.py",
+          "sha256": "90b38bdaa85eb461305ad2fbd84f6f2c9d834cce159b30f6bf7f14e25c16e6a6"
+        },
+        {
+          "path": "mlc/modern_parser.py",
+          "sha256": "448075d4b7a3500afb3ccca96e688846fc00d39587b774d4508de6bab6c81397"
+        },
+        {
+          "path": "mlc/native_imports.py",
+          "sha256": "2dde7636ce7bdedc06cb0fe9ab31b78bedee6b96831e2e1d8a58ea43b68b95b6"
+        },
+        {
+          "path": "mlc/native_link.py",
+          "sha256": "4fd399d83d7e24d066f4ae5a24226c2af8af84f97eb516dcfe1a230eb55bf103"
+        },
+        {
+          "path": "mlc/native_module.py",
+          "sha256": "0ee74ed43f71be7cda258229dad62cf0db3db4b0193cac1c209899e6e758b439"
+        },
+        {
+          "path": "mlc/native_module_ast.py",
+          "sha256": "481e32a26a261fd2301a6a6a58d713d4d7a74f3ec0f79c4c4b1458226d6a1db5"
+        },
+        {
+          "path": "mlc/native_packing.py",
+          "sha256": "a85b8d9101a3c715ec1cb4dd2515bf143c3320e645f972b371f3d1cc96f8169f"
+        },
+        {
+          "path": "mlc/native_semantics.py",
+          "sha256": "8c67f9c0668709980fe95a2fbc6434a388a92b6ff471a3db3d7090074020c177"
+        },
+        {
+          "path": "mlc/pack_loader_bytes.py",
+          "sha256": "21f83acd6cb35608ae079e95751cd36f3763f0848ab5bfd53d9f075d8f7e75a8"
+        },
+        {
+          "path": "mlc/packing.py",
+          "sha256": "3a9e83410f3615dc6a24f1ace78b3c7dfd34d0e1c4244bf70a49ae3091f92080"
+        },
+        {
+          "path": "mlc/pdb_info.py",
+          "sha256": "cc780e85237212bb1559e440910a5eff49345b5446836e6b2f589e844ed1cf19"
+        },
+        {
+          "path": "mlc/pe.py",
+          "sha256": "d2a6b3fd36d91759230f476d3d922ed58d3780f8c8092de91a8be05c64b5d346"
+        },
+        {
+          "path": "mlc/project.py",
+          "sha256": "c1f4930c915cadcf33b6cc1a394c2f6aeac793a05cfb2614de1aa863f11b376c"
+        },
+        {
+          "path": "mlc/shared_runtime.py",
+          "sha256": "3f3bb5df7724f83ea94fc3cc93b4a7fdfcf7c358d23f5ef898a2fde87e1aa3ea"
+        },
+        {
+          "path": "mlc/sysv_runtime.py",
+          "sha256": "ba82faf4e47ae02f548d15c0096ea5f5c3e5178fb755ef389b845a4c6305b28f"
+        },
+        {
+          "path": "mlc/targets.py",
+          "sha256": "994930becdc37da5839d7c19062fb9deaf3a5c8fcd494dc8b27af23aa2f11ea7"
+        },
+        {
+          "path": "mlc/tools.py",
+          "sha256": "f6928d9bbadce1bea1100bb46ab6b075904dbc57f07328aa9cae1933b9a11530"
+        },
+        {
+          "path": "mlc_win64.py",
+          "sha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d"
+        }
+      ],
+      "passed": true
+    },
+    "nativeExternImages": {
+      "driver": "tests/check_native_extern_parity.py",
+      "driverSha256": "76815c85d4dd45865b9d414bc0e22b37e5f630d8c65161635a99cd9d015f8254",
+      "passed": true,
+      "nativeCompilerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+      "compiledImages": 72,
+      "wholeImageComparisons": 52,
+      "wholeImageComparisonsPassed": 52,
+      "linuxExecutionsPassed": 24,
+      "crossTargetRuntimeNotExecuted": 24,
+      "pipeline": "monolithic --no-object-pipeline",
+      "checks": [
+        "Equal FFI names and structs in separate packages",
+        "Classic and Modern ASM scratch metadata",
+        "Real std.fs/std.io.file/std.time imports",
+        "Provider sources removed before consumer compilation",
+        "Python, native and mixed library producers with both consumers",
+        "Entire images including metadata, identities, headers and relocation tables compared without exclusions"
+      ],
+      "comparisons": [
+        {
+          "label": "linux-x64/extern/left: Python vs native library",
+          "left_size": 720258,
+          "right_size": 720258,
+          "left_sha256": "63d307178ce6dcd612d959bec5d3df3862c4c022a0247aaa584d9de862ef9a82",
+          "right_sha256": "63d307178ce6dcd612d959bec5d3df3862c4c022a0247aaa584d9de862ef9a82",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/right: Python vs native library",
+          "left_size": 720270,
+          "right_size": 720270,
+          "left_sha256": "fab548637a4f5dd2313d81da107e03b64f645b63245c721802261bf50e1443a3",
+          "right_sha256": "fab548637a4f5dd2313d81da107e03b64f645b63245c721802261bf50e1443a3",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/binary/python provider: Python vs native host",
+          "left_size": 225440,
+          "right_size": 225440,
+          "left_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "right_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/binary/native provider: Python vs native host",
+          "left_size": 225440,
+          "right_size": 225440,
+          "left_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "right_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/binary/mixed provider: Python vs native host",
+          "left_size": 225440,
+          "right_size": 225440,
+          "left_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "right_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/binary/python host: Python vs native providers",
+          "left_size": 225440,
+          "right_size": 225440,
+          "left_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "right_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/extern/binary/native host: Python vs native providers",
+          "left_size": 225440,
+          "right_size": 225440,
+          "left_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "right_sha256": "c6681f3ee3f564fc7c4a3d1edbb9268a4160037e647992a4e22e14c0c11b5f55",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/scratch_classic: Python vs native library",
+          "left_size": 707030,
+          "right_size": 707030,
+          "left_sha256": "c9676950eafe4de78f1b2fa4e09e0205264823fa59c8a620c8e435ba218ddffa",
+          "right_sha256": "c9676950eafe4de78f1b2fa4e09e0205264823fa59c8a620c8e435ba218ddffa",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/scratch_modern: Python vs native library",
+          "left_size": 707008,
+          "right_size": 707008,
+          "left_sha256": "15fd644a33cce45cbe17469cf2581e406aa0698bd24ef5dc4b285407be0ce9b7",
+          "right_sha256": "15fd644a33cce45cbe17469cf2581e406aa0698bd24ef5dc4b285407be0ce9b7",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/binary/python provider: Python vs native host",
+          "left_size": 212688,
+          "right_size": 212688,
+          "left_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "right_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/binary/native provider: Python vs native host",
+          "left_size": 212688,
+          "right_size": 212688,
+          "left_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "right_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/binary/mixed provider: Python vs native host",
+          "left_size": 212688,
+          "right_size": 212688,
+          "left_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "right_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/binary/python host: Python vs native providers",
+          "left_size": 212688,
+          "right_size": 212688,
+          "left_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "right_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/scratch/binary/native host: Python vs native providers",
+          "left_size": 212688,
+          "right_size": 212688,
+          "left_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "right_sha256": "850a5e42bc35f394be118a56a56885153821261f948d4e9f1aefb6678a63aa35",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/time_one: Python vs native library",
+          "left_size": 2930212,
+          "right_size": 2930212,
+          "left_sha256": "e81a656eb01cc333ff346900ffa2c343b80821919093bcdc0e15c231b5bc85c1",
+          "right_sha256": "e81a656eb01cc333ff346900ffa2c343b80821919093bcdc0e15c231b5bc85c1",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/time_two: Python vs native library",
+          "left_size": 2930212,
+          "right_size": 2930212,
+          "left_sha256": "a64445934fb0bc8ad402f08fa8d61912274c0d81873766ccf46836e2bf69cfb2",
+          "right_sha256": "a64445934fb0bc8ad402f08fa8d61912274c0d81873766ccf46836e2bf69cfb2",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/binary/python provider: Python vs native host",
+          "left_size": 738240,
+          "right_size": 738240,
+          "left_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "right_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/binary/native provider: Python vs native host",
+          "left_size": 738240,
+          "right_size": 738240,
+          "left_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "right_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/binary/mixed provider: Python vs native host",
+          "left_size": 738240,
+          "right_size": 738240,
+          "left_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "right_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/binary/python host: Python vs native providers",
+          "left_size": 738240,
+          "right_size": 738240,
+          "left_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "right_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/binary/native host: Python vs native providers",
+          "left_size": 738240,
+          "right_size": 738240,
+          "left_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "right_sha256": "78db4cb143e3e2322b49f239bbe1067d0cddb5733a00ff54fe4b01016a7f3188",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/source-and-binary/python provider: Python vs native host",
+          "left_size": 1441792,
+          "right_size": 1441792,
+          "left_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "right_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/source-and-binary/native provider: Python vs native host",
+          "left_size": 1441792,
+          "right_size": 1441792,
+          "left_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "right_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/source-and-binary/mixed provider: Python vs native host",
+          "left_size": 1441792,
+          "right_size": 1441792,
+          "left_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "right_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/source-and-binary/python host: Python vs native providers",
+          "left_size": 1441792,
+          "right_size": 1441792,
+          "left_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "right_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "byte_identical": true
+        },
+        {
+          "label": "linux-x64/standard/source-and-binary/native host: Python vs native providers",
+          "left_size": 1441792,
+          "right_size": 1441792,
+          "left_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "right_sha256": "2f5f6d6ba927e14825be607517ee22d46ef302da4d5e8ba11f0f0ab815589753",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/left: Python vs native library",
+          "left_size": 668713,
+          "right_size": 668713,
+          "left_sha256": "91a9849005b19f4ee081e868e2118d4baddf90693366a430b357efc93f7f4437",
+          "right_sha256": "91a9849005b19f4ee081e868e2118d4baddf90693366a430b357efc93f7f4437",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/right: Python vs native library",
+          "left_size": 668725,
+          "right_size": 668725,
+          "left_sha256": "edc40dcc8a21bce254e16ce538879791f8888111c37aef067c6ba1a4e77275ef",
+          "right_sha256": "edc40dcc8a21bce254e16ce538879791f8888111c37aef067c6ba1a4e77275ef",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/binary/python provider: Python vs native host",
+          "left_size": 216064,
+          "right_size": 216064,
+          "left_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "right_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/binary/native provider: Python vs native host",
+          "left_size": 216064,
+          "right_size": 216064,
+          "left_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "right_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/binary/mixed provider: Python vs native host",
+          "left_size": 216064,
+          "right_size": 216064,
+          "left_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "right_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/binary/python host: Python vs native providers",
+          "left_size": 216064,
+          "right_size": 216064,
+          "left_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "right_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/extern/binary/native host: Python vs native providers",
+          "left_size": 216064,
+          "right_size": 216064,
+          "left_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "right_sha256": "238fbf12210a15511fc95eea8415fc1f1abbdf889c77c6fda2d4b30c5b86b88a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/scratch_classic: Python vs native library",
+          "left_size": 660312,
+          "right_size": 660312,
+          "left_sha256": "35c20cac26aac29df48432f9de437fac33b10839389a6d67ff76417ebe0976d4",
+          "right_sha256": "35c20cac26aac29df48432f9de437fac33b10839389a6d67ff76417ebe0976d4",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/scratch_modern: Python vs native library",
+          "left_size": 660306,
+          "right_size": 660306,
+          "left_sha256": "539ac3dbcdfaf5d0085097a3a1c920887bd740b43dc5ad3b98b305fe6bfe9865",
+          "right_sha256": "539ac3dbcdfaf5d0085097a3a1c920887bd740b43dc5ad3b98b305fe6bfe9865",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/binary/python provider: Python vs native host",
+          "left_size": 207360,
+          "right_size": 207360,
+          "left_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "right_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/binary/native provider: Python vs native host",
+          "left_size": 207360,
+          "right_size": 207360,
+          "left_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "right_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/binary/mixed provider: Python vs native host",
+          "left_size": 207360,
+          "right_size": 207360,
+          "left_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "right_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/binary/python host: Python vs native providers",
+          "left_size": 207360,
+          "right_size": 207360,
+          "left_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "right_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/scratch/binary/native host: Python vs native providers",
+          "left_size": 207360,
+          "right_size": 207360,
+          "left_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "right_sha256": "db22deff0766f9ce56b845249ac31db790495981001bdc8c7e69daf957572734",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/time_one: Python vs native library",
+          "left_size": 2700123,
+          "right_size": 2700123,
+          "left_sha256": "a56f84e153079b3fee9bf5be0c9884334694979512107fa014303136f25fce48",
+          "right_sha256": "a56f84e153079b3fee9bf5be0c9884334694979512107fa014303136f25fce48",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/time_two: Python vs native library",
+          "left_size": 2700123,
+          "right_size": 2700123,
+          "left_sha256": "745f7fc54d5bff4ad0eeecaf768452fb8052db04b27b72da684499700dcf710a",
+          "right_sha256": "745f7fc54d5bff4ad0eeecaf768452fb8052db04b27b72da684499700dcf710a",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/binary/python provider: Python vs native host",
+          "left_size": 713728,
+          "right_size": 713728,
+          "left_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "right_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/binary/native provider: Python vs native host",
+          "left_size": 713728,
+          "right_size": 713728,
+          "left_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "right_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/binary/mixed provider: Python vs native host",
+          "left_size": 713728,
+          "right_size": 713728,
+          "left_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "right_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/binary/python host: Python vs native providers",
+          "left_size": 713728,
+          "right_size": 713728,
+          "left_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "right_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/binary/native host: Python vs native providers",
+          "left_size": 713728,
+          "right_size": 713728,
+          "left_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "right_sha256": "c91cd8e10277b37d82d2e22d8fe2e73c8462275c75f7de482bf6d5ce5c92fb70",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/source-and-binary/python provider: Python vs native host",
+          "left_size": 1378304,
+          "right_size": 1378304,
+          "left_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "right_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/source-and-binary/native provider: Python vs native host",
+          "left_size": 1378304,
+          "right_size": 1378304,
+          "left_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "right_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/source-and-binary/mixed provider: Python vs native host",
+          "left_size": 1378304,
+          "right_size": 1378304,
+          "left_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "right_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/source-and-binary/python host: Python vs native providers",
+          "left_size": 1378304,
+          "right_size": 1378304,
+          "left_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "right_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "byte_identical": true
+        },
+        {
+          "label": "windows-x64/standard/source-and-binary/native host: Python vs native providers",
+          "left_size": 1378304,
+          "right_size": 1378304,
+          "left_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "right_sha256": "2d6e7658b292671c2deaf077ac54b709fa12324920c3cdab4778f410f59deb43",
+          "byte_identical": true
+        }
+      ]
+    },
+    "binaryGcImages": {
+      "driver": "tests/check_gc_binary_layout_parity.py",
+      "driverSha256": "5d8e698453187ab8098bab1f33641bbdf6275f69b4eaeafc872e474ffc8d81e4",
+      "passed": true,
+      "nativeCompilerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+      "compiledImages": 32,
+      "wholeImageComparisons": 24,
+      "linuxExecutionsPassed": 16,
+      "targets": [
+        "linux-x64",
+        "windows-x64"
+      ],
+      "pipelines": [
+        "legacy",
+        "object"
+      ],
+      "cases": [
+        "binary-references",
+        "binary-scalar",
+        "extern-only",
+        "no-layout"
+      ],
+      "checks": [
+        "No binary layouts and ordinary extern-only layouts",
+        "Scalar and reference binary layouts",
+        "Explicit GC preserves declared references",
+        "Rejected assignments preserve field values and exact error messages/codes"
+      ],
+      "comparisons": [
+        {
+          "target": "linux-x64",
+          "case": "no-layout",
+          "reference": "linux-x64-no-layout-python-legacy",
+          "image": "linux-x64-no-layout-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "no-layout",
+          "reference": "linux-x64-no-layout-python-legacy",
+          "image": "linux-x64-no-layout-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "no-layout",
+          "reference": "linux-x64-no-layout-python-legacy",
+          "image": "linux-x64-no-layout-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "extern-only",
+          "reference": "linux-x64-extern-only-python-legacy",
+          "image": "linux-x64-extern-only-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "extern-only",
+          "reference": "linux-x64-extern-only-python-legacy",
+          "image": "linux-x64-extern-only-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "extern-only",
+          "reference": "linux-x64-extern-only-python-legacy",
+          "image": "linux-x64-extern-only-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-scalar",
+          "reference": "linux-x64-binary-scalar-python-legacy",
+          "image": "linux-x64-binary-scalar-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-scalar",
+          "reference": "linux-x64-binary-scalar-python-legacy",
+          "image": "linux-x64-binary-scalar-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-scalar",
+          "reference": "linux-x64-binary-scalar-python-legacy",
+          "image": "linux-x64-binary-scalar-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-references",
+          "reference": "linux-x64-binary-references-python-legacy",
+          "image": "linux-x64-binary-references-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-references",
+          "reference": "linux-x64-binary-references-python-legacy",
+          "image": "linux-x64-binary-references-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "linux-x64",
+          "case": "binary-references",
+          "reference": "linux-x64-binary-references-python-legacy",
+          "image": "linux-x64-binary-references-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "no-layout",
+          "reference": "windows-x64-no-layout-python-legacy",
+          "image": "windows-x64-no-layout-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "no-layout",
+          "reference": "windows-x64-no-layout-python-legacy",
+          "image": "windows-x64-no-layout-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "no-layout",
+          "reference": "windows-x64-no-layout-python-legacy",
+          "image": "windows-x64-no-layout-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "extern-only",
+          "reference": "windows-x64-extern-only-python-legacy",
+          "image": "windows-x64-extern-only-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "extern-only",
+          "reference": "windows-x64-extern-only-python-legacy",
+          "image": "windows-x64-extern-only-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "extern-only",
+          "reference": "windows-x64-extern-only-python-legacy",
+          "image": "windows-x64-extern-only-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-scalar",
+          "reference": "windows-x64-binary-scalar-python-legacy",
+          "image": "windows-x64-binary-scalar-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-scalar",
+          "reference": "windows-x64-binary-scalar-python-legacy",
+          "image": "windows-x64-binary-scalar-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-scalar",
+          "reference": "windows-x64-binary-scalar-python-legacy",
+          "image": "windows-x64-binary-scalar-native-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-references",
+          "reference": "windows-x64-binary-references-python-legacy",
+          "image": "windows-x64-binary-references-python-object",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-references",
+          "reference": "windows-x64-binary-references-python-legacy",
+          "image": "windows-x64-binary-references-native-legacy",
+          "wholeImageEqual": true
+        },
+        {
+          "target": "windows-x64",
+          "case": "binary-references",
+          "reference": "windows-x64-binary-references-python-legacy",
+          "image": "windows-x64-binary-references-native-object",
+          "wholeImageEqual": true
+        }
+      ]
+    },
+    "cliExternDiagnostics": {
+      "driver": "tests/check_native_extern_diagnostics.py",
+      "passed": true,
+      "driverSha256": "7406b524ecd8d947a6b0122858ba9ed98f4843bfc1d9a872c98b97b7f16d93c5",
+      "compilers": {
+        "python": {
+          "path": "MiniLangCompilerPy/mlc_win64.py",
+          "sha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "version": "MiniLang Compiler 1.3.25",
+          "pythonSourcesSha256": "4498b5618a1cdf99dc62fd94a67446636482d8decde11b2da8e0eca4b0ba1fa0",
+          "pythonSourceFiles": 49
+        },
+        "native": {
+          "path": "build/mlc_linux_candidate6",
+          "sha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "version": "MiniLang Compiler 1.3.25"
+        }
+      },
+      "summary": {
+        "checks": 40,
+        "negativeChecks": 32,
+        "positiveImages": 8,
+        "executions": 4
+      }
+    },
+    "versionsAndTargetDirectives": {
+      "version": "1.3.25",
+      "compilers": {
+        "python": {
+          "path": "MiniLangCompilerPy/mlc_win64.py",
+          "sha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "versionFlags": {
+            "--version": {
+              "exitCode": 0,
+              "stdout": "MiniLang Compiler 1.3.25\n",
+              "stderr": ""
+            },
+            "-version": {
+              "exitCode": 0,
+              "stdout": "MiniLang Compiler 1.3.25\n",
+              "stderr": ""
+            }
+          },
+          "pythonSourcesSha256": "4498b5618a1cdf99dc62fd94a67446636482d8decde11b2da8e0eca4b0ba1fa0",
+          "pythonSourceFiles": 49
+        },
+        "native": {
+          "path": "build/mlc_linux_candidate6",
+          "sha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "versionFlags": {
+            "--version": {
+              "exitCode": 0,
+              "stdout": "MiniLang Compiler 1.3.25\n",
+              "stderr": ""
+            },
+            "-version": {
+              "exitCode": 0,
+              "stdout": "MiniLang Compiler 1.3.25\n",
+              "stderr": ""
+            }
+          }
+        }
+      },
+      "checks": [
+        {
+          "target": "linux-x64",
+          "dialect": "classic",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/linux-x64-classic.ml",
+            "verification/version-directives-final/linux-x64-classic-python.elf",
+            "--target",
+            "linux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "b7ae356d33db682f78858224b1f726a8111bcce9065f48ee5a40b7567eb3c32d",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.091,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4198400,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib64/ld-linux-x86-64.so.2"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87968,
+          "sha256": "ea6dabe7cb2daac9a73dcf00e1bcf21686a5eaf8b0678ef7141d84de67e950a3",
+          "execution": {
+            "exitCode": 0,
+            "stdout": "MINILANG_VERSION=1.3.25|linux-x64|classic\n",
+            "stderr": ""
+          },
+          "passed": true
+        },
+        {
+          "target": "linux-x64",
+          "dialect": "classic",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/linux-x64-classic.ml",
+            "verification/version-directives-final/linux-x64-classic-native.elf",
+            "--target",
+            "linux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "b7ae356d33db682f78858224b1f726a8111bcce9065f48ee5a40b7567eb3c32d",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.029,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4198400,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib64/ld-linux-x86-64.so.2"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87968,
+          "sha256": "ea6dabe7cb2daac9a73dcf00e1bcf21686a5eaf8b0678ef7141d84de67e950a3",
+          "execution": {
+            "exitCode": 0,
+            "stdout": "MINILANG_VERSION=1.3.25|linux-x64|classic\n",
+            "stderr": ""
+          },
+          "passed": true
+        },
+        {
+          "target": "linux-x64",
+          "dialect": "modern",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/linux-x64-modern.ml2",
+            "verification/version-directives-final/linux-x64-modern-python.elf",
+            "--target",
+            "linux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "3177edeffd4412a8ebc6fe206cca4392f9f40f5bafd13341a804821abbabd7c2",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.117,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4198400,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib64/ld-linux-x86-64.so.2"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87968,
+          "sha256": "d0c5a4d66d23d37d69e1142c0dece7d2ae4bb827dd57c20b59c27ac816c4d7d4",
+          "execution": {
+            "exitCode": 0,
+            "stdout": "MINILANG_VERSION=1.3.25|linux-x64|modern\n",
+            "stderr": ""
+          },
+          "passed": true
+        },
+        {
+          "target": "linux-x64",
+          "dialect": "modern",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/linux-x64-modern.ml2",
+            "verification/version-directives-final/linux-x64-modern-native.elf",
+            "--target",
+            "linux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "3177edeffd4412a8ebc6fe206cca4392f9f40f5bafd13341a804821abbabd7c2",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.022,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4198400,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib64/ld-linux-x86-64.so.2"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87968,
+          "sha256": "d0c5a4d66d23d37d69e1142c0dece7d2ae4bb827dd57c20b59c27ac816c4d7d4",
+          "execution": {
+            "exitCode": 0,
+            "stdout": "MINILANG_VERSION=1.3.25|linux-x64|modern\n",
+            "stderr": ""
+          },
+          "passed": true
+        },
+        {
+          "target": "windows-x64",
+          "dialect": "classic",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/windows-x64-classic.ml",
+            "verification/version-directives-final/windows-x64-classic-python.exe",
+            "--target",
+            "windows-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "962832d071e987c61f4e5a231a833ea76d3c70ddcd4e3fc95e62be0200237f8d",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.116,
+          "header": {
+            "format": "PE32+",
+            "machine": 34404,
+            "subsystem": 3,
+            "entryPointRva": 4096,
+            "imageSize": 94208
+          },
+          "versionMarkerFound": true,
+          "bytes": 77312,
+          "sha256": "6ee3600f7865639d4da7f84ac2fe18ca26510d5d01db9e622e6a035d871b963b",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "windows-x64",
+          "dialect": "classic",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/windows-x64-classic.ml",
+            "verification/version-directives-final/windows-x64-classic-native.exe",
+            "--target",
+            "windows-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "962832d071e987c61f4e5a231a833ea76d3c70ddcd4e3fc95e62be0200237f8d",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.018,
+          "header": {
+            "format": "PE32+",
+            "machine": 34404,
+            "subsystem": 3,
+            "entryPointRva": 4096,
+            "imageSize": 94208
+          },
+          "versionMarkerFound": true,
+          "bytes": 77312,
+          "sha256": "6ee3600f7865639d4da7f84ac2fe18ca26510d5d01db9e622e6a035d871b963b",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "windows-x64",
+          "dialect": "modern",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/windows-x64-modern.ml2",
+            "verification/version-directives-final/windows-x64-modern-python.exe",
+            "--target",
+            "windows-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "6c076eef7253ff2349ec51e86af56a7eb1af98a08e745ecee9990e83f803ee60",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.069,
+          "header": {
+            "format": "PE32+",
+            "machine": 34404,
+            "subsystem": 3,
+            "entryPointRva": 4096,
+            "imageSize": 94208
+          },
+          "versionMarkerFound": true,
+          "bytes": 77312,
+          "sha256": "aad6d9b2ee1353388df4deb1aeff991d495edfbfa635dd63bf789158beafd885",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "windows-x64",
+          "dialect": "modern",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/windows-x64-modern.ml2",
+            "verification/version-directives-final/windows-x64-modern-native.exe",
+            "--target",
+            "windows-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "6c076eef7253ff2349ec51e86af56a7eb1af98a08e745ecee9990e83f803ee60",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.019,
+          "header": {
+            "format": "PE32+",
+            "machine": 34404,
+            "subsystem": 3,
+            "entryPointRva": 4096,
+            "imageSize": 94208
+          },
+          "versionMarkerFound": true,
+          "bytes": 77312,
+          "sha256": "aad6d9b2ee1353388df4deb1aeff991d495edfbfa635dd63bf789158beafd885",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "minux-x64",
+          "dialect": "classic",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/minux-x64-classic.ml",
+            "verification/version-directives-final/minux-x64-classic-python.elf",
+            "--target",
+            "minux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "2d81f0c78bff1bfc9b83f05775708fd205702d8d830b19834d96927eafeff52f",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.093,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4294971392,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib/ld-minux.so"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87920,
+          "sha256": "27c9127489026354e354ccf72108b95a7e231834cbc447088f7419724f3ff30d",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "minux-x64",
+          "dialect": "classic",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/minux-x64-classic.ml",
+            "verification/version-directives-final/minux-x64-classic-native.elf",
+            "--target",
+            "minux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "2d81f0c78bff1bfc9b83f05775708fd205702d8d830b19834d96927eafeff52f",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.018,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4294971392,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib/ld-minux.so"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87920,
+          "sha256": "27c9127489026354e354ccf72108b95a7e231834cbc447088f7419724f3ff30d",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "minux-x64",
+          "dialect": "modern",
+          "producer": "python",
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py",
+            "verification/version-directives-final/minux-x64-modern.ml2",
+            "verification/version-directives-final/minux-x64-modern-python.elf",
+            "--target",
+            "minux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "b4573eb2187dc68a032d6b12b6154e5724dcceea8fac2da36874de5c484f98a5",
+          "producerSha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "exitCode": 0,
+          "seconds": 0.098,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4294971392,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib/ld-minux.so"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87920,
+          "sha256": "e4cc83485e9912ba2d53ea46032f96134c2424f16aab6c5140e51022c73d7e47",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        },
+        {
+          "target": "minux-x64",
+          "dialect": "modern",
+          "producer": "native",
+          "command": [
+            "build/mlc_linux_candidate6",
+            "verification/version-directives-final/minux-x64-modern.ml2",
+            "verification/version-directives-final/minux-x64-modern-native.elf",
+            "--target",
+            "minux-x64",
+            "--no-incremental",
+            "--no-object-pipeline"
+          ],
+          "sourceSha256": "b4573eb2187dc68a032d6b12b6154e5724dcceea8fac2da36874de5c484f98a5",
+          "producerSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "exitCode": 0,
+          "seconds": 0.024,
+          "header": {
+            "format": "ELF64",
+            "machine": 62,
+            "entryPoint": 4294971392,
+            "programHeaders": 6,
+            "interpreters": [
+              "/lib/ld-minux.so"
+            ]
+          },
+          "versionMarkerFound": true,
+          "bytes": 87920,
+          "sha256": "e4cc83485e9912ba2d53ea46032f96134c2424f16aab6c5140e51022c73d7e47",
+          "executionStatus": "not-run: cross target",
+          "passed": true
+        }
+      ],
+      "summary": {
+        "compiles": 12,
+        "executions": 4,
+        "versionFlagChecks": 4,
+        "crossImagesWithStructuralChecks": 8
+      },
+      "passed": true
+    },
+    "nativeImportSemantics": {
+      "schema": "minilang-native-import-verification-v1",
+      "release": "1.3.25",
+      "passed": true,
+      "driver": {
+        "path": "MiniLangCompilerML/tests/check_native_imports.py",
+        "sha256": "3e23f554f273df2e000db0da41587d6fa054efdba38e5dec86bcddfb2da49fbf"
+      },
+      "compilers": {
+        "python": {
+          "entry": "MiniLangCompilerPy/mlc_win64.py",
+          "entry_sha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d",
+          "source_commit": "c064084b7ffaf18806d1c0d8e2d4a7c4491c6308",
+          "source_unchanged_since_completed_python_cases": true
+        },
+        "native-candidate6": {
+          "path": "build/mlc_linux_candidate6",
+          "bytes": 84852912,
+          "sha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+          "source_commit": "58a7c647da3849df2d8420f28f98ecf553cdf0ff",
+          "role": "Tested candidate6 executable, verified byte-identical to the completed final Linux self-hosted release build.",
+          "verified_final_selfbuild": {
+            "path": "build/mlc_linux_selfbuild",
+            "bytes": 84852912,
+            "sha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+            "byte_identical_to_tested_executable": true,
+            "build_sh_smoke_passed": true,
+            "exit_code": 0,
+            "seconds": 95.285,
+            "proof_report": "verification/compiler-builds.json",
+            "proof_record": "linuxSelfHosting",
+            "proof_command_record": "commands.linux-selfbuild",
+            "log": "verification/linux-selfbuild.log",
+            "log_sha256": "120871ea0f5ef24f53d086a574651177f79dda96dc4331cee5acc3762edb2950"
+          }
+        }
+      },
+      "counts": {
+        "compiler_target_combinations": 4,
+        "executed_linux_cases": 2,
+        "windows_compile_only_cases": 2,
+        "libraries_per_case": 3,
+        "negative_module_cases_per_case": 2,
+        "successful_modern_runs": 8,
+        "successful_classic_runs": 6,
+        "runtime_incompatible_abi_rejections": 2,
+        "semantic_assertions_per_modern_run": 37
+      },
+      "coverage": [
+        "three-library dependency chain with all dependency source files removed",
+        "Modern and Classic consumers",
+        "library-body revision 1 to 2 with unchanged consumer and unrelated-library hashes",
+        "shared identity, interfaces, closures and garbage collection",
+        "explicit include-directory priority over deployed library copies",
+        "compiled-interface change recognized and rejected before user code on Linux",
+        "corrupt metadata and metadata-free foreign library rejected without output image"
+      ],
+      "cases": [
+        {
+          "compiler": "python",
+          "target": "linux-x64",
+          "structure": "passed",
+          "compiler_diagnostics": "passed",
+          "runtime": "passed",
+          "runtime_abi_rejection": "passed",
+          "negative_module_cases": 2,
+          "unchanged_host_sha256": {
+            "modern": "d2cfe1e65855163b51a9486a7026bac8d4f6f1b4fe92dc70c9953b8fa2572112",
+            "classic": "57c097bc097242846ae3838302648570bf58633633c44cecea320f7923942037"
+          },
+          "work": "verification/native-import-release/compiler-0/linux-x64-q0x8rvd4",
+          "proof": "Completed Python cases from the prior driver invocation; its later candidate3 failure did not run under Python and is superseded by candidate5 below.",
+          "runtime_counts": {
+            "successful_modern_runs": 4,
+            "successful_classic_runs": 3,
+            "incompatible_abi_rejections": 1,
+            "semantic_assertions_per_modern_run": 37
+          }
+        },
+        {
+          "compiler": "python",
+          "target": "windows-x64",
+          "structure": "passed",
+          "compiler_diagnostics": "passed",
+          "runtime": "not-run",
+          "runtime_abi_rejection": "not-run",
+          "negative_module_cases": 2,
+          "unchanged_host_sha256": {
+            "modern.exe": "64b5e75dddc0a1bd08039a05fd8856d8b66b5d53a078247d9dee2aa4ba5e8838",
+            "classic.exe": "17b4dfdecb23b64991e1c2dd55dac71a1827f67799515e18a5960f533d57316c"
+          },
+          "work": "verification/native-import-release/compiler-0/windows-x64-vqqf9ran",
+          "proof": "Completed Python cases from the prior driver invocation; its later candidate3 failure did not run under Python and is superseded by candidate5 below."
+        },
+        {
+          "compiler": "native-candidate6",
+          "target": "linux-x64",
+          "structure": "passed",
+          "compiler_diagnostics": "passed",
+          "runtime": "passed",
+          "runtime_abi_rejection": "passed",
+          "unchanged_host_sha256": {
+            "modern": "0b0688c55688017f726661a9c51c360e983ab032571dbc2c7f086b76bf282013",
+            "classic": "fa64af14659c6f394bb26bff29667be1d9af21a3c5bac6b5d3506968dc62354c"
+          },
+          "work": "verification/native-import-release-candidate6/compiler-0/linux-x64-33tfby2v",
+          "negative_module_cases": 2,
+          "proof": "Completed driver invocation, exit code 0; native-import-results.json.",
+          "runtime_counts": {
+            "successful_modern_runs": 4,
+            "successful_classic_runs": 3,
+            "incompatible_abi_rejections": 1,
+            "semantic_assertions_per_modern_run": 37
+          }
+        },
+        {
+          "compiler": "native-candidate6",
+          "target": "windows-x64",
+          "structure": "passed",
+          "compiler_diagnostics": "passed",
+          "runtime": "not-run",
+          "runtime_abi_rejection": "not-run",
+          "unchanged_host_sha256": {
+            "modern.exe": "8de0aefd90c7600980e0dbd86ba443ed5de35be3528e76eadf2fbca68cbd3d92",
+            "classic.exe": "74d78ad30b4b8a2b07347166ad339348714ddbc830db960758a181376dbd40a1"
+          },
+          "work": "verification/native-import-release-candidate6/compiler-0/windows-x64-qzk9g0zq",
+          "negative_module_cases": 2,
+          "proof": "Completed driver invocation, exit code 0; native-import-results.json."
+        }
+      ],
+      "evidence": {
+        "native_driver_report": "verification/native-import-release-candidate6/native-import-results.json",
+        "native_driver_report_sha256": "f7fe59623006268aad779d5a1006c1782b0d57d72921eee8a61ccd2d36e05731",
+        "log_manifest": "verification/native-import-release-evidence.json",
+        "log_manifest_sha256": "8b04e340ff598a5aec7644bed2ce4998967285fc2484781b6c4631b4a30f1029",
+        "log_files": 52,
+        "focused_standard_library_parity": "verification/library-parity-diagnosis/standard/candidate6-result.json",
+        "previous_candidate5_summary": "verification/native-import-release-candidate5-summary.json",
+        "verified_linux_selfbuild": "verification/compiler-builds.json"
+      },
+      "limits": [
+        "Runtime execution was performed on the Linux x86-64 build host only.",
+        "Windows images were cross-compiled; Windows/Wine runtime and ABI rejection execution were not run.",
+        "MinUX does not participate in this managed native-import suite.",
+        "Linux native test coverage also applies to the byte-identical final self-hosted compiler; Windows and MinUX compiler-image validation is recorded in the separate release matrix."
+      ]
+    },
+    "linuxSelfHosting": {
+      "passed": true,
+      "byteIdentical": true,
+      "bytes": 84852912,
+      "bootstrapSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+      "selfbuildSha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+      "buildShSmokePassed": true
+    },
+    "minuxPacking": {
+      "format": "MLNPACK1",
+      "compressor": "LZ4 HC",
+      "compressorVersion": "1.10.0",
+      "compressionLevel": 12,
+      "buildLibrary": "liblz4.so.1",
+      "runtimeDependencyAdded": false,
+      "loaderChanged": false,
+      "originalBytes": 84834832,
+      "originalSha256": "d891e50ff13d11e49246e247afa3492342aa8004f713a816a3f52f933c19a875",
+      "codeBytes": 84121137,
+      "compressedCodeBytes": 13058479,
+      "packedBytes": 13779423,
+      "packedSha256": "3bdfb71728ba4b2ce91367549d95d63785dda35d7fab746b02b0698a14640319",
+      "loaderLimitBytes": 16777216,
+      "exactRoundtripVerified": true,
+      "nativeDecoderExactRoundtripVerified": true,
+      "unpackedCompilerProducerParity": true
+    },
+    "supportingMlFixtures": {
+      "scope": "Earlier targeted implementation fixtures; producer hashes retained, not relabeled as final builds",
+      "summary": {
+        "images": 3,
+        "executions": 3,
+        "assertionsPerProducer": 74,
+        "assertionsExecuted": 85,
+        "completedAssertionsByProducer": {
+          "python": 74,
+          "native": 11
+        }
+      },
+      "producers": {
+        "python": {
+          "command": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+            "-B",
+            "MiniLangCompilerPy/mlc_win64.py"
+          ],
+          "sha256": "7722d2989d84a9b52cb7e4e5b82b7f88ab476d8e26259c79e959fe3617f3e80d"
+        },
+        "native": {
+          "command": [
+            "build/mlc_linux_candidate"
+          ],
+          "sha256": "6967f50e8269bdb4dea25d92d7a45a2aa92fc4623fbee0f22b0f6bbf905c01bf"
+        }
+      },
+      "limitations": [
+        "Native candidate1 compilation of native_extern_packages.ml exceeded the 300-second timeout; no runtime pass is claimed for that image."
+      ]
+    }
+  },
+  "compilerImages": [
+    {
+      "target": "linux-x64",
+      "path": "build/mlc_linux_candidate6",
+      "bytes": 84852912,
+      "sha256": "e32eb4201f89e6a1cbefa300c86c22179194054563f3f18f5d40123bbc592f9d",
+      "buildOptions": [
+        "--target",
+        "linux-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline"
+      ],
+      "producers": [
+        "Python 1.3.25 bootstrap",
+        "native Linux 1.3.25 selfbuild"
+      ],
+      "byteIdentical": true,
+      "executedOnTarget": true
+    },
+    {
+      "target": "windows-x64",
+      "path": "build/mlc_win64.exe",
+      "bytes": 84833792,
+      "sha256": "001156b3cdb70ee2e0d88c77ebced7e27fbd0711cc3155a77334424e9ddd3b0e",
+      "buildOptions": [
+        "--target",
+        "windows-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25 object pipeline"
+      ],
+      "byteIdentical": true,
+      "executedOnTarget": false
+    },
+    {
+      "target": "minux-x64",
+      "path": "build/mlc_minux",
+      "bytes": 13779423,
+      "sha256": "3bdfb71728ba4b2ce91367549d95d63785dda35d7fab746b02b0698a14640319",
+      "buildOptions": [
+        "--target",
+        "minux-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25 object pipeline"
+      ],
+      "byteIdentical": true,
+      "executedOnTarget": false,
+      "unpackedBytes": 84834832,
+      "unpackedSha256": "d891e50ff13d11e49246e247afa3492342aa8004f713a816a3f52f933c19a875",
+      "packing": "LZ4 HC 1.10.0 level 12, unchanged MLNPACK1 format"
+    }
+  ],
+  "toolImages": [
+    {
+      "tool": "mlfmt",
+      "target": "linux-x64",
+      "path": "build/mlfmt_linux",
+      "bytes": 1856192,
+      "sha256": "de44419110e9fad8635c60280ca9793581ef1d0ed68d64d2abe41dc3c195a9a8",
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25"
+      ],
+      "byteIdentical": true
+    },
+    {
+      "tool": "mltest",
+      "target": "linux-x64",
+      "path": "build/mltest_linux",
+      "bytes": 1446128,
+      "sha256": "e82d45e09a964d09446dbd5442d76c46864afb63d2e7f105af4d5737984d5143",
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25"
+      ],
+      "byteIdentical": true
+    },
+    {
+      "tool": "mlfmt",
+      "target": "windows-x64",
+      "path": "build/mlfmt_windows.exe",
+      "bytes": 1811456,
+      "sha256": "087349fdada4fa7aefa456d87adc59174cc8fe26763dc8a1f530b87c18e30525",
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25"
+      ],
+      "byteIdentical": true
+    },
+    {
+      "tool": "mltest",
+      "target": "windows-x64",
+      "path": "build/mltest_windows.exe",
+      "bytes": 1438720,
+      "sha256": "752057ade42248dc9fda42ed4d3a64b3973a560ea360b21ece24cf10e5f021d4",
+      "producers": [
+        "Python 1.3.25",
+        "native Linux 1.3.25"
+      ],
+      "byteIdentical": true
+    }
+  ],
+  "buildCommands": {
+    "linux-bootstrap": {
+      "exitCode": 0,
+      "seconds": 73,
+      "buildShSmokePassed": true
+    },
+    "windows-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/mlc_win64.ml",
+        "build/reference_windows.exe",
+        "-I",
+        "MiniLangCompilerML",
+        "--target",
+        "windows-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "exitCode": 0,
+      "seconds": 71.312,
+      "log": "verification/windows-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "minux-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/mlc_win64.ml",
+        "build/reference_minux_unpacked",
+        "-I",
+        "MiniLangCompilerML",
+        "--target",
+        "minux-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "exitCode": 2,
+      "seconds": 73.265,
+      "log": "verification/minux-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": true
+    },
+    "linux-selfbuild": {
+      "command": [
+        "sh",
+        "MiniLangCompilerML/build.sh",
+        "--compiler",
+        "build/mlc_linux_candidate6",
+        "--output",
+        "build/mlc_linux_selfbuild"
+      ],
+      "exitCode": 0,
+      "seconds": 95.285,
+      "log": "verification/linux-selfbuild.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "minux-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/mlc_win64.ml",
+        "build/mlc_minux_unpacked",
+        "-I",
+        "MiniLangCompilerML",
+        "--target",
+        "minux-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "exitCode": 2,
+      "seconds": 81.656,
+      "log": "verification/minux-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": true
+    },
+    "windows-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/mlc_win64.ml",
+        "build/mlc_win64.exe",
+        "-I",
+        "MiniLangCompilerML",
+        "--target",
+        "windows-x64",
+        "--heap-reserve",
+        "8g",
+        "--heap-commit",
+        "512m",
+        "--heap-shrink",
+        "--heap-shrink-min",
+        "16m",
+        "--gc-limit",
+        "1536m",
+        "--object-pipeline",
+        "--no-incremental"
+      ],
+      "exitCode": 0,
+      "seconds": 83.404,
+      "log": "verification/windows-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "minux-hc-pack": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerML/scripts/repack_minux_hc.py",
+        "--input",
+        "build/mlc_minux_unpacked",
+        "--output",
+        "build/mlc_minux",
+        "--python-compiler-root",
+        "MiniLangCompilerPy"
+      ],
+      "exitCode": 0,
+      "seconds": 8.4,
+      "log": "verification/minux-hc-pack.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "minux-native-unpack": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "--unpack-exe",
+        "build/mlc_minux",
+        "build/mlc_minux_restored"
+      ],
+      "exitCode": 0,
+      "seconds": 0.267,
+      "log": "verification/minux-native-unpack.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mlfmt-linux-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/tools/mlfmt.ml",
+        "build/reference_mlfmt_linux",
+        "--target",
+        "linux-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.325,
+      "log": "verification/mlfmt-linux-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mlfmt-linux-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/tools/mlfmt.ml",
+        "build/mlfmt_linux",
+        "--target",
+        "linux-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.367,
+      "log": "verification/mlfmt-linux-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mltest-linux-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/tools/mltest.ml",
+        "build/reference_mltest_linux",
+        "--target",
+        "linux-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 0.919,
+      "log": "verification/mltest-linux-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mltest-linux-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/tools/mltest.ml",
+        "build/mltest_linux",
+        "--target",
+        "linux-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.016,
+      "log": "verification/mltest-linux-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mlfmt-windows-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/tools/mlfmt.ml",
+        "build/reference_mlfmt_windows.exe",
+        "--target",
+        "windows-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.168,
+      "log": "verification/mlfmt-windows-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mlfmt-windows-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/tools/mlfmt.ml",
+        "build/mlfmt_windows.exe",
+        "--target",
+        "windows-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.518,
+      "log": "verification/mlfmt-windows-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mltest-windows-x64-python": {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "MiniLangCompilerPy/mlc_win64.py",
+        "MiniLangCompilerML/tools/mltest.ml",
+        "build/reference_mltest_windows.exe",
+        "--target",
+        "windows-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 0.866,
+      "log": "verification/mltest-windows-x64-python.log",
+      "expectedRetainedOversizeMinuxImage": false
+    },
+    "mltest-windows-x64-native": {
+      "command": [
+        "build/mlc_linux_candidate6",
+        "MiniLangCompilerML/tools/mltest.ml",
+        "build/mltest_windows.exe",
+        "--target",
+        "windows-x64",
+        "-I",
+        "MiniLangCompilerML",
+        "--no-incremental",
+        "--object-pipeline"
+      ],
+      "exitCode": 0,
+      "seconds": 1.07,
+      "log": "verification/mltest-windows-x64-native.log",
+      "expectedRetainedOversizeMinuxImage": false
+    }
+  },
+  "runtimeProvenance": {
+    "sourceRepository": "MiniLangProject/MiniLangCompilerML",
+    "sourceRelease": "v1.3.22",
+    "sourceReleaseCommit": "a63277cab20bd353b0c7635984721ff3a25a9228",
+    "verifiedSourceDirectories": [
+      "native/video",
+      "native/minux",
+      "tools/build_minux_native.py",
+      "std"
+    ],
+    "runtimeSourcesUnchanged": {
+      "MiniLangCompilerPy": {
+        "comparedCommit": "c064084b7ffaf18806d1c0d8e2d4a7c4491c6308",
+        "unchanged": true
+      },
+      "MiniLangCompilerML": {
+        "comparedCommit": "58a7c647da3849df2d8420f28f98ecf553cdf0ff",
+        "unchanged": true
+      }
+    },
+    "platforms": {
+      "linux-x64": {
+        "archive": "MiniLangCompilerML-1.3.22-linux-x64.tar.gz",
+        "sourceUrl": "https://github.com/MiniLangProject/MiniLangCompilerML/releases/download/v1.3.22/MiniLangCompilerML-1.3.22-linux-x64.tar.gz",
+        "archiveBytes": 12676361,
+        "archiveSha256": "216535ddf4eb687b1d31aeeccba0b032696e565af47c926278d46e9a4874f5b1",
+        "sourceBuildInfo": {
+          "compiler": "MiniLangCompilerML",
+          "version": "1.3.22",
+          "platform": "linux-x64",
+          "compilerSourceRevision": "a63277cab20bd353b0c7635984721ff3a25a9228",
+          "executable": "mlc",
+          "executableSha256": "0c5e15f65d25426e684f29e9a96707b426a644c7f59f1d4f47ddce3b63af2559",
+          "nativeVideoBridge": {
+            "abiVersion": 1,
+            "path": "runtimes/linux-x64/libminilang_video.so",
+            "sha256": "1af3a2a2cf599707177757353a105c842998502382b968a2268aa24f04a983e2"
+          },
+          "tools": {
+            "mlfmt": {
+              "path": "mlfmt",
+              "sha256": "d6e90ae2c2508a0f36492ec8cbb560cb957cc49c2cea8f8e89b3e9c3a803983d"
+            },
+            "mltest": {
+              "path": "mltest",
+              "sha256": "53d1629fc2e9d58e1b6fc7fc1f13619a56e1aa8fa63f12b49fce106a1ee07c05"
+            }
+          }
+        },
+        "files": {
+          "libminilang_video.so": {
+            "bytes": 21696,
+            "sha256": "1af3a2a2cf599707177757353a105c842998502382b968a2268aa24f04a983e2"
+          }
+        },
+        "archiveDigestMatchedGitHubAsset": true,
+        "buildInfoVerified": true,
+        "minuxManifestVerified": false,
+        "verified": true
+      },
+      "windows-x64": {
+        "archive": "MiniLangCompilerML-1.3.22-windows-x64.zip",
+        "sourceUrl": "https://github.com/MiniLangProject/MiniLangCompilerML/releases/download/v1.3.22/MiniLangCompilerML-1.3.22-windows-x64.zip",
+        "archiveBytes": 12846700,
+        "archiveSha256": "a8bf73caf8fe6e96fd22533c41dc6a69d54ab7a85a4ba0559762138a83461653",
+        "sourceBuildInfo": {
+          "compiler": "MiniLangCompilerML",
+          "version": "1.3.22",
+          "platform": "windows-x64",
+          "compilerSourceRevision": "a63277cab20bd353b0c7635984721ff3a25a9228",
+          "executable": "mlc.exe",
+          "executableSha256": "fc9b09ee9666299698fdac47f9ef3ba77ae306d4894ff347e29cda4f0bc819c1",
+          "nativeVideoBridge": {
+            "abiVersion": 1,
+            "path": "runtimes/windows-x64/minilang_video.dll",
+            "sha256": "37e6c0c17b91e2fe9c9571b7d80c38f01f2b98ebb1e9610e616866db7e9b5558"
+          },
+          "tools": {
+            "mlfmt": {
+              "path": "mlfmt.exe",
+              "sha256": "62b00bdca742aef4e41dc9e6135e5d1c29a8ad606efe08b48c9162def4c93bfe"
+            },
+            "mltest": {
+              "path": "mltest.exe",
+              "sha256": "97c81a14f8d4e69d40a2f3e8f570a9f364e1dfb9297654826a772a5dcd01e996"
+            }
+          }
+        },
+        "files": {
+          "minilang_video.dll": {
+            "bytes": 190976,
+            "sha256": "37e6c0c17b91e2fe9c9571b7d80c38f01f2b98ebb1e9610e616866db7e9b5558"
+          }
+        },
+        "archiveDigestMatchedGitHubAsset": true,
+        "buildInfoVerified": true,
+        "minuxManifestVerified": false,
+        "verified": true
+      },
+      "minux-x64": {
+        "archive": "MiniLangCompilerML-1.3.22-minux-x64.tar.gz",
+        "sourceUrl": "https://github.com/MiniLangProject/MiniLangCompilerML/releases/download/v1.3.22/MiniLangCompilerML-1.3.22-minux-x64.tar.gz",
+        "archiveBytes": 11372884,
+        "archiveSha256": "5cb913470f7c0ae911b7d66f48bd230192732b4de73c5b180449f8df944b616e",
+        "sourceBuildInfo": {
+          "compiler": "MiniLangCompilerML",
+          "version": "1.3.22",
+          "platform": "minux-x64",
+          "compilerSourceRevision": "a63277cab20bd353b0c7635984721ff3a25a9228",
+          "executable": "mlc",
+          "executableSha256": "5922d9d84f2d2b75d2ace9cf01cde0ce458a312a380dc35b537af69c3a29b256",
+          "nativeVideoBridge": {
+            "abiVersion": 1,
+            "path": "runtimes/minux-x64/libminilang_video.so",
+            "sha256": "c87dca57dd11b77f125a1d0333ed632235a59b4850729d17abe8ded5701a57df"
+          },
+          "minuxRuntime": {
+            "requiredKernelCommit": "3675df7",
+            "manifest": "runtimes/minux-x64/runtime-manifest.json",
+            "libraries": {
+              "libminigui_minux.so": "f5702c0038a4cad6c3d7af38f36c5a1170d550b6a4ee23d556906268fb6d9419",
+              "libminilang_minux.so": "c362af10637dec83423ba26b3d8a6b26069511f1b3ca623f55e803b443bece5e",
+              "libminilang_video.so": "c87dca57dd11b77f125a1d0333ed632235a59b4850729d17abe8ded5701a57df"
+            },
+            "loaderLimitBytes": 16777216
+          }
+        },
+        "files": {
+          "libminilang_video.so": {
+            "bytes": 28544,
+            "sha256": "c87dca57dd11b77f125a1d0333ed632235a59b4850729d17abe8ded5701a57df"
+          },
+          "runtime-manifest.json": {
+            "bytes": 1523,
+            "sha256": "2d9c2dafc53ac068a586dc8e7be0ce769cca4abe3af87d000beef85cfd4ab33b"
+          },
+          "libminigui_minux.so": {
+            "bytes": 42672,
+            "sha256": "f5702c0038a4cad6c3d7af38f36c5a1170d550b6a4ee23d556906268fb6d9419"
+          },
+          "libminilang_minux.so": {
+            "bytes": 1048312,
+            "sha256": "c362af10637dec83423ba26b3d8a6b26069511f1b3ca623f55e803b443bece5e"
+          },
+          "ca-certificates.crt": {
+            "bytes": 188900,
+            "sha256": "f66dff1bdf8f96060b8177976f8b7d9254bc89bc4db933d769f7384d28480bc9"
+          },
+          "licenses/Mbed-TLS-3.6.5-LICENSE": {
+            "bytes": 29852,
+            "sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b"
+          }
+        },
+        "archiveDigestMatchedGitHubAsset": true,
+        "buildInfoVerified": true,
+        "minuxManifestVerified": true,
+        "verified": true
+      }
+    },
+    "passed": true
+  },
+  "limitations": [
+    "Windows and MinUX images were cross-compiled and checked on Linux; neither Windows/Wine nor a MinUX guest was executed.",
+    "Three Python unit tests require unavailable Windows/NASM facilities and were skipped.",
+    "An additional native monolithic compile of the full-compiler collector fixture timed out at 300 seconds; its Python-produced test executed 63 assertions, and the final compiler uses the separately verified object-pipeline selfbuild.",
+    "These recorded regression cases do not prove compatibility for every possible native dependency graph."
+  ],
+  "packageVerificationAsset": "release-1.3.25-package-verification.json"
+}
