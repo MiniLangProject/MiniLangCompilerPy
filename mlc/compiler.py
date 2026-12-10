@@ -1344,7 +1344,8 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
         fn = _node_filename(node)
         if not fn:
             return []
-        ap = os.path.realpath(os.path.abspath(fn))
+        # Native declarations use canonical module identities, not disk paths.
+        ap = fn if fn.startswith("<native:") else os.path.realpath(os.path.abspath(fn))
         pkg = packages_by_file.get(ap)
         if not pkg:
             return []
@@ -1455,7 +1456,8 @@ def collect_extern_sigs(ml: Any, program: List[Any], packages_by_file: Dict[str,
         fn = _node_filename(node)
         if not fn:
             return []
-        ap = os.path.realpath(os.path.abspath(fn))
+        # Native declarations use canonical module identities, not disk paths.
+        ap = fn if fn.startswith("<native:") else os.path.realpath(os.path.abspath(fn))
         pkg = packages_by_file.get(ap)
         if not pkg:
             return []
