@@ -8,7 +8,12 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.24.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.25.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.25 preserves native-library package identities while collecting
+external function signatures and struct layouts. Equal FFI names in separate
+packages remain independent, including `std._linux_fs._open` and
+`std.io.file._open`. See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md).
 
 Version 1.3.24 corrects the Windows copy declaration used by generated library
 support. The companion self-hosted compiler also preserves field and parameter

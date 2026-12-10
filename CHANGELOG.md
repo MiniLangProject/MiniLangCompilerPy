@@ -2,6 +2,18 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.25 - 2026-12-10
+
+- Preserve synthetic native-module file identities in the Python compiler's
+  external-function and external-struct package lookup. Same-named FFI
+  declarations in different native packages remain distinct, and struct
+  parameter types retain their package qualification.
+- Keep real source-path normalization, nested namespace lookup and genuine
+  duplicate/name-conflict diagnostics. Native metadata and shared-runtime ABI
+  versions remain unchanged.
+- Add parser-to-native-declaration regression coverage for package preservation
+  and the corresponding negative duplicate/conflict cases.
+
 ## 1.3.24 - 2026-12-09
 
 - Declare Windows `kernel32.dll!RtlMoveMemory` with its `void` result in
