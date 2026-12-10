@@ -31,10 +31,10 @@ extern struct Point
 end struct
 #if TARGET_OS == "windows"
 extern function _open(path as wstr, access as u32, share as u32, security as ptr, creation as u32, flags as u32, template as ptr) from "kernel32.dll" symbol "CreateFileW" returns ptr
-extern function inspect(point as Point) from "unused-ffi-fixture.dll" returns i32
+extern function inspect(out point as Point) from "unused-ffi-fixture.dll" returns i32
 #else
 extern function _open(path as cstr, flags as int, mode as u32) from "libc.so.6" symbol "open" returns i32
-extern function inspect(point as Point) from "unused-ffi-fixture.so" returns i32
+extern function inspect(out point as Point) from "unused-ffi-fixture.so" returns i32
 #endif
 namespace inner
 #if TARGET_OS == "windows"
