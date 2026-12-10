@@ -169,8 +169,10 @@ def restore(value, frontend=None):
 
 
 def encode(value, **kwargs):
+    """Project an AST with the declared schema and encode its inert wire data."""
     return native_module.encode_data(project(value, **kwargs))
 
 
 def decode(data, frontend=None):
+    """Decode bounded wire data and restore only the declared frontend node types."""
     return restore(native_module.decode_data(data), frontend)

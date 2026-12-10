@@ -12,6 +12,7 @@ HOST_TABLE = "ml_native_host_symbols"
 
 
 def prepare(cg, imports, packages, entry):
+    """Initialize native import bindings and canonical file identities for codegen."""
     cg.native_imports = list(imports)
     cg.native_function_bindings = {}
     cg.native_descriptor_imports = {}
@@ -48,6 +49,7 @@ def prepare(cg, imports, packages, entry):
 
 
 def binding_slot(cg, fn):
+    """Return or allocate an imported function pointer slot; return None for source code."""
     key = getattr(fn, "_ml_native_key", None)
     owner = getattr(fn, "_ml_native_owner", None)
     if not key or not owner:
@@ -118,6 +120,7 @@ def emit_startup(cg):
 
 
 def finalize(cg):
+    """Publish host symbols for imported trampolines and emit binding helpers."""
     if not getattr(cg, "native_imports", ()):
         return
     records = {record[0]: record for record in shared_runtime.symbol_records(cg)}

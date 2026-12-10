@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated_utc": "2026-10-31T01:30:42.047652Z",
-  "count": 242,
+  "count": 246,
   "vectors": [
     {
       "name": "add_r32_imm",
@@ -929,6 +929,17 @@
       "asm": "; mov_membase_disp_imm8(rbp, -16, 127)"
     },
     {
+      "name": "mov_membase_disp_r16",
+      "args": [
+        "rbp",
+        -16,
+        "r11"
+      ],
+      "kwargs": {},
+      "hex": "6644895df0",
+      "asm": "mov word [rbp-16], r11w"
+    },
+    {
       "name": "mov_membase_disp_r32",
       "args": [
         "rbp",
@@ -995,6 +1006,17 @@
       "kwargs": {},
       "hex": "4c8bd8",
       "asm": "; mov_r11_rax()"
+    },
+    {
+      "name": "mov_r16_membase_disp",
+      "args": [
+        "r11",
+        "rbp",
+        -16
+      ],
+      "kwargs": {},
+      "hex": "66448b5df0",
+      "asm": "mov r11w, word [rbp-16]"
     },
     {
       "name": "mov_r32_imm32",
@@ -1398,6 +1420,28 @@
       "kwargs": {},
       "hex": "f2440f10c9",
       "asm": "; movsd_xmm_xmm(xmm9, xmm1)"
+    },
+    {
+      "name": "movss_membase_disp_xmm",
+      "args": [
+        "rbp",
+        -16,
+        "xmm9"
+      ],
+      "kwargs": {},
+      "hex": "f3440f114df0",
+      "asm": "movss dword [rbp-16], xmm9"
+    },
+    {
+      "name": "movss_xmm_membase_disp",
+      "args": [
+        "xmm9",
+        "rbp",
+        -16
+      ],
+      "kwargs": {},
+      "hex": "f3440f104df0",
+      "asm": "movss xmm9, dword [rbp-16]"
     },
     {
       "name": "movzx_eax_al",

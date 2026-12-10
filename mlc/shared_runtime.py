@@ -27,6 +27,7 @@ _DATA_NAMES = frozenset((
 
 
 def config_bits(cg):
+    """Encode concurrent-GC and lock-profile options for descriptor compatibility."""
     return int(bool(cg.heap_config.get('gc_concurrent'))) | (int(bool(cg.heap_config.get('gc_lock_profile'))) << 1)
 
 
@@ -45,6 +46,7 @@ def _ensure_data(cg, label, value=0):
 
 
 def prepare_host(cg):
+    """Enable host binding, shared roots and the complete supported runtime ABI."""
     cg.native_host_mode = True
     cg.native_threads_possible = True
     _ensure_data(cg, ROOTS_HEAD)
@@ -144,6 +146,7 @@ def _add_table(cg, label, records):
 
 
 def emit_symbol_table(cg, label, records=None):
+    """Emit a terminated key/value symbol table and return its data label."""
     return _add_table(cg, label, symbol_records(cg) if records is None else records)
 
 
@@ -258,6 +261,7 @@ def _emit_module_init(cg):
 
 
 def emit_lookup(cg, table_label, key):
+    """Emit lookup of a key in a symbol table, leaving its value in RAX."""
     key_label = 'ml_native_key_' + key.encode('utf-8').hex()
     if key_label not in cg.rdata.labels:
         cg.rdata.add_bytes(key_label, key.encode('utf-8') + b'\0')
@@ -277,12 +281,14 @@ def emit_host_attach(cg, descriptor_import_label, expected_crc32, expected_crc32
 
 
 def emit_host_init(cg, descriptor_import_label):
+    """Emit a call to the imported descriptor initialization entry point."""
     cg.asm.call_rip_qword(descriptor_import_label)
     cg.asm.mov_r64_membase_disp('rax', 'rax', 64)
     cg.asm.call_rax()
 
 
 def emit_host_helpers(cg):
+    """Emit descriptor binding and symbol lookup helpers once for this host."""
     if cg.native_host_helpers_emitted:
         return cg
     cg.native_host_helpers_emitted = True
@@ -422,6 +428,7 @@ RUNTIME_HELPERS = ('fn_add_array', 'fn_add_bytes', 'fn_add_string', 'fn_alloc', 
 
 
 def runtime_helpers(cg):
+    """Return sorted runtime helper names compatible with the selected heap options."""
     names = set(RUNTIME_HELPERS)
     if not cg.heap_config.get('gc_concurrent'):
         names.difference_update(_CONCURRENT_HELPERS)

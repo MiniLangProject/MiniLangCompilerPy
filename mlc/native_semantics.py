@@ -21,14 +21,17 @@ BINARY_BUILTINS = {"is": "nativeIsBinaryStruct", "ptr": "nativeBinaryPtr",
 
 
 def encoded_key(key: str) -> str:
+    """Encode a semantic key as UTF-8 hexadecimal for stable assembly labels."""
     return str(key).encode("utf-8").hex()
 
 
 def function_name(key: str) -> str:
+    """Return the generated managed helper name for a semantic key."""
     return PREFIX + encoded_key(key)
 
 
 def active(cg) -> bool:
+    """Report whether current module code must use host-bound semantic bridges."""
     enabled = bool(getattr(cg, "native_module_mode", False)
                    or (getattr(cg, "heap_config", {}) or {}).get("native_module_mode"))
     name = str(getattr(cg, "_current_fn_qname", "") or "")
@@ -51,6 +54,7 @@ def _member_name(name: str) -> bool:
 
 
 def describe_key(key: str) -> tuple[str, str, int]:
+    """Validate a semantic key and return its operation, name and managed arity."""
     if not isinstance(key, str):
         raise CompileError("Invalid native semantic key")
     if key.startswith(("get:", "set:")):
@@ -83,6 +87,7 @@ def describe_key(key: str) -> tuple[str, str, int]:
 
 
 def request(cg, key: str) -> str:
+    """Register a semantic bridge request and return its managed function label."""
     _, _, arity = describe_key(key)
     label = "fn_user_" + function_name(key)
     requests = getattr(cg, "native_semantic_requests", None)
@@ -223,6 +228,7 @@ def _type_name(cg, kind: str, local_id: int) -> str:
 
 
 def type_slot(cg, kind: str, local_id: int, qname: str = "") -> str:
+    """Allocate a relocatable type ID slot, or return an empty name for fixed IDs."""
     if not active(cg) or kind == "struct" and int(local_id) == ERROR_STRUCT_ID:
         return ""
     qname = qname or _type_name(cg, kind, local_id)
@@ -240,6 +246,7 @@ def type_slot(cg, kind: str, local_id: int, qname: str = "") -> str:
 
 
 def type_cmp(cg, register: str, kind: str, local_id: int, qname: str = "", *, width=32):
+    """Emit a type ID comparison using the bound slot when relocation is required."""
     label = type_slot(cg, kind, local_id, qname)
     a = cg.asm
     if not label:
@@ -257,6 +264,7 @@ def type_cmp(cg, register: str, kind: str, local_id: int, qname: str = "", *, wi
 
 
 def type_store(cg, base: str, offset: int, kind: str, local_id: int, qname: str = ""):
+    """Emit a 32-bit type ID store using the current host binding when available."""
     label = type_slot(cg, kind, local_id, qname)
     a = cg.asm
     if not label:
@@ -271,6 +279,7 @@ def type_store(cg, base: str, offset: int, kind: str, local_id: int, qname: str 
 
 
 def emit_enum(cg, qname: str, local_id: int, variant: int):
+    """Emit a tagged enum value in RAX using its relocatable host type identity."""
     label = type_slot(cg, "enum", local_id, qname)
     a = cg.asm
     if not label:

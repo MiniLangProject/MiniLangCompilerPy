@@ -25,20 +25,24 @@ VERSION = 1
 
 
 def identity(data):
+    """Return the CRC32/CRC32C pair of the canonical wire representation."""
     raw = wire.encode_data(data)
     return [zlib.crc32(raw), wire.crc32c(raw)]
 
 
 def canonical_filename(module_id):
+    """Return the synthetic filename used as a native module package-table key."""
     return "<native:" + module_id + ">"
 
 
 def getter_symbol(module_id):
+    """Derive the versioned descriptor export name from a module identity."""
     raw = module_id.encode("utf-8")
     return "__ml_native_" + format(zlib.crc32(raw), "08x") + format(wire.crc32c(raw), "08x") + "_v1"
 
 
 def is_native_path(path):
+    """Recognize DLL/SO filenames without loading or inspecting their contents."""
     return str(path).lower().endswith((".dll", ".so"))
 
 
@@ -65,6 +69,7 @@ def _strip_bodies(frontend, statements):
 
 @dataclass
 class Snapshot:
+    """Source declarations, canonical identities and dependencies for one emitted module."""
     target: str
     entry_id: str
     records: list
@@ -133,6 +138,7 @@ class Snapshot:
 
 @dataclass
 class NativeImport:
+    """Validated declarations and binding metadata read from a native module image."""
     path: str
     entry_id: str
     records: list
