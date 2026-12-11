@@ -143,3 +143,31 @@ static methods, and inherited interfaces. The regression compares both build
 pipelines and runs a canonical image for each fixture and target. The current
 matrix includes single- and two-implementation dispatch, a nine-argument call,
 wrong-receiver errors and guarded typed parameters.
+
+## Discovering native library declarations
+
+`std.reflect.discovery` reads MiniLang module metadata directly from the
+contents of a DLL or SO without executing library code.
+
+```ml
+import std.reflect.discovery as discovery
+
+catalog = discovery.scan("plugins")
+for each library in catalog.libraries
+  for each declaration in library.types
+    if declaration.moduleId == library.moduleId then
+      print declaration.name
+    end if
+  end for
+end for
+```
+
+`inspectLibrary(path)` reads one library and can inspect either x64 target
+from a supported host. `inspectLibrary(path, "windows-x64")` also checks the
+expected target. `scan` checks the current target's library files in the
+immediate directory, returns them in filename order, and reports rejected
+files through `catalog.failures`.
+
+Type records describe the declaration and its owning source module. Names for
+bases, interfaces and attributes retain their original spelling. The reader
+checks the metadata checksums and reports the recorded ABI fingerprint.

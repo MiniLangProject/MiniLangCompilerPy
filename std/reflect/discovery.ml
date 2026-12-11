@@ -1,0 +1,234 @@
+// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.
+//! Inspect native MiniLang libraries without loading executable code.
+package std.reflect.discovery
+
+import std.ds.hashmap as maps
+import std.ds.list as lists
+import std.fs as fs
+import std.reflect._module_image as image
+import std.sort as order
+import std.string as str
+
+struct LibraryType
+  name as string
+  kind as string
+  moduleId as string
+  baseName as string?
+  declaredInterfaces as array
+  isAbstract as bool
+  attributeNames as array
+  propertyNames as array
+  eventNames as array
+end struct
+
+struct LibraryManifest
+  path as string
+  target as string
+  moduleId as string
+  packageName as string?
+  abiFingerprint as array
+  dependencies as array
+  types as array
+end struct
+
+struct DiscoveryResult
+  libraries as array
+  failures as array
+end struct
+
+struct DiscoveryFailure
+  path as string
+  failure,
+end struct
+
+function _malformed(message)
+  return error(1661, message)
+end function
+
+function _name(value)
+  return typeof(value) == "string" and value != "" and not str.contains(value, "\0")
+end function
+
+function _array(value)
+  if typeof(value) != "array" or len(value) != 2 or value[0] != "array" or typeof(value[1]) != "array" then
+    return _malformed("Malformed MiniLang declaration array")
+  end if
+  return value[1]
+end function
+
+function _fields(node)
+  if typeof(node) != "array" or len(node) != 3 or node[0] != "node" or typeof(node[1]) != "string" or typeof(node[2]) != "array" then
+    return _malformed("Malformed MiniLang declaration")
+  end if
+  fields = maps.HashMap.new()
+  for each item in node[2]
+    if typeof(item) != "array" or len(item) != 2 or not _name(item[0]) or fields.has(item[0]) then
+      return _malformed("Malformed or duplicate MiniLang declaration field")
+    end if
+    fields.set(item[0], item[1])
+  end for
+  return fields
+end function
+
+function _names(value)
+  if value is void then return [] end if
+  names = _array(value)
+  for each name in names
+    if not _name(name) then return _malformed("Invalid MiniLang declaration name") end if
+  end for
+  return names
+end function
+
+function _memberNames(value, kind)
+  if value is void then return [] end if
+  declarations = _array(value)
+  result = lists.List.new()
+  for each declaration in declarations
+    fields = _fields(declaration)
+    name = fields.get("name")
+    if declaration[1] != kind or not _name(name) then return _malformed("Invalid MiniLang member declaration") end if
+    result.add(name)
+  end for
+  return result.toArray()
+end function
+
+function _attributeNames(value)
+  if value is void then return [] end if
+  attributes = _array(value)
+  result = lists.List.new()
+  for each attribute in attributes
+    entry = _array(attribute)
+    if len(entry) != 3 or not _name(entry[0]) then return _malformed("Invalid MiniLang attribute declaration") end if
+    result.add(entry[0])
+  end for
+  return result.toArray()
+end function
+
+function _collect(value, prefix, moduleId, types, seen)
+  declarations = _array(value)
+  for each declaration in declarations
+    fields = _fields(declaration)
+    kind = declaration[1]
+    if kind != "NamespaceDecl" and kind != "NamespaceDef" and kind != "StructDef" and
+       kind != "InterfaceDef" and kind != "EnumDef" then continue end if
+
+    name = fields.get("name")
+    if not _name(name) then return _malformed("Missing MiniLang declaration name") end if
+    if kind == "NamespaceDecl" then
+      prefix = name + "."
+      continue
+    end if
+
+    qualified = prefix + name
+    if kind == "NamespaceDef" then
+      _collect(fields.get("body"), qualified + ".", moduleId, types, seen)
+      continue
+    end if
+    if seen.has(qualified) then return _malformed("Duplicate MiniLang type " + qualified) end if
+    seen.set(qualified, true)
+
+    typeKind = "enum"
+    base = void
+    interfaces = []
+    abstractType = false
+    if kind == "StructDef" then
+      typeKind = "struct"
+      if fields.get("is_class") == true then typeKind = "class" end if
+      base = fields.get("base")
+      if typeof(base) != "void" and not _name(base) then return _malformed("Invalid MiniLang base type") end if
+      interfaces = _names(fields.get("interfaces"))
+      abstractType = fields.get("is_abstract") == true
+    else if kind == "InterfaceDef" then
+      typeKind = "interface"
+      interfaces = _names(fields.get("bases"))
+    end if
+    types.add(LibraryType(qualified, typeKind, moduleId, base, interfaces, abstractType,
+      _attributeNames(fields.get("attributes")),
+      _memberNames(fields.get("properties"), "PropertyDef"),
+      _memberNames(fields.get("events"), "EventDef")))
+  end for
+end function
+
+function _crc(value)
+  return typeof(value) == "int" and value >= 0 and value <= 0xFFFFFFFF
+end function
+
+/// Read one MiniLang library as data. Pass a target to require its image format.
+function inspectLibrary(path as string, target as string = "")
+  metadata = image.read_module(path, target)
+  if len(metadata) != 7 or metadata[0] != "MiniLang-native-module" or metadata[1] != 1 then
+    return _malformed("Unsupported MiniLang native module envelope")
+  end if
+  id = metadata[3]
+  records = metadata[4]
+  manifest = metadata[6]
+  if not _name(id) or typeof(records) != "array" or len(records) == 0 or len(records) > 10000 or typeof(manifest) != "array" or len(manifest) != 6 then
+    return _malformed("Malformed MiniLang module manifest")
+  end if
+  if not _name(manifest[0]) or not _crc(manifest[1]) or not _crc(manifest[2]) or typeof(manifest[4]) != "array" then
+    return _malformed("Invalid MiniLang module ABI manifest")
+  end if
+
+  types = lists.List.new()
+  seenTypes = maps.HashMap.new()
+  seenRecords = maps.HashMap.new()
+  entryPackage = void
+  for each record in records
+    if typeof(record) != "array" or len(record) != 4 then return _malformed("Malformed MiniLang module package record") end if
+    recordId = record[0]
+    pkg = record[1]
+    if not _name(recordId) or seenRecords.has(recordId) then return _malformed("Invalid or duplicate MiniLang module package") end if
+    if pkg is void then
+      if not str.startsWith(recordId, "f:") or len(recordId) <= 2 then return _malformed("Invalid MiniLang module file identity") end if
+    else if not _name(pkg) or recordId != "p:" + pkg then
+      return _malformed("Invalid MiniLang module package identity")
+    end if
+    seenRecords.set(recordId, true)
+    if recordId == id then entryPackage = pkg end if
+    _collect(record[2], "", recordId, types, seenTypes)
+  end for
+  if not seenRecords.has(id) then return _malformed("Missing MiniLang entry module") end if
+
+  dependencies = lists.List.new()
+  for each dependency in manifest[4]
+    if typeof(dependency) != "array" or len(dependency) != 4 or not _name(dependency[0]) or not _name(dependency[1]) or
+       dependency[0] == "." or dependency[0] == ".." or str.contains(dependency[0], "/") or str.contains(dependency[0], "\\") or
+       not _crc(dependency[2]) or not _crc(dependency[3]) then
+      return _malformed("Invalid MiniLang module dependency")
+    end if
+    dependencies.add(dependency[0])
+  end for
+  return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]], dependencies.toArray(), types.toArray())
+end function
+
+function _filenameLess(left, right)
+  return bytesCompare(bytes(left), bytes(right)) < 0
+end function
+
+/// Inspect the immediate directory, preserving per-file errors in filename order.
+function scan(directory as string)
+#if TARGET_OS == "windows"
+  suffix = ".dll"
+  target = "windows-x64"
+#elif TARGET_OS == "linux"
+  suffix = ".so"
+  target = "linux-x64"
+#else
+  return _malformed("Native library discovery is unavailable on this target")
+#endif
+  names = order.sortBy(fs.listDir(directory), _filenameLess)
+  libraries = lists.List.new()
+  failures = lists.List.new()
+  for each name in names
+    if not str.endsWith(str.toLowerAscii(name), suffix) then continue end if
+    path = fs.joinPath(directory, name)
+    if not fs.isFile(path) then continue end if
+    result = try(inspectLibrary(path, target))
+    if typeof(result) == "error" then
+      failures.add(DiscoveryFailure(path, result))
+    else
+      libraries.add(result)
+    end if
+  end for
+  return DiscoveryResult(libraries.toArray(), failures.toArray())
+end function
