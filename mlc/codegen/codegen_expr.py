@@ -7361,7 +7361,10 @@ class CodegenExpr:
                             a.jmp(l_done)
                             a.mark(l_static)
 
-                        if len(candidates) <= 2:
+                        # Native module type IDs are relocated at attach time.
+                        # Their runtime order need not match the compile-time
+                        # ordering used by the balanced search below.
+                        if len(candidates) <= 2 or self.native_module_mode:
                             for index, (sid, fn_qn) in enumerate(candidates):
                                 last = index == len(candidates) - 1
                                 next_label = (l_fail if last else f"mcall_small_next_{fid}_{index}")
