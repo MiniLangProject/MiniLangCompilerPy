@@ -232,21 +232,17 @@ built after the executable. The host must import the plugin's native
 dependencies when the host is compiled. The loader matches those dependencies
 by module identity and ABI and attaches the plugin to the host's heap.
 
-A plugin for this API has one entry package with a parameterless
-`createPlugin()` function. It uses types supplied by the host's compiled
-native dependencies. For example, with `contract` imported from a DLL or SO:
+A plugin for this API has one entry package. It can provide a parameterless
+`createPlugin()` factory and declare ordinary classes. A host invokes the
+factory with `shared.loadLibrary(pluginPath).create()`. It can instantiate a
+named class with `library.findType("example.plugin.Counter").create()` when
+the class is concrete and its constructor accepts zero arguments.
+`TypeInfo.isInstance(value)` checks the resulting class identity.
+`TypeInfo.invoke0(value, methodName)` invokes a public parameterless method.
 
-```ml
-package example.plugin
-import contract as contract
-
-function createPlugin()
-  return contract.makeCounter()
-end function
-```
-
-A host calls `shared.loadLibrary(pluginPath).create()` to invoke the factory.
-The return value is a normal managed MiniLang value with the host's type
-identity. A successful attachment retains the image until process exit.
-This also preserves the code of callbacks that escape the factory. The
-standalone runtime loader retains its separate shutdown behavior.
+Plugin classes receive runtime type IDs. Their code can call their methods
+inside the plugin. The host can hold the values and inspect their exact type
+through `TypeInfo`. Host-side interface dispatch to plugin-defined classes
+requires dynamic dispatch registration. A successful attachment retains the
+image until process exit, including the code of callbacks that escape
+the factory.

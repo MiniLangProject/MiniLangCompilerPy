@@ -5,6 +5,7 @@ package std.reflect.shared
 import std.reflect.discovery as discovery
 import std.reflect._native_image as native
 import std.reflect.runtime as runtimes
+import std.string as str
 
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
 function _hasImport(key)
@@ -30,9 +31,67 @@ function _verifyDependencies(manifest)
 end function
 #endif
 
-/// Loaded plugin using pre-existing host type identities and the shared heap.
+/// A class declared by a dynamically attached plugin.
+class TypeInfo
+  private descriptor = 0
+  private declaration = void
+
+  function init(address, typeDeclaration)
+    this.descriptor = address
+    this.declaration = typeDeclaration
+  end function
+
+  function name()
+    return this.declaration.name
+  end function
+
+  function isInstance(value)
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if typeof(value) != "struct" then return false end if
+    name = bytes("v:struct:" + this.declaration.name + "\0")
+    id = __ml_native_shared("type", this.descriptor, nativeBytesPtr(name), 0)
+    header = bytes(4)
+    runtimes._copy(header, nativeRawValue(value) + 4, 4)
+    return id == (header[0] | (header[1] << 8) | (header[2] << 16) | (header[3] << 24))
+#else
+    return false
+#endif
+  end function
+
+  /// Use the plugin's method table to invoke a public parameterless method.
+  function invoke0(receiver, methodName as string)
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if not this.isInstance(receiver) then
+      return error(1662, "Receiver has a different plugin class")
+    end if
+    if methodName == "" or str.contains(methodName, "\0") or str.contains(methodName, ":") or str.contains(methodName, "$") then
+      return error(1662, "Invalid plugin method name")
+    end if
+    name = bytes("s:method:" + methodName + ":0\0")
+    return __ml_native_shared("method", this.descriptor, nativeBytesPtr(name), receiver)
+#else
+    return error(1662, "Shared native plugin loading is unavailable on this target")
+#endif
+  end function
+
+  /// Construct a concrete class whose declared constructor accepts no arguments.
+  function create()
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if this.declaration.isAbstract then
+      return error(1662, "Cannot create an abstract plugin class " + this.declaration.name)
+    end if
+    name = bytes("f:__ml_ctor$" + this.declaration.name + "$0\0")
+    return __ml_native_shared("factory", this.descriptor, nativeBytesPtr(name), 0)
+#else
+    return error(1662, "Shared native plugin loading is unavailable on this target")
+#endif
+  end function
+end class
+
+/// Loaded plugin using the executable's managed heap.
 class SharedLibrary
   private factoryKey = ""
+  private declarations = void
   private descriptor = 0
 
   function init(path as string)
@@ -43,11 +102,16 @@ class SharedLibrary
     target = "linux-x64"
 #endif
     manifest = discovery.inspectLibrary(path, target)
-    if manifest.sharedFactory is void then
-      return error(1662, "Shared plugin must declare createPlugin() in its entry package")
+    if manifest.packageName is void or manifest.sourceModuleCount != 1 then
+      return error(1662, "Shared plugin must use a single entry package")
     end if
-    if manifest.sourceModuleCount != 1 or len(manifest.types) != 0 then
-      return error(1662, "Shared plugin may only use types supplied by compiled host dependencies")
+    for each declaration in manifest.types
+      if declaration.kind != "class" or declaration.isBinary then
+        return error(1662, "Shared plugin declarations require ordinary classes " + declaration.name)
+      end if
+    end for
+    if manifest.sharedFactory is void and len(manifest.types) == 0 then
+      return error(1662, "Shared plugin must declare a class or createPlugin()")
     end if
     _verifyDependencies(manifest)
     runtimes._claim(manifest.moduleId)
@@ -64,7 +128,8 @@ class SharedLibrary
         // Binding publishes roots into the host. The open OS reference is
         // permanent even on initializer failure, as with a compiled import.
         __ml_native_shared("initialize", address, 0, 0)
-        this.factoryKey = "f:" + manifest.sharedFactory
+        if manifest.sharedFactory is not void then this.factoryKey = "f:" + manifest.sharedFactory end if
+        this.declarations = manifest.types
         this.descriptor = address
         return
       end if
@@ -79,9 +144,17 @@ class SharedLibrary
 #endif
   end function
 
+  function findType(qualifiedName as string)
+    for each declaration in this.declarations
+      if declaration.name == qualifiedName then return TypeInfo(this.descriptor, declaration) end if
+    end for
+    return error(1662, "Plugin class not found " + qualifiedName)
+  end function
+
   /// Invoke the parameterless managed entry factory and return its host value.
   function create()
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if this.factoryKey == "" then return error(1662, "Plugin has no createPlugin() factory") end if
     name = bytes(this.factoryKey + "\0")
     return __ml_native_shared("factory", this.descriptor, nativeBytesPtr(name), 0)
 #else

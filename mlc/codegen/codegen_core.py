@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Optional
 
+from .. import native_semantics
 from ..asm import Asm
 from ..constants import (TAG_INT, TAG_FLOAT, OBJ_STRING, OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BYTES, OBJ_FLOAT, ERROR_STRUCT_ID, CALLSTAT_STRUCT_ID, WIDEBUF_SIZE, INBUF_SIZE, )
 from ..context import BreakableCtx
@@ -1437,7 +1438,7 @@ class CodegenCore:
         for j, (sid, fidx) in enumerate(pairs):
             l_hit = f"{tag}_hit_{lid}_{j}"
             hit_labels.append((l_hit, fidx))
-            a.cmp_r32_imm(struct_id_reg, sid)
+            native_semantics.type_cmp(self, struct_id_reg, "struct", sid)
             a.jcc('e', l_hit)
 
         a.jmp(fail_label)

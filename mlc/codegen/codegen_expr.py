@@ -9046,7 +9046,7 @@ class CodegenExpr:
 
             if callee_name == '__ml_native_shared':
                 operation = self._opt_try_const_value(e.args[0]) if e.args else None
-                if len(e.args) != 4 or operation not in ('dependency', 'bind', 'initialize', 'factory'):
+                if len(e.args) != 4 or operation not in ('dependency', 'bind', 'initialize', 'factory', 'type', 'method'):
                     raise self.error("__ml_native_shared requires a literal operation and three operands", e)
                 if self.heap_config.get('library_mode') or not getattr(self, 'native_imports', None):
                     self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Shared plugin loading requires a host with compiled native imports")
@@ -9061,7 +9061,8 @@ class CodegenExpr:
                 lid = self.new_label_id()
                 invalid = f'native_shared_invalid_{lid}'
                 finished = f'native_shared_done_{lid}'
-                for index, reg in enumerate(('rcx', 'rdx', 'r9')):
+                registers = ('rcx', 'rdx') if operation == 'method' else ('rcx', 'rdx', 'r9')
+                for index, reg in enumerate(registers):
                     a.mov_r64_membase_disp(reg, 'rsp', offset + index * 8)
                     a.mov_r64_r64('r11', reg)
                     a.and_r64_imm('r11', 7)
@@ -9088,8 +9089,15 @@ class CodegenExpr:
                     a.call('ml_native_lookup_symbol')
                     a.test_r64_r64('rax', 'rax')
                     a.jcc('e', invalid)
-                    a.mov_r64_imm64('r10', enc_void())
-                    a.call_rax()
+                    if operation == 'type':
+                        a.mov_r64_membase_disp('rax', 'rax', 0)
+                        a.shl_rax_imm8(3)
+                        a.or_rax_imm8(TAG_INT)
+                    else:
+                        if operation == 'method':
+                            a.mov_r64_membase_disp('rcx', 'rsp', offset + 16)
+                        a.mov_r64_imm64('r10', enc_void())
+                        a.call_rax()
                 a.jmp(finished)
                 a.mark(invalid)
                 self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Invalid shared native plugin operation or missing entry point")

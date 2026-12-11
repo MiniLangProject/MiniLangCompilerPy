@@ -31,11 +31,13 @@ def exercise(compiler, provider, target, folder):
     host = build("host", folder)
     runner = runtime(target, host)
 
-    def invoke(path, mode):
-        argument = str(path)
-        if len(runner) > 1:
-            argument = "Z:" + argument.replace("/", "\\")
-        return checked(runner + [argument, mode], f"shared plugin {mode}", cwd=folder).strip()
+    def target_path(path):
+        value = str(path)
+        return "Z:" + value.replace("/", "\\") if len(runner) > 1 else value
+
+    def invoke(path, mode, *extra_paths):
+        args = [target_path(path), mode, *(target_path(p) for p in extra_paths)]
+        return checked(runner + args, f"shared plugin {mode}", cwd=folder).strip()
 
     if runner:
         missing = invoke(folder / f"plugin.{extension}", "missing")
@@ -44,6 +46,11 @@ def exercise(compiler, provider, target, folder):
     plugin = build("plugin", folder, True)
     if runner:
         assert invoke(plugin, "success") == b"shared managed plugin OK"
+
+    class_plugin = build("class_plugin", folder, True)
+    second_plugin = build("second_plugin", folder, True)
+    if runner:
+        assert invoke(class_plugin, "classes", second_plugin) == b"plugin classes OK"
 
     mismatch = folder / "mismatch"
     mismatch.mkdir()
@@ -56,10 +63,10 @@ def exercise(compiler, provider, target, folder):
     unknown = folder / "unknown"
     unknown.mkdir()
     (unknown / f"contract.{extension}").write_bytes((folder / f"contract.{extension}").read_bytes())
-    wrong = build("plugin", unknown, True, "\nclass NewType\nend class\n")
+    wrong = build("plugin", unknown, True, "\nenum Unsupported\n  Member\nend enum\n")
     if runner:
         rejected = invoke(wrong, "unknown type")
-        assert rejected.startswith(b"Shared plugin may only use types"), rejected
+        assert rejected.startswith(b"Shared plugin declarations require ordinary classes"), rejected
     print(f"[OK] {provider.name} -> {compiler.name} {target} shared plugin "
           f"({'executed' if runner else 'built'})")
 

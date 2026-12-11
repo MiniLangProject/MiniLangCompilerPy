@@ -180,7 +180,11 @@ def finalize_module(cg):
         inputs.append(['t:' + kind + ':' + name, label, False])
     inputs.sort(key=lambda item: item[0])
     _add_table(cg, 'ml_native_inputs', inputs)
-    _add_table(cg, 'ml_native_outputs', symbol_records(cg))
+    outputs = symbol_records(cg)
+    for label, (kind, name, _) in sorted(cg.native_type_slots.items()):
+        key = 'v:' + kind + ':' + name
+        outputs.append([key, label, False])
+    _add_table(cg, 'ml_native_outputs', sorted(outputs, key=lambda row: row[0]))
     roots = list(dict.fromkeys(cg.global_slots))
     if 'ml_library_init_error' not in roots:
         roots.append('ml_library_init_error')
@@ -324,6 +328,7 @@ def emit_host_helpers(cg):
 
     dynamic = 'ml_dynamic_managed_seen' in cg.data.labels
     if dynamic:
+        _ensure_data(cg, 'ml_native_next_dynamic_type', 0x40000000)
         a.mark('ml_native_bind_dynamic_descriptor')
         a.mov_r64_imm64('r11', 1)
         a.jmp('ml_native_bind_entry')
@@ -334,9 +339,11 @@ def emit_host_helpers(cg):
     saved = ('rbx', 'rbp', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15')
     for register in saved:
         a.push_reg(register)
-    a.sub_rsp_imm8(40)
+    frame = 56 if dynamic else 40
+    a.sub_rsp_imm8(frame)
     if dynamic:
         a.mov_membase_disp_r64('rsp', 32, 'r11')
+        a.mov_membase_disp_imm32('rsp', 40, 0, qword=True)
     a.mov_r64_r64('r12', 'rcx')
     a.mov_r64_r64('r13', 'rdx')
     a.mov_r64_r64('r14', 'r8')
@@ -377,6 +384,9 @@ def emit_host_helpers(cg):
     a.jcc('ne', 'ml_native_bind_bad_state')
     a.xor_r32_r32('ebx', 'ebx')
     a.mark('ml_native_bind_pass')
+    if dynamic:
+        a.mov_rax_rip_qword('ml_native_next_dynamic_type')
+        a.mov_r64_r64('rbp', 'rax')
     a.mov_r64_membase_disp('rdi', 'r12', 40)
     a.mark('ml_native_bind_input')
     a.mov_r64_membase_disp('rdx', 'rdi', 0)
@@ -385,6 +395,15 @@ def emit_host_helpers(cg):
     a.mov_r64_membase_disp('r10', 'rdi', 8)
     a.test_r64_r64('r10', 'r10')
     a.jcc('e', 'ml_native_bind_bad_abi')
+    if dynamic:
+        a.mov_r64_membase_disp('r11', 'rsp', 40)
+        a.test_r64_r64('r11', 'r11')
+        a.jcc('e', 'ml_native_bind_lookup_input')
+        # A late module's semantic bridges know its local classes.
+        a.movzx_r32_membase_disp('eax', 'rdx', 0)
+        a.cmp_r32_imm('eax', ord('s'))
+        a.jcc('e', 'ml_native_bind_next')
+        a.mark('ml_native_bind_lookup_input')
     a.mov_r64_r64('rcx', 'r13')
     a.call(LOOKUP_LABEL)
     a.test_r64_r64('rax', 'rax')
@@ -399,11 +418,21 @@ def emit_host_helpers(cg):
         a.mov_r64_membase_disp('r11', 'rsp', 32)
         a.test_r64_r64('r11', 'r11')
         a.jcc('e', 'ml_native_bind_missing')
-        # A dynamically attached module keeps its private initializer state
-        # and semantic helpers. Required host data and type IDs still bind.
-        for category in ('i', 's'):
+        # Local initializer state and constructor objects keep their defaults.
+        for category in ('i', 'o', 's'):
             a.cmp_r32_imm('eax', ord(category))
             a.jcc('e', 'ml_native_bind_next')
+        a.cmp_r32_imm('eax', ord('t'))
+        a.jcc('ne', 'ml_native_bind_missing')
+        a.movzx_r32_membase_disp('ecx', 'r10', 2)
+        a.cmp_r32_imm('ecx', ord('s'))
+        a.jcc('ne', 'ml_native_bind_missing')
+        # Reserve IDs on validation and write slots only on the second pass.
+        a.cmp_r64_imm('rbp', 0x60000000)
+        a.jcc('ae', 'ml_native_bind_missing')
+        a.mov_r64_r64('rax', 'rbp')
+        a.inc_r64('rbp')
+        a.jmp('ml_native_bind_found')
     a.jmp('ml_native_bind_missing')
     a.mark('ml_native_bind_found')
     a.test_r64_r64('rbx', 'rbx')
@@ -416,9 +445,18 @@ def emit_host_helpers(cg):
     a.mark('ml_native_bind_pass_done')
     a.test_r64_r64('rbx', 'rbx')
     a.jcc('ne', 'ml_native_bind_publish')
+    if dynamic:
+        a.mov_rax_rip_qword('ml_native_next_dynamic_type')
+        a.cmp_r64_r64('rbp', 'rax')
+        a.jcc('e', 'ml_native_bind_second_pass')
+        a.mov_membase_disp_imm32('rsp', 40, 1, qword=True)
+        a.mark('ml_native_bind_second_pass')
     a.mov_r64_imm64('rbx', 1)
     a.jmp('ml_native_bind_pass')
     a.mark('ml_native_bind_publish')
+    if dynamic:
+        a.mov_r64_r64('rax', 'rbp')
+        a.mov_rip_qword_rax('ml_native_next_dynamic_type')
     a.mov_r64_membase_disp('r10', 'r12', 72)
     a.mov_membase_disp_r64('r10', 0, 'r13')
     a.mov_r64_membase_disp('rdx', 'r12', 56)
@@ -437,7 +475,7 @@ def emit_host_helpers(cg):
     a.mark('ml_native_bind_missing')
     _error(cg, 'ml_native_missing_text', 'Native MiniLang module requires a symbol absent from the host runtime')
     a.mark('ml_native_bind_return')
-    a.add_rsp_imm8(40)
+    a.add_rsp_imm8(frame)
     for register in reversed(saved):
         a.pop_reg(register)
     a.ret()

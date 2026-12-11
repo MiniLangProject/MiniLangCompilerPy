@@ -30,13 +30,14 @@ def function_name(key: str) -> str:
     return PREFIX + encoded_key(key)
 
 
-def active(cg) -> bool:
+def active(cg, *, type_slot_only=False) -> bool:
     """Report whether current module code must use host-bound semantic bridges."""
     enabled = bool(getattr(cg, "native_module_mode", False)
                    or (getattr(cg, "heap_config", {}) or {}).get("native_module_mode"))
     name = str(getattr(cg, "_current_fn_qname", "") or "")
     return (enabled and not getattr(cg, "native_semantic_host", False)
-            and not name.startswith((PREFIX, "__ml_lib_")))
+            and not name.startswith("__ml_lib_")
+            and (type_slot_only or not name.startswith(PREFIX)))
 
 
 def _identifier(name: str, *, qualified: bool = False) -> bool:
@@ -229,7 +230,7 @@ def _type_name(cg, kind: str, local_id: int) -> str:
 
 def type_slot(cg, kind: str, local_id: int, qname: str = "") -> str:
     """Allocate a relocatable type ID slot, or return an empty name for fixed IDs."""
-    if not active(cg) or kind == "struct" and int(local_id) == ERROR_STRUCT_ID:
+    if not active(cg, type_slot_only=True) or kind == "struct" and int(local_id) == ERROR_STRUCT_ID:
         return ""
     qname = qname or _type_name(cg, kind, local_id)
     if not qname:

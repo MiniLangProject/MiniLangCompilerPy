@@ -18,6 +18,7 @@ struct LibraryType
   baseName as string?
   declaredInterfaces as array
   isAbstract as bool
+  isBinary as bool
   attributeNames as array
   propertyNames as array
   eventNames as array
@@ -156,6 +157,7 @@ function _collect(value, prefix, moduleId, types, seen, functions, factories, en
     base = void
     interfaces = []
     abstractType = false
+    binaryType = false
     if kind == "StructDef" then
       typeKind = "struct"
       if fields.get("is_class") == true then typeKind = "class" end if
@@ -163,11 +165,12 @@ function _collect(value, prefix, moduleId, types, seen, functions, factories, en
       if typeof(base) != "void" and not _name(base) then return _malformed("Invalid MiniLang base type") end if
       interfaces = _names(fields.get("interfaces"))
       abstractType = fields.get("is_abstract") == true
+      binaryType = fields.get("is_binary") == true
     else if kind == "InterfaceDef" then
       typeKind = "interface"
       interfaces = _names(fields.get("bases"))
     end if
-    types.add(LibraryType(qualified, typeKind, moduleId, base, interfaces, abstractType,
+    types.add(LibraryType(qualified, typeKind, moduleId, base, interfaces, abstractType, binaryType,
       _attributeNames(fields.get("attributes")),
       _memberNames(fields.get("properties"), "PropertyDef"),
       _memberNames(fields.get("events"), "EventDef")))
