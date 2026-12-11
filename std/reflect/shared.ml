@@ -17,6 +17,17 @@ function synchronized _bind(descriptor, fingerprint)
   return __ml_native_shared("bind", descriptor, fingerprint[0], fingerprint[1])
 end function
 
+function _verifyTypeSlots(address, manifest)
+  for each declaration in manifest.types
+    if declaration.isAbstract then continue end if
+    name = bytes("v:struct:" + declaration.name + "\0")
+    slot = try(__ml_native_shared("type", address, nativeBytesPtr(name), 0))
+    if typeof(slot) == "error" then
+      return error(1662, "Plugin class requires relocatable type metadata " + declaration.name)
+    end if
+  end for
+end function
+
 function _verifyDependencies(manifest)
   if _hasImport("n:" + manifest.moduleId) then
     return error(1662, "Plugin identity is already compiled into the host " + manifest.moduleId)
@@ -47,7 +58,7 @@ class TypeInfo
 
   function isInstance(value)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
-    if typeof(value) != "struct" then return false end if
+    if this.declaration.isAbstract or typeof(value) != "struct" then return false end if
     name = bytes("v:struct:" + this.declaration.name + "\0")
     id = __ml_native_shared("type", this.descriptor, nativeBytesPtr(name), 0)
     header = bytes(4)
@@ -123,7 +134,8 @@ class SharedLibrary
     verify = function(address) => runtimes._checkDescriptor(address, manifest)
     address = try(image.withSymbol(manifest.descriptorExport, verify))
     if typeof(address) != "error" then
-      bound = try(_bind(address, manifest.abiFingerprint))
+      bound = try(_verifyTypeSlots(address, manifest))
+      if typeof(bound) != "error" then bound = try(_bind(address, manifest.abiFingerprint)) end if
       if typeof(bound) != "error" then
         // Binding publishes roots into the host. The open OS reference is
         // permanent even on initializer failure, as with a compiled import.
