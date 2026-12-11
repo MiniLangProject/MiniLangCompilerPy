@@ -33,7 +33,14 @@ struct LibraryManifest
   runtimeFlags as int
   integerFunctions as array
   dependencies as array
+  dependencyRequirements as array
   types as array
+end struct
+
+struct LibraryDependency
+  fileName as string
+  moduleId as string
+  abiFingerprint as array
 end struct
 
 struct DiscoveryResult
@@ -221,6 +228,7 @@ function inspectLibrary(path as string, target as string = "")
   if not seenRecords.has(id) then return _malformed("Missing MiniLang entry module") end if
 
   dependencies = lists.List.new()
+  requirements = lists.List.new()
   for each dependency in manifest[4]
     if typeof(dependency) != "array" or len(dependency) != 4 or not _name(dependency[0]) or not _name(dependency[1]) or
        dependency[0] == "." or dependency[0] == ".." or str.contains(dependency[0], "/") or str.contains(dependency[0], "\\") or
@@ -228,9 +236,10 @@ function inspectLibrary(path as string, target as string = "")
       return _malformed("Invalid MiniLang module dependency")
     end if
     dependencies.add(dependency[0])
+    requirements.add(LibraryDependency(dependency[0], dependency[1], [dependency[2], dependency[3]]))
   end for
   return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]],
-    manifest[0], manifest[3], functions.toArray(), dependencies.toArray(), types.toArray())
+    manifest[0], manifest[3], functions.toArray(), dependencies.toArray(), requirements.toArray(), types.toArray())
 end function
 
 function _filenameLess(left, right)

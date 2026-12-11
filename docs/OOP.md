@@ -201,3 +201,26 @@ leaves the handle available for a later close attempt.
 
 Type declarations returned by `types()` are metadata. Creating a managed
 class in the host requires that the type be part of the compiled program.
+
+## Checking a plugin deployment
+
+`std.reflect.deployment.planLibrary(path, searchDirectories)` inspects an
+entry DLL or SO and its transitive MiniLang dependencies. It checks the
+recorded module identities, ABI fingerprints, target and runtime flags and
+returns the manifests in dependency-first order. A sibling file takes
+precedence over the explicitly supplied directories. Use consistently
+qualified paths when passing directories and entry files.
+
+```ml
+import std.reflect.deployment as deployment
+
+function checkPlugin(pluginPath, bundleDirectory)
+  order = deployment.planLibrary(pluginPath, [bundleDirectory])
+  for each module in order
+    print module.path
+  end for
+end function
+```
+
+The plan is suitable for diagnostics before binding a plugin. It reads files
+as data, with no module initialization.
