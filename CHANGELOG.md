@@ -2,6 +2,16 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.26 - 2026-12-11
+
+- Discover, validate and load native plugins built after their host.
+- Construct dynamic classes and dispatch inherited interface methods through
+  the host runtime. Read and write plugin properties using ordinary member syntax.
+- Close deferred plugins before attachment and close loader handles after
+  attachment while issued objects and callbacks remain valid.
+- Add typed auto-properties, events and function attributes to Classic and
+  Modern, including native declaration metadata.
+
 ## 1.3.25 - 2026-12-10
 
 - Preserve synthetic native-module file identities in the Python compiler's
