@@ -73,6 +73,10 @@ def tokenize(code: str) -> list[Token]:
             else:
                 raise ParseError("Unterminated string literal", start)
             continue
+        if ch == "@" and i + 1 < size and code[i + 1] == "[":
+            result.append(_token("OP", "@", i, i + 1))
+            i += 1
+            continue
         if ch == "@":
             match = _WORD.match(code, i + 1)
             if match is None:

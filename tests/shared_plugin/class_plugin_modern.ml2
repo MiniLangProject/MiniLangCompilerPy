@@ -1,0 +1,41 @@
+package demo.classes;
+import "contract.so" as contract;
+
+dynamic created = 0;
+
+class DynamicCounter implements contract.ObservableCounter {
+    property int value = 0;
+    event Changed(int value);
+
+    void init() {
+        global created;
+        created = created + 1;
+        this.value = created;
+    }
+
+    @[Plugin.Operation("increment", 10, true)]
+    dynamic increment() {
+        this.value = this.value + 10;
+        this.emit_Changed(this.value);
+        return this.value;
+    }
+
+    dynamic sum(dynamic a, dynamic b, dynamic c, dynamic d, dynamic e,
+                dynamic f, dynamic g, dynamic h, dynamic i) {
+        return this.value + a + b + c + d + e + f + g + h + i;
+    }
+
+    dynamic read() { return this.value; }
+}
+
+abstract class AbstractCounter {}
+
+class RequiredArgument {
+    int value;
+}
+
+@[Plugin.Factory]
+dynamic createPlugin() {
+    dynamic instance = new DynamicCounter();
+    return instance.read();
+}

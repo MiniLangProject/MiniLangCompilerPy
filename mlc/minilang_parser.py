@@ -110,7 +110,7 @@ KEYWORDS = {"print", "if", "then", "else", "end", "while", "loop", "true", "fals
 TOKEN_SPEC = [("COMMENTBLOCK", r"/\*[\s\S]*?\*/"), ("COMMENTDOC", r"///.*"), ("COMMENTLINE", r"//.*"),
               ("NUMBER", r"0[xX][0-9A-Fa-f]+|0[bB][01]+|\d+\.\d+|\d+"), ("STRING", r'"([^"\\]|\\.)*"'),
               ("IDENT", r"[A-Za-z_][A-Za-z0-9_]*"), ("ELLIPSIS", r"\.\.\."), ("SAFEDOT", r"\?\."),
-              ("OP", r"<<=|>>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|=>|\?\?|==|!=|>=|<=|<<|>>|[+\-*/%=<>&|^~>]"),
+              ("OP", r"<<=|>>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|=>|\?\?|==|!=|>=|<=|<<|>>|[+\-*/%=<>&|^~>@]"),
               ("QMARK", r"\?"), ("DOT", r"\."), ("LPAREN", r"\("), ("RPAREN", r"\)"),
               ("LBRACK", r"\["), ("RBRACK", r"\]"), ("COMMA", r","), ("SEMI", r";"),  # include % for modulo
               ("NEWLINE", r"\n"), ("SKIP", r"[ \t]+"), ]
@@ -485,6 +485,7 @@ class FunctionDef(Stmt):
     return_optional: bool = False
     is_async: bool = False
     is_iterator: bool = False
+    attributes: list = field(default_factory=list)
 
 
 @dataclass
@@ -565,6 +566,8 @@ class StructDef(Stmt):
     is_final: bool = False
     field_visibility: List[str] = field(default_factory=list)
     is_binary: bool = False
+    properties: list = field(default_factory=list)
+    events: list = field(default_factory=list)
 
 
 @dataclass
@@ -1290,9 +1293,83 @@ class Parser:
             pass
         return node
 
+    def _function_attributes(self):
+        attributes = []
+        while self.match("OP", "@"):
+            self.expect("LBRACK")
+            name = self.parse_dotted_name()
+            values = []
+            if self.match("LPAREN"):
+                values = self.parse_delimited_list("RPAREN", self._attribute_literal)
+            self.expect("RBRACK")
+            attributes.append([name, values])
+            self.skip_newlines()
+        return attributes
+
+    def _attribute_literal(self):
+        token = self.advance()
+        if token.kind == "STRING":
+            return self._decode_string_token(token)
+        if token.value in ("true", "false"):
+            return token.value == "true"
+        negative = token.value == "-"
+        number = self.advance() if negative else token
+        if number.kind != "NUMBER" or "." in number.value:
+            raise ParseError("Function attribute arguments must be string, integer or boolean literals", token.pos)
+        radix = {"0x": 16, "0b": 2}.get(number.value[:2].lower(), 10)
+        value = int(number.value, radix)
+        if negative:
+            value = -value
+        if not -(1 << 60) <= value < (1 << 60):
+            raise ParseError("Function attribute integer is out of range", token.pos)
+        return value
+
+    def _event_members(self, name, parameters, pos):
+        """Generate typed event methods over a private copy-on-write handler list."""
+        params, types, optional, defaults, variadic = parameters
+        if variadic >= 0 or any(default is not None for default in defaults):
+            raise ParseError("Event parameters cannot be variadic or have defaults", pos)
+        slot = "__ml_event_" + name
+        handler = Var("handler")
+        item = "_ml_subscriber"
+        while item in params:
+            item += "_"
+        handlers = Member(Var("this"), slot)
+        equal = Bin(Var(item), "==", handler)
+        add = [
+            ForEach(item, handlers, [If(equal, [Return(None)], [], [])]),
+            SetMember(Var("this"), slot, Bin(handlers, "+", ArrayLit([handler]))),
+        ]
+        kept = Var("kept")
+        remove = [
+            Assign("kept", ArrayLit([])),
+            ForEach(item, handlers, [If(Bin(Var(item), "!=", handler),
+                [Assign("kept", Bin(kept, "+", ArrayLit([Var(item)])))], [], [])]),
+            SetMember(Var("this"), slot, kept),
+        ]
+        emit = [ForEach(item, handlers, [ExprStmt(Call(Var(item), [Var(param) for param in params]))])]
+        methods = [
+            FunctionDef("subscribe_" + name, ["handler"], add, is_synchronized=True,
+                        param_types=["function"], param_optional=[False], param_defaults=[None]),
+            FunctionDef("unsubscribe_" + name, ["handler"], remove, is_synchronized=True,
+                        param_types=["function"], param_optional=[False], param_defaults=[None]),
+            FunctionDef("emit_" + name, params, emit, param_types=types,
+                        param_optional=optional, param_defaults=defaults),
+        ]
+        methods[-1].visibility = "private"
+        return slot, [self._apply_function_contracts(self._attach_pos(method, pos)) for method in methods]
+
     def parse_stmt(self) -> Stmt:
         start_pos = self.peek().pos
         t = self.peek()
+
+        if t.kind == "OP" and t.value == "@":
+            attributes = self._function_attributes()
+            node = self.parse_stmt()
+            if not isinstance(node, FunctionDef):
+                raise ParseError("Attributes require a function declaration", start_pos)
+            node.attributes = attributes
+            return node
 
         if t.kind == "IDENT" and t.value == "asm" and self.peek2().value in ("x64", "unsafe"):
             return self._attach_pos(ExprStmt(self.parse_asm_expr()), start_pos)
@@ -1584,6 +1661,7 @@ class Parser:
                 self.skip_stmt_seps()
                 if self.is_end_of("interface"):
                     break
+                attributes = self._function_attributes()
                 self.expect("KW", "function")
                 mpos = self.peek().pos
                 mname = self.expect("IDENT").value
@@ -1598,7 +1676,7 @@ class Parser:
                     rty, ropt = self.parse_type_ref()
                 methods.append(self._attach_pos(FunctionDef(mname, params, [], param_types=ptypes,
                                                              param_optional=poptional, variadic_index=variadic,
-                                                             return_type=rty, return_optional=ropt), mpos))
+                                                             return_type=rty, return_optional=ropt, attributes=attributes), mpos))
                 self.expect_block_nl()
             self.expect_end_of("interface")
             return self._attach_pos(InterfaceDef(name, methods, bases), start_pos)
@@ -1648,6 +1726,7 @@ class Parser:
             field_defaults: List[Optional[Expr]] = []
             field_visibility: List[str] = []
             methods: List[FunctionDef] = []
+            properties, events = [], []
 
             while not self.is_end_of(end_kind):
                 # allow blank lines / semicolons inside the block
@@ -1657,11 +1736,36 @@ class Parser:
                 if self.peek().kind == "EOF":
                     raise ParseError(f"{end_kind} ended unexpectedly (missing 'end {end_kind}'?) (block started at {self._fmt_pos(start_pos)})", self.peek().pos)
 
+                attributes = self._function_attributes()
                 visibility = "public"
                 if self.peek().kind == "KW" and self.peek().value in ("private", "protected", "public"):
                     visibility = self.advance().value
                     if not is_class:
                         raise ParseError("Visibility modifiers require a class", self.peek().pos)
+
+                special = self.peek().value if self.peek2().kind == "IDENT" else ""
+                if special == "event":
+                    epos = self.advance().pos
+                    if not is_class or is_binary or attributes or visibility != "public":
+                        raise ParseError("Events require an ordinary class and public declaration", epos)
+                    event = self.expect("IDENT").value
+                    self.expect("LPAREN")
+                    slot, generated = self._event_members(event, self.parse_parameters(), epos)
+                    self.expect_block_nl()
+                    fields.append(slot)
+                    field_types.append(None)
+                    field_optional.append(False)
+                    field_defaults.append(ArrayLit([]))
+                    field_visibility.append("private")
+                    methods.extend(generated)
+                    events.append(event)
+                    continue
+                property_member = special == "property"
+                if property_member:
+                    if not is_class or is_binary:
+                        raise ParseError("Properties require an ordinary class", self.peek().pos)
+                    self.advance()
+                    properties.append(self.peek().value)
 
                 # Statically dispatched operator overload.  The owning value is
                 # always the first explicit operand; no implicit `this` exists.
@@ -1722,7 +1826,7 @@ class Parser:
                         op_name, op_params, op_body, is_static=True, is_inline=op_inline,
                         param_types=op_types, param_optional=op_optional,
                         param_defaults=op_defaults, variadic_index=-1,
-                        return_type=op_return_type, return_optional=False), op_start)
+                        return_type=op_return_type, return_optional=False, attributes=attributes), op_start)
                     methods.append(self._apply_function_contracts(operator_fn))
                     continue
 
@@ -1796,7 +1900,8 @@ class Parser:
                                                            param_types=m_types, param_optional=m_optional,
                                                            param_defaults=m_defaults, variadic_index=m_variadic,
                                                            return_type=m_return_type,
-                                                           return_optional=m_return_optional), m_start)
+                                                           return_optional=m_return_optional,
+                                                           attributes=attributes), m_start)
                     setattr(method, "is_override", is_override)
                     setattr(method, "is_abstract", is_abstract_method)
                     setattr(method, "is_final", is_final_method)
@@ -1804,6 +1909,8 @@ class Parser:
                     methods.append(self._apply_function_contracts(method))
                     continue
 
+                if attributes:
+                    raise ParseError("Attributes require a function declaration", self.peek().pos)
                 # field (allow comma-separated lists + trailing commas)
                 fields.append(self.expect("IDENT").value)
                 field_visibility.append(visibility)
@@ -1819,7 +1926,7 @@ class Parser:
                 field_types.append(fty)
                 field_optional.append(fopt)
                 field_defaults.append(fdefault)
-                while self.match("COMMA"):
+                while not property_member and self.match("COMMA"):
                     # If we see a newline after a comma, continue the field list only if the
                     # next non-newline token is an identifier; otherwise treat it as a trailing comma.
                     if self.peek().kind == "NL":
@@ -1850,7 +1957,7 @@ class Parser:
                 name, fields, methods, field_types, field_optional, interfaces,
                 field_defaults=field_defaults, base=base, is_class=is_class,
                 is_abstract=class_modifier == "abstract", is_final=class_modifier == "final", is_binary=is_binary,
-                field_visibility=field_visibility), start_pos)
+                field_visibility=field_visibility, properties=properties, events=events), start_pos)
 
         # enum
         if t.kind == "KW" and t.value == "enum":
@@ -3567,7 +3674,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]
 
 
 def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> None:
-    global LANGUAGE_INTERFACE_NAMES
+    global LANGUAGE_INTERFACE_NAMES, LANGUAGE_INTERFACE_METHODS
     interfaces: dict[str, InterfaceDef] = {}
     structs: List[tuple[str, StructDef]] = []
 
@@ -3577,6 +3684,9 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str,
         elif isinstance(st, StructDef):
             structs.append((qname, st))
     LANGUAGE_INTERFACE_NAMES = set(interfaces)
+    LANGUAGE_INTERFACE_METHODS = {
+        (method.name, len(method.params)) for interface in interfaces.values() for method in interface.methods
+    }
 
     def signature_matches(requirement: FunctionDef, actual: FunctionDef) -> bool:
         """Compare the callable contract exposed by an interface method."""

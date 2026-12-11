@@ -44,12 +44,17 @@ end function
 
 /// A class declared by a dynamically attached plugin.
 class TypeInfo
-  private descriptor = 0
+  private attach = void
   private declaration = void
 
-  function init(address, typeDeclaration)
-    this.descriptor = address
+  function init(attach, typeDeclaration)
+    this.attach = attach
     this.declaration = typeDeclaration
+  end function
+
+  private function _address()
+    attach = this.attach
+    return attach()
   end function
 
   function name()
@@ -59,8 +64,9 @@ class TypeInfo
   function isInstance(value)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if this.declaration.isAbstract or typeof(value) != "struct" then return false end if
+    address = this._address()
     name = bytes("v:struct:" + this.declaration.name + "\0")
-    id = __ml_native_shared("type", this.descriptor, nativeBytesPtr(name), 0)
+    id = __ml_native_shared("type", address, nativeBytesPtr(name), 0)
     header = bytes(4)
     runtimes._copy(header, nativeRawValue(value) + 4, 4)
     return id == (header[0] | (header[1] << 8) | (header[2] << 16) | (header[3] << 24))
@@ -79,7 +85,7 @@ class TypeInfo
       return error(1662, "Invalid plugin method name")
     end if
     name = bytes("s:method:" + methodName + ":0\0")
-    return __ml_native_shared("method", this.descriptor, nativeBytesPtr(name), receiver)
+    return __ml_native_shared("method", this._address(), nativeBytesPtr(name), receiver)
 #else
     return error(1662, "Shared native plugin loading is unavailable on this target")
 #endif
@@ -92,7 +98,7 @@ class TypeInfo
       return error(1662, "Cannot create an abstract plugin class " + this.declaration.name)
     end if
     name = bytes("f:__ml_ctor$" + this.declaration.name + "$0\0")
-    return __ml_native_shared("factory", this.descriptor, nativeBytesPtr(name), 0)
+    return __ml_native_shared("factory", this._address(), nativeBytesPtr(name), 0)
 #else
     return error(1662, "Shared native plugin loading is unavailable on this target")
 #endif
@@ -104,8 +110,12 @@ class SharedLibrary
   private factoryKey = ""
   private declarations = void
   private descriptor = 0
+  private module = void
+  private image = void
+  private phase = "opening"
+  private attachFailure = void
 
-  function init(path as string)
+  function init(path as string, deferred as bool = false)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
 #if TARGET_OS == "windows"
     target = "windows-x64"
@@ -137,18 +147,24 @@ class SharedLibrary
     verify = function(address) => runtimes._checkDescriptor(address, manifest)
     address = try(image.withSymbol(manifest.descriptorExport, verify))
     if typeof(address) != "error" then
-      bound = try(_verifyTypeSlots(address, manifest))
-      if typeof(bound) != "error" then bound = try(_bind(address, manifest.abiFingerprint)) end if
-      if typeof(bound) != "error" then
-        // Binding publishes roots into the host. The open OS reference is
-        // permanent even on initializer failure, as with a compiled import.
-        __ml_native_shared("initialize", address, 0, 0)
+      verified = try(_verifyTypeSlots(address, manifest))
+      if typeof(verified) != "error" then
         if manifest.sharedFactory is not void then this.factoryKey = "f:" + manifest.sharedFactory end if
         this.declarations = manifest.types
+        this.module = manifest
+        this.image = image
         this.descriptor = address
+        this.phase = "open"
+        if not deferred then
+          attached = try(this._attachedAddress())
+          if typeof(attached) == "error" then
+            this.close()
+            return attached
+          end if
+        end if
         return
       end if
-      address = bound
+      address = verified
     end if
     closed = try(image.close())
     if typeof(closed) == "error" then return closed end if
@@ -159,9 +175,83 @@ class SharedLibrary
 #endif
   end function
 
-  function findType(qualifiedName as string)
+  private function synchronized beginAttach()
+    if this.phase == "ready" then return false end if
+    if this.phase == "failed" then return this.attachFailure end if
+    if this.phase != "open" then return error(1662, "Shared plugin is closed or busy") end if
+    this.phase = "attaching"
+    return true
+  end function
+
+  private function synchronized finishAttach(result, pinned)
+    if typeof(result) == "error" then
+      if pinned then
+        this.attachFailure = result
+        this.phase = "failed"
+      else
+        this.phase = "open"
+      end if
+      return result
+    end if
+    this.phase = "ready"
+  end function
+
+  /// Internal entry gate for a factory or a TypeInfo handle. Binding pins the
+  /// process image before any managed plugin instructions run.
+  private function _attachedAddress()
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if this.beginAttach() then
+      bound = try(_bind(this.descriptor, this.module.abiFingerprint))
+      if typeof(bound) == "error" then return this.finishAttach(bound, false) end if
+      result = try(__ml_native_shared("initialize", this.descriptor, 0, 0))
+      this.finishAttach(result, true)
+    end if
+    return this.descriptor
+#else
+    return error(1662, "Shared native plugin loading is unavailable on this target")
+#endif
+  end function
+
+  private function synchronized beginClose()
+    if this.phase == "closed" then return false end if
+    if this.phase == "attaching" or this.phase == "closing" then
+      return error(1662, "Shared plugin is busy")
+    end if
+    if this.phase == "ready" or this.phase == "failed" then
+      // Code, static literals or callbacks may still be reachable on the shared heap.
+      this.phase = "closed"
+      return false
+    end if
+    this.phase = "closing"
+    return true
+  end function
+
+  private function synchronized finishClose(result)
+    if typeof(result) == "error" then
+      this.phase = "open"
+      return result
+    end if
+    this.phase = "closed"
+    runtimes._release(this.module.moduleId)
+    return true
+  end function
+
+  /// Close the loader handle. Return true when the OS reference is released.
+  /// Objects and callbacks already issued by an attached plugin remain valid.
+  function close()
+    if not this.beginClose() then return false end if
+    return this.finishClose(try(this.image.close()))
+  end function
+
+  function synchronized findType(qualifiedName as string)
+    if this.phase != "open" and this.phase != "ready" then
+      return error(1662, "Shared plugin is closed or busy")
+    end if
     for each declaration in this.declarations
-      if declaration.name == qualifiedName then return TypeInfo(this.descriptor, declaration) end if
+      if declaration.name == qualifiedName then
+        attach = function() => this._attachedAddress()
+        return TypeInfo(attach, declaration)
+      end if
     end for
     return error(1662, "Plugin class not found " + qualifiedName)
   end function
@@ -170,14 +260,17 @@ class SharedLibrary
   function create()
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if this.factoryKey == "" then return error(1662, "Plugin has no createPlugin() factory") end if
+    address = this._attachedAddress()
     name = bytes(this.factoryKey + "\0")
-    return __ml_native_shared("factory", this.descriptor, nativeBytesPtr(name), 0)
+    return __ml_native_shared("factory", address, nativeBytesPtr(name), 0)
 #else
     return error(1662, "Shared native plugin loading is unavailable on this target")
 #endif
   end function
 end class
 
-function loadLibrary(path as string)
-  return SharedLibrary(path)
+/// With deferred=true, inspect the library and keep it eligible for physical
+/// unloading until the first operation that enters the shared runtime.
+function loadLibrary(path as string, deferred as bool = false)
+  return SharedLibrary(path, deferred)
 end function

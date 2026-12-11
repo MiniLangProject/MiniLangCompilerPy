@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from . import codegen_opt
-from .. import native_semantics
+from .. import native_semantics, shared_runtime
 
 import os
 import copy
@@ -5026,7 +5026,22 @@ class CodegenExpr:
                 for sid in accepted_ids:
                     native_semantics.type_cmp(self, 'edx', 'struct', sid)
                     a.jcc('e', l_true)
-                a.jmp(l_false)
+                if shared_runtime.dynamic_dispatch(self):
+                    a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_FIRST)
+                    a.jcc('b', l_false)
+                    a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_LIMIT)
+                    a.jcc('ae', l_false)
+                    receiver_slot = self.alloc_expr_temps(8)
+                    a.mov_membase_disp_r64('rsp', receiver_slot, 'rax')
+                    shared_runtime.emit_dynamic_lookup(self, 's:is:' + ty_q, 'rdx')
+                    a.test_r64_r64('rax', 'rax')
+                    a.jcc('e', l_false)
+                    a.mov_r64_membase_disp('rcx', 'rsp', receiver_slot)
+                    a.mov_r64_imm64('r10', enc_void())
+                    a.call_rax()
+                    a.jmp(l_done)
+                else:
+                    a.jmp(l_false)
 
                 a.mark(l_true)
                 a.mov_rax_imm64(enc_bool(True))
@@ -5036,6 +5051,8 @@ class CodegenExpr:
                 a.mov_rax_imm64(enc_bool(False))
 
                 a.mark(l_done)
+                if shared_runtime.dynamic_dispatch(self):
+                    self.free_expr_temps(8)
                 if neg:
                     a.xor_r64_imm8('rax', 8)
                 return
@@ -5418,6 +5435,28 @@ class CodegenExpr:
                 field = getattr(e, 'field', None)
             field = str(field)
 
+            if shared_runtime.dynamic_dispatch(self):
+                static = f'memb_static_{fid}'
+                missing = f'memb_dynamic_missing_{fid}'
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_FIRST)
+                a.jcc('b', static)
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_LIMIT)
+                a.jcc('ae', static)
+                receiver_slot = self.alloc_expr_temps(8)
+                a.mov_membase_disp_r64('rsp', receiver_slot, 'rax')
+                shared_runtime.emit_dynamic_lookup(self, 's:get:' + field, 'rdx')
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', missing)
+                a.mov_r64_membase_disp('rcx', 'rsp', receiver_slot)
+                a.mov_r64_imm64('r10', enc_void())
+                a.call_rax()
+                self._emit_auto_errprop()
+                a.jmp(l_done)
+                a.mark(missing)
+                a.mov_r64_membase_disp('rax', 'rsp', receiver_slot)
+                a.jmp(l_fail)
+                a.mark(static)
+
             # Dispatch struct_id -> field index (ECX). Jumps to ok/fail.
             self.emit_struct_field_index_dispatch(field, 'edx', 'ecx', l_ok, l_fail, tag=f"memb_{fid}")
 
@@ -5516,6 +5555,8 @@ class CodegenExpr:
             self._emit_auto_errprop()
 
             a.mark(l_done)
+            if shared_runtime.dynamic_dispatch(self):
+                self.free_expr_temps(8)
             return
 
         if isinstance(e, ml.Unary):
@@ -7160,7 +7201,9 @@ class CodegenExpr:
                 if tgt is None:
                     tgt = getattr(callee_expr, 'obj', None)
 
-                if mname and ((getattr(self, 'struct_methods', {}) or {}) or native_semantics.active(self)):
+                dynamic_dispatch = shared_runtime.dynamic_dispatch(self)
+                if mname and ((getattr(self, 'struct_methods', {}) or {})
+                              or native_semantics.active(self) or dynamic_dispatch):
                     args = list(getattr(e, 'args', []) or [])
 
                     # Type flow can prove the concrete receiver for locals that
@@ -7188,7 +7231,7 @@ class CodegenExpr:
                         self._emit_native_semantic_call(f'method:{mname}:{len(args)}', [tgt] + args, e)
                         return
                     polymorphic_known = known_qname in (getattr(self, 'polymorphic_class_names', set()) or set())
-                    if (known_def is not None and not polymorphic_known
+                    if (known_def is not None and not polymorphic_known and not dynamic_dispatch
                             and len(list(getattr(known_def, 'params', []) or [])) == total):
                         inline_used = int((getattr(self, '_inline_emitted_bytes', {}) or {}).get(known_method, 0) or 0)
                         if not self.debug_info and inline_used < self._pgo_inline_budget(known_method) and known_method in (getattr(self, 'inline_functions', {}) or {}):
@@ -7225,7 +7268,8 @@ class CodegenExpr:
                     # Candidates: structs that implement this method with matching arity.
                     candidates = (getattr(self, 'method_candidates', {}) or {}).get((mname, total), [])
 
-                    if candidates:
+                    interface_call = (mname, len(args)) in getattr(ml, 'LANGUAGE_INTERFACE_METHODS', ())
+                    if candidates or (dynamic_dispatch and interface_call):
                         a = self.asm
                         fid = self.new_label_id()
                         l_fail = f"mcall_fail_{fid}"
@@ -7300,6 +7344,22 @@ class CodegenExpr:
                         a.jcc("ne", l_fail)
 
                         a.mov_r32_membase_disp("r10d", "r11", 4)  # struct_id
+
+                        if dynamic_dispatch:
+                            l_static = f'mcall_static_{fid}'
+                            a.cmp_r32_imm('r10d', shared_runtime.DYNAMIC_TYPE_FIRST)
+                            a.jcc('b', l_static)
+                            a.cmp_r32_imm('r10d', shared_runtime.DYNAMIC_TYPE_LIMIT)
+                            a.jcc('ae', l_static)
+                            shared_runtime.emit_dynamic_lookup(self, f's:method:{mname}:{len(args)}', 'r10')
+                            a.test_r64_r64('rax', 'rax')
+                            a.jcc('e', l_fail)
+                            for i, register in enumerate(('rcx', 'rdx', 'r8', 'r9')[:total]):
+                                a.mov_r64_membase_disp(register, 'rsp', base + i * 8)
+                            a.mov_r64_imm64('r10', enc_void())
+                            a.call_rax()
+                            a.jmp(l_done)
+                            a.mark(l_static)
 
                         if len(candidates) <= 2:
                             for index, (sid, fn_qn) in enumerate(candidates):

@@ -390,23 +390,57 @@ class Parser(c.Parser):
                     break
         self.expect("LBRACE")
         fields, field_types, optionals, defaults, visibility, methods = [], [], [], [], [], []
+        properties, events = [], []
         self.skip_stmt_seps()
         while not self.match("RBRACE"):
             start = self.peek().pos
+            attributes = self._function_attributes()
             mods = self._modifiers(_METHOD_MODIFIERS | {"async", "iterator", "lazy"})
             vis = mods & {"public", "protected", "private"}
             if len(vis) > 1:
                 raise ParseError("Conflicting visibility modifiers", start)
             if not is_class and mods & {"public", "protected", "private", "override", "abstract", "final"}:
                 raise ParseError("Visibility/override/abstract/final modifiers require a class", start)
+            if self._word("event") and self.peek2().kind == "IDENT":
+                self.advance()
+                if not is_class or "binary" in modifiers or attributes or mods:
+                    raise ParseError("Events require an ordinary class and public declaration", start)
+                event = self.expect("IDENT").value
+                self.expect("LPAREN")
+                slot, generated = self._event_members(event, self.parse_parameters(), start)
+                self._semi()
+                fields.append(slot)
+                field_types.append(None)
+                optionals.append(False)
+                defaults.append(c.ArrayLit([]))
+                visibility.append("private")
+                methods.extend(generated)
+                events.append(event)
+                continue
+            type_end = self._type_end(self.i + 1) if self._word("property") else None
+            property_member = type_end is not None and self.tokens[type_end].kind == "IDENT"
+            if property_member:
+                if not is_class or "binary" in modifiers:
+                    raise ParseError("Properties require an ordinary class", start)
+                self.advance()
             ty, opt = self._contract()
             if self._take_word("operator"):
-                methods.append(self._operator(name, methods, mods, ty, opt, start))
+                method = self._operator(name, methods, mods, ty, opt, start)
+                method.attributes = attributes
+                methods.append(method)
             else:
                 member = self.expect("IDENT").value
                 if self.peek().kind == "LPAREN":
-                    methods.append(self._function(start, mods, ty, opt, member, owner=name))
+                    if property_member:
+                        raise ParseError("Expected a property initializer or ';'", start)
+                    method = self._function(start, mods, ty, opt, member, owner=name)
+                    method.attributes = attributes
+                    methods.append(method)
                 else:
+                    if attributes:
+                        raise ParseError("Attributes require a function declaration", start)
+                    if property_member:
+                        properties.append(member)
                     if mods - {"public", "protected", "private"}:
                         raise ParseError("Invalid field modifier", start)
                     value = self.parse_expr() if self.match("OP", "=") else None
@@ -421,7 +455,8 @@ class Parser(c.Parser):
             name, fields, methods, field_types, optionals, interfaces,
             field_defaults=defaults, base=base, is_class=is_class,
             is_abstract="abstract" in modifiers, is_final="final" in modifiers,
-            is_binary="binary" in modifiers, field_visibility=visibility), pos)
+            is_binary="binary" in modifiers, field_visibility=visibility,
+            properties=properties, events=events), pos)
 
     def _operator(self, owner, methods, mods, ty, optional, pos):
         if mods - {"public", "inline"}:
@@ -475,9 +510,12 @@ class Parser(c.Parser):
         self.skip_stmt_seps()
         while not self.match("RBRACE"):
             start = self.peek().pos
+            attributes = self._function_attributes()
             ty, opt = self._contract()
             member = self.expect("IDENT").value
-            methods.append(self._function(start, set(), ty, opt, member, interface=True))
+            method = self._function(start, set(), ty, opt, member, interface=True)
+            method.attributes = attributes
+            methods.append(method)
             self.skip_stmt_seps()
         return self._attach_pos(c.InterfaceDef(name, methods, bases), pos)
 
@@ -705,6 +743,14 @@ class Parser(c.Parser):
     def parse_stmt(self):
         token = self.peek()
         pos = token.pos
+        if self.peek().kind == "OP" and self.peek().value == "@":
+            attributes = self._function_attributes()
+            node = self.parse_stmt()
+            if not isinstance(node, c.FunctionDef):
+                raise ParseError("Attributes require a function declaration", pos)
+            node.attributes = attributes
+            return node
+
         if self.match("SEMI"):
             return None
         if self._take_word("package"):

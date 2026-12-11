@@ -112,6 +112,44 @@ recognize such an instance. Cycles and conflicting inherited method signatures
 are compile errors. Interfaces declare contracts; they do not provide default
 method bodies.
 
+## Auto-properties, events and function attributes
+
+An auto-property stores a value per instance. It uses ordinary member reads
+and writes, with the declared type, optionality and visibility checked by
+the compiler and runtime. A property without an initializer follows the
+same constructor rules as a field. Reflection lists it under `propertyNames`.
+
+```ml
+class Counter
+  property value as int = 0
+  event Changed(value as int)
+
+  @[Example.Operation("increment", 1)]
+  function increment()
+    this.value = this.value + 1
+    this.emit_Changed(this.value)
+  end function
+end class
+```
+
+In Modern source, write `property int value = 0;` and
+`event Changed(int value);`. The attribute syntax is the same in both
+dialects. Properties and events are available on ordinary classes.
+
+Subscribe with `counter.subscribe_Changed(handler)` and unsubscribe with
+`counter.unsubscribe_Changed(handler)`. The emitter is private to the
+declaring class. It calls a snapshot of the subscriptions in registration
+order. A callback can change subscriptions during delivery and the changes
+apply to later emissions. Subscribing the same callable twice uses one
+subscription.
+
+Attributes can annotate functions, methods and interface requirements.
+An attribute accepts a qualified name and optional string, integer and
+boolean arguments. Multiple attributes preserve their source order. The
+native library manifest exposes these declarations in
+`attributedFunctions`, with each attribute's name and arguments.
+Reading the manifest does not execute the annotated code.
+
 ## Current limits
 
 Classes have one base class, methods use exact override signatures rather than
@@ -240,9 +278,30 @@ the class is concrete and its constructor accepts zero arguments.
 `TypeInfo.isInstance(value)` checks the resulting class identity.
 `TypeInfo.invoke0(value, methodName)` invokes a public parameterless method.
 
-Plugin classes receive runtime type IDs. Their code can call their methods
-inside the plugin. The host can hold the values and inspect their exact type
-through `TypeInfo`. Host-side interface dispatch to plugin-defined classes
-requires dynamic dispatch registration. A successful attachment retains the
-image until process exit, including the code of callbacks that escape
-the factory.
+Plugin classes receive runtime type IDs. The host can pass plugin instances
+to typed parameters, use `is` with an imported interface and invoke its
+methods using ordinary member-call syntax. Dispatch also recognizes
+inherited interfaces. Rebuild the plugin with a compiler that emits the
+dynamic dispatch table to use this feature.
+
+```ml
+function run(counter as contract.Countable)
+  return counter.increment()
+end function
+
+library = shared.loadLibrary(absolutePluginPath)
+counter = library.findType("example.plugin.Counter").create()
+print run(counter)
+```
+
+`shared.loadLibrary(path, true)` opens the image and defers attachment
+until the first managed operation. Closing during this phase releases the
+OS reference and lets the host load the same module identity again.
+`close()` returns true when it releases that reference. A managed call
+attaches and initializes the library on first use.
+
+After attachment, `close()` closes access through the library and its
+`TypeInfo` handles and returns false. The image stays mapped until process
+exit so existing objects, callbacks, static literals and active code on the
+shared heap remain valid. For libraries using their own runtime,
+`std.reflect.runtime` supports physical unload following managed shutdown.

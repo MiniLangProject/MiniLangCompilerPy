@@ -16,6 +16,11 @@ ROOTS_HEAD = "ml_native_roots_head"
 LOOKUP_LABEL = "ml_native_lookup_symbol"
 BIND_LABEL = "ml_native_bind_descriptor"
 INIT_LABEL = "ml_native_initialize"
+DYNAMIC_TYPE_FIRST = 0x40000000
+DYNAMIC_TYPE_LIMIT = 0x60000000
+DYNAMIC_HEAD = "ml_native_dynamic_head"
+DYNAMIC_RECORD = "ml_native_dynamic_record"
+DYNAMIC_LOOKUP = "ml_native_lookup_dynamic"
 
 _CONCURRENT_HELPERS = frozenset(('fn_gc_coalesce_end', 'fn_gc_concurrent_cycle', 'fn_gc_concurrent_request', 'fn_gc_concurrent_worker', 'fn_gc_frame_gate', 'fn_gc_free_flatten', 'fn_gc_free_index_update', 'fn_gc_free_merge', 'fn_gc_free_push', 'fn_gc_free_stats', 'fn_gc_free_take', 'fn_gc_reuse_end', 'fn_gc_reuse_publish', 'fn_gc_reuse_snapshot', 'fn_gc_satb_pop', 'fn_gc_satb_record', 'fn_gc_stage_flush', 'fn_gc_stage_push'))
 
@@ -54,6 +59,22 @@ def prepare_host(cg):
     # its public function/type API. Publish the entire supported runtime ABI.
     cg.used_helpers.update(runtime_helpers(cg))
     return cg
+
+
+def dynamic_dispatch(cg):
+    """Report whether this executable imports the managed plugin loader."""
+    return (not cg.heap_config.get('library_mode') and bool(cg.native_imports)
+            and 'std.reflect.shared.SharedLibrary.init' in cg.user_functions)
+
+
+def emit_dynamic_lookup(cg, key, type_register):
+    """Look up a managed bridge for a relocated type ID in a late module."""
+    key_label = 'ml_native_key_' + key.encode('utf-8').hex()
+    if key_label not in cg.rdata.labels:
+        cg.rdata.add_bytes(key_label, key.encode('utf-8') + b'\0')
+    cg.asm.mov_r64_r64('rcx', type_register)
+    cg.asm.lea_r64_rip('rdx', key_label)
+    cg.asm.call(DYNAMIC_LOOKUP)
 
 
 def symbol_records(cg):
@@ -181,6 +202,12 @@ def finalize_module(cg):
     inputs.sort(key=lambda item: item[0])
     _add_table(cg, 'ml_native_inputs', inputs)
     outputs = symbol_records(cg)
+    if cg.native_type_slots:
+        cg.data.pad_align(8)
+        offset = len(cg.data.data)
+        cg.data.add_bytes(DYNAMIC_RECORD, bytes(32))
+        cg.data.add_abs64_patch(offset + 24, 'ml_native_outputs')
+        outputs.append(['x:dispatch', DYNAMIC_RECORD, False])
     for label, (kind, name, _) in sorted(cg.native_type_slots.items()):
         key = 'v:' + kind + ':' + name
         outputs.append([key, label, False])
@@ -328,7 +355,26 @@ def emit_host_helpers(cg):
 
     dynamic = 'ml_dynamic_managed_seen' in cg.data.labels
     if dynamic:
-        _ensure_data(cg, 'ml_native_next_dynamic_type', 0x40000000)
+        _ensure_data(cg, 'ml_native_next_dynamic_type', DYNAMIC_TYPE_FIRST)
+        _ensure_data(cg, DYNAMIC_HEAD)
+        a.mark(DYNAMIC_LOOKUP)
+        a.mov_rax_rip_qword(DYNAMIC_HEAD)
+        a.mark('ml_native_dynamic_scan')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'ml_native_dynamic_missing')
+        a.mov_r64_membase_disp('r8', 'rax', 8)
+        a.cmp_r64_r64('rcx', 'r8')
+        a.jcc('b', 'ml_native_dynamic_next')
+        a.mov_r64_membase_disp('r8', 'rax', 16)
+        a.cmp_r64_r64('rcx', 'r8')
+        a.jcc('ae', 'ml_native_dynamic_missing')
+        a.mov_r64_membase_disp('rcx', 'rax', 24)
+        a.jmp(LOOKUP_LABEL)
+        a.mark('ml_native_dynamic_next')
+        a.mov_r64_membase_disp('rax', 'rax', 0)
+        a.jmp('ml_native_dynamic_scan')
+        a.mark('ml_native_dynamic_missing')
+        a.ret()
         a.mark('ml_native_bind_dynamic_descriptor')
         a.mov_r64_imm64('r11', 1)
         a.jmp('ml_native_bind_entry')
@@ -428,7 +474,7 @@ def emit_host_helpers(cg):
         a.cmp_r32_imm('ecx', ord('s'))
         a.jcc('ne', 'ml_native_bind_missing')
         # Reserve IDs on validation and write slots only on the second pass.
-        a.cmp_r64_imm('rbp', 0x60000000)
+        a.cmp_r64_imm('rbp', DYNAMIC_TYPE_LIMIT)
         a.jcc('ae', 'ml_native_bind_missing')
         a.mov_r64_r64('rax', 'rbp')
         a.inc_r64('rbp')
@@ -455,6 +501,24 @@ def emit_host_helpers(cg):
     a.jmp('ml_native_bind_pass')
     a.mark('ml_native_bind_publish')
     if dynamic:
+        a.mov_r64_membase_disp('rax', 'rsp', 40)
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'ml_native_bind_no_dispatch')
+        a.mov_r64_membase_disp('rcx', 'r12', 48)
+        key_label = 'ml_native_dynamic_key'
+        cg.rdata.add_bytes(key_label, b'x:dispatch\0')
+        a.lea_r64_rip('rdx', key_label)
+        a.call(LOOKUP_LABEL)
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', 'ml_native_bind_no_dispatch')
+        a.mov_r64_r64('rdx', 'rax')
+        a.mov_rax_rip_qword(DYNAMIC_HEAD)
+        a.mov_membase_disp_r64('rdx', 0, 'rax')
+        a.mov_rax_rip_qword('ml_native_next_dynamic_type')
+        a.mov_membase_disp_r64('rdx', 8, 'rax')
+        a.mov_membase_disp_r64('rdx', 16, 'rbp')
+        a.mov_rip_qword_rdx(DYNAMIC_HEAD)
+        a.mark('ml_native_bind_no_dispatch')
         a.mov_r64_r64('rax', 'rbp')
         a.mov_rip_qword_rax('ml_native_next_dynamic_type')
     a.mov_r64_membase_disp('r10', 'r12', 72)

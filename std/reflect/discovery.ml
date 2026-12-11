@@ -38,6 +38,17 @@ struct LibraryManifest
   dependencies as array
   dependencyRequirements as array
   types as array
+  attributedFunctions as array = []
+end struct
+
+struct FunctionAttribute
+  name as string
+  arguments as array
+end struct
+
+struct LibraryFunction
+  name as string
+  attributes as array
 end struct
 
 struct LibraryDependency
@@ -96,34 +107,64 @@ end function
 
 function _memberNames(value, kind)
   if value is void then return [] end if
-  declarations = _array(value)
-  result = lists.List.new()
-  for each declaration in declarations
-    fields = _fields(declaration)
-    name = fields.get("name")
-    if declaration[1] != kind or not _name(name) then return _malformed("Invalid MiniLang member declaration") end if
-    result.add(name)
+  members = _array(value)
+  names = lists.List.new()
+  for each member in members
+    name = member
+    if typeof(member) == "array" then
+      fields = _fields(member)
+      if member[1] != kind then return _malformed("Invalid MiniLang member declaration") end if
+      name = fields.get("name")
+    end if
+    if not _name(name) then return _malformed("Invalid MiniLang member declaration") end if
+    names.add(name)
   end for
-  return result.toArray()
+  return names.toArray()
 end function
 
-function _attributeNames(value)
+function _typeAttributeNames(value)
+  if value is void then return [] end if
+  names = lists.List.new()
+  for each attribute in _array(value)
+    entry = _array(attribute)
+    if len(entry) != 3 or not _name(entry[0]) then return _malformed("Invalid MiniLang type attribute") end if
+    names.add(entry[0])
+  end for
+  return names.toArray()
+end function
+
+function _attributes(value)
   if value is void then return [] end if
   attributes = _array(value)
   result = lists.List.new()
   for each attribute in attributes
     entry = _array(attribute)
-    if len(entry) != 3 or not _name(entry[0]) then return _malformed("Invalid MiniLang attribute declaration") end if
-    result.add(entry[0])
+    if len(entry) != 2 or not _name(entry[0]) then return _malformed("Invalid MiniLang function attribute") end if
+    arguments = _array(entry[1])
+    for each argument in arguments
+      kind = typeof(argument)
+      if kind != "string" and kind != "int" and kind != "bool" then
+        return _malformed("Invalid MiniLang function attribute argument")
+      end if
+    end for
+    result.add(FunctionAttribute(entry[0], arguments))
   end for
   return result.toArray()
 end function
 
-function _collect(value, prefix, moduleId, types, seen, functions, factories, entry)
+function _collectFunction(fields, prefix, callables)
+  name = fields.get("name")
+  if not _name(name) then return _malformed("Missing MiniLang function name") end if
+  attributes = _attributes(fields.get("attributes"))
+  if len(attributes) > 0 then callables.add(LibraryFunction(prefix + name, attributes)) end if
+end function
+
+function _collect(value, prefix, moduleId, types, seen, functions, factories, callables, entry)
   declarations = _array(value)
   for each declaration in declarations
     fields = _fields(declaration)
     kind = declaration[1]
+    if kind == "FunctionDef" then _collectFunction(fields, prefix, callables) end if
     if kind == "FunctionDef" and entry then
       name = fields.get("name")
       parameters = _array(fields.get("params"))
@@ -147,7 +188,7 @@ function _collect(value, prefix, moduleId, types, seen, functions, factories, en
 
     qualified = prefix + name
     if kind == "NamespaceDef" then
-      _collect(fields.get("body"), qualified + ".", moduleId, types, seen, functions, factories, entry)
+      _collect(fields.get("body"), qualified + ".", moduleId, types, seen, functions, factories, callables, entry)
       continue
     end if
     if seen.has(qualified) then return _malformed("Duplicate MiniLang type " + qualified) end if
@@ -170,8 +211,15 @@ function _collect(value, prefix, moduleId, types, seen, functions, factories, en
       typeKind = "interface"
       interfaces = _names(fields.get("bases"))
     end if
+    if kind == "StructDef" or kind == "InterfaceDef" then
+      for each method in _array(fields.get("methods"))
+        methodFields = _fields(method)
+        if method[1] != "FunctionDef" then return _malformed("Invalid MiniLang method declaration") end if
+        _collectFunction(methodFields, qualified + ".", callables)
+      end for
+    end if
     types.add(LibraryType(qualified, typeKind, moduleId, base, interfaces, abstractType, binaryType,
-      _attributeNames(fields.get("attributes")),
+      _typeAttributeNames(fields.get("attributes")),
       _memberNames(fields.get("properties"), "PropertyDef"),
       _memberNames(fields.get("events"), "EventDef")))
   end for
@@ -216,6 +264,7 @@ function inspectLibrary(path as string, target as string = "")
 
   functions = lists.List.new()
   factories = lists.List.new()
+  callables = lists.List.new()
   types = lists.List.new()
   seenTypes = maps.HashMap.new()
   seenRecords = maps.HashMap.new()
@@ -232,7 +281,7 @@ function inspectLibrary(path as string, target as string = "")
     end if
     seenRecords.set(recordId, true)
     if recordId == id then entryPackage = pkg end if
-    _collect(record[2], "", recordId, types, seenTypes, functions, factories, recordId == id)
+    _collect(record[2], "", recordId, types, seenTypes, functions, factories, callables, recordId == id)
   end for
   if not seenRecords.has(id) then return _malformed("Missing MiniLang entry module") end if
 
@@ -255,7 +304,7 @@ function inspectLibrary(path as string, target as string = "")
     end for
   end if
   return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]],
-    manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray())
+    manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray(), callables.toArray())
 end function
 
 function _filenameLess(left, right)

@@ -1228,6 +1228,14 @@
           "ast": false,
           "float": false,
           "zero_is_void": false
+        },
+        {
+          "name": "attributes",
+          "wire_name": "attributes",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false,
+          "extension": true
         }
       ]
     },
@@ -1851,6 +1859,22 @@
           "ast": false,
           "float": false,
           "zero_is_void": false
+        },
+        {
+          "name": "properties",
+          "wire_name": "properties",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false,
+          "extension": true
+        },
+        {
+          "name": "events",
+          "wire_name": "events",
+          "ast": false,
+          "float": false,
+          "zero_is_void": false,
+          "extension": true
         }
       ]
     },

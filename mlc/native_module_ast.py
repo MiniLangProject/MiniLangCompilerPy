@@ -41,7 +41,11 @@ def project(value, *, filenames=None, omit_positions=False):
         if schema is None or not dataclasses.is_dataclass(item):
             raise ValueError(f"Unsupported MiniLang declaration node {kind}")
         pairs = []
-        for field in schema["fields"]:
+        fields = schema["fields"]
+        extensions = [field for field in fields if field.get("extension")]
+        if not any(getattr(item, field["name"], None) for field in extensions):
+            fields = [field for field in fields if not field.get("extension")]
+        for field in fields:
             name = field["name"]
             attr = _PY_FIELDS.get((kind, name), name)
             if kind == "StructDef" and name in _CLASS_FLAGS:
@@ -106,10 +110,12 @@ def restore(value, frontend=None):
         fields = item[2]
         if schema is None:
             raise ValueError(f"Unknown MiniLang declaration node {kind}")
-        if not isinstance(fields, list) or len(fields) != len(schema["fields"]):
+        expected_fields = schema["fields"]
+        base_fields = [field for field in expected_fields if not field.get("extension")]
+        if not isinstance(fields, list) or len(fields) not in (len(base_fields), len(expected_fields)):
             raise ValueError(f"Invalid MiniLang {kind} field count")
         values = {}
-        for expected, pair in zip(schema["fields"], fields):
+        for expected, pair in zip(expected_fields, fields):
             name = expected["name"]
             if not isinstance(pair, list) or len(pair) != 2 or pair[0] != expected["wire_name"]:
                 raise ValueError(f"Invalid or duplicate MiniLang {kind} field {name}")
@@ -124,6 +130,8 @@ def restore(value, frontend=None):
                     raise ValueError("Invalid MiniLang numeric literal")
             else:
                 current = visit(raw, depth + 1)
+            if expected.get("extension") and not isinstance(current, list):
+                raise ValueError(f"Invalid MiniLang {kind} declaration extension")
             if name == "_pos" and (type(current) is not int or current < 0):
                 raise ValueError("Invalid MiniLang source position")
             if name == "_filename" and not isinstance(current, str):

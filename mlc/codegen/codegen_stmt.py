@@ -4844,7 +4844,7 @@ class CodegenStmt:
                 self.emit_store_existing_global(full, s)
                 return
 
-            from .. import native_semantics
+            from .. import native_semantics, shared_runtime
             if native_semantics.active(self):
                 self._emit_native_semantic_call('set:' + field, [obj_expr, s.expr], s)
                 return
@@ -4902,7 +4902,8 @@ class CodegenStmt:
             # No allocating operation follows: restore the target and shrink
             # the published temporary-root range before the checked store.
             a.mov_r64_membase_disp("r12", "rsp", target_off)
-            if not contracts:
+            dynamic_dispatch = shared_runtime.dynamic_dispatch(self)
+            if not contracts and not dynamic_dispatch:
                 self.free_expr_temps(8)
 
             fid = self.new_label_id()
@@ -4929,6 +4930,23 @@ class CodegenStmt:
                 field = getattr(s, 'name', None)
             field = str(field)
 
+            if dynamic_dispatch:
+                static = f'setm_static_{fid}'
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_FIRST)
+                a.jcc('b', static)
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_LIMIT)
+                a.jcc('ae', static)
+                shared_runtime.emit_dynamic_lookup(self, 's:set:' + field, 'rdx')
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', l_fail)
+                a.mov_r64_r64('rcx', 'r12')
+                a.mov_r64_r64('rdx', 'r13')
+                a.mov_r64_imm64('r10', enc_void())
+                a.call_rax()
+                self._emit_auto_errprop()
+                a.jmp(l_done)
+                a.mark(static)
+
             # Shared dispatch: sets ECX=index and jumps to l_ok on match
             self.emit_struct_field_index_dispatch(field, 'edx', 'ecx', l_ok, l_fail, tag=f"setm_{fid}")
 
@@ -4950,7 +4968,7 @@ class CodegenStmt:
             if contracts:
                 store = f"setm_store_{fid}"
                 for sid, _, _ in contracts:
-                    a.cmp_r32_imm('edx', sid)
+                    native_semantics.type_cmp(self, 'edx', 'struct', sid)
                     a.jcc('e', f"setm_check_{fid}_{sid}")
                 a.jmp(store)
                 for sid, index, contract in contracts:
@@ -4972,6 +4990,8 @@ class CodegenStmt:
             a.mark(l_done)
             if contracts:
                 self.free_expr_temps(16)
+            elif dynamic_dispatch:
+                self.free_expr_temps(8)
             return
 
         if isinstance(s, ml.SetIndex):

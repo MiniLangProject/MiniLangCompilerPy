@@ -16,8 +16,8 @@ def exercise(compiler, provider, target, folder):
     extension = "dll" if target == "windows-x64" else "so"
     flags = ["-I", str(ROOT), "--target", target]
 
-    def build(name, destination, library=False, extra=""):
-        source = destination / (name + ".ml")
+    def build(name, destination, library=False, extra="", suffix=".ml"):
+        source = destination / (name + suffix)
         source.write_text((FIXTURES / source.name).read_text(encoding="utf-8").replace(
             "contract.so", f"contract.{extension}") + extra, encoding="utf-8")
         output = source.with_suffix(f".{extension}" if library else ".exe")
@@ -51,6 +51,10 @@ def exercise(compiler, provider, target, folder):
     second_plugin = build("second_plugin", folder, True)
     if runner:
         assert invoke(class_plugin, "classes", second_plugin) == b"plugin classes OK"
+
+    modern_plugin = build("class_plugin_modern", folder, True, suffix=".ml2")
+    if runner:
+        assert invoke(modern_plugin, "classes", second_plugin) == b"plugin classes OK"
 
     collision = build("collision", folder, True)
     if runner:
