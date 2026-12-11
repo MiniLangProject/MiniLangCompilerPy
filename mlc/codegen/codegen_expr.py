@@ -9044,6 +9044,60 @@ class CodegenExpr:
                 a.mark(done)
                 return
 
+            if callee_name == '__ml_native_shared':
+                operation = self._opt_try_const_value(e.args[0]) if e.args else None
+                if len(e.args) != 4 or operation not in ('dependency', 'bind', 'initialize', 'factory'):
+                    raise self.error("__ml_native_shared requires a literal operation and three operands", e)
+                if self.heap_config.get('library_mode') or not getattr(self, 'native_imports', None):
+                    self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Shared plugin loading requires a host with compiled native imports")
+                    self._emit_auto_errprop()
+                    return
+                if 'ml_dynamic_managed_seen' not in self.data.labels:
+                    self.data.add_u64('ml_dynamic_managed_seen', 0)
+                offset = self.alloc_expr_temps(24)
+                for index, arg in enumerate(e.args[1:]):
+                    self.emit_expr(arg)
+                    a.mov_membase_disp_r64('rsp', offset + index * 8, 'rax')
+                lid = self.new_label_id()
+                invalid = f'native_shared_invalid_{lid}'
+                finished = f'native_shared_done_{lid}'
+                for index, reg in enumerate(('rcx', 'rdx', 'r9')):
+                    a.mov_r64_membase_disp(reg, 'rsp', offset + index * 8)
+                    a.mov_r64_r64('r11', reg)
+                    a.and_r64_imm('r11', 7)
+                    a.cmp_r64_imm('r11', TAG_INT)
+                    a.jcc('ne', invalid)
+                    a.sar_r64_imm8(reg, 3)
+                a.test_r64_r64('rcx', 'rcx')
+                a.jcc('le', invalid)
+                if operation == 'dependency':
+                    a.mov_r64_r64('rdx', 'rcx')
+                    a.lea_r64_rip('rcx', 'ml_native_host_symbols')
+                    a.call('ml_native_lookup_symbol')
+                    a.shl_rax_imm8(3)
+                    a.or_rax_imm8(TAG_INT)
+                elif operation == 'bind':
+                    a.mov_r64_r64('r8', 'rdx')
+                    a.lea_r64_rip('rdx', 'ml_native_host_symbols')
+                    a.call('ml_native_bind_dynamic_descriptor')
+                elif operation == 'initialize':
+                    a.mov_r64_membase_disp('rax', 'rcx', 64)
+                    a.call_rax()
+                else:
+                    a.mov_r64_membase_disp('rcx', 'rcx', 48)
+                    a.call('ml_native_lookup_symbol')
+                    a.test_r64_r64('rax', 'rax')
+                    a.jcc('e', invalid)
+                    a.mov_r64_imm64('r10', enc_void())
+                    a.call_rax()
+                a.jmp(finished)
+                a.mark(invalid)
+                self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Invalid shared native plugin operation or missing entry point")
+                a.mark(finished)
+                self.free_expr_temps(24)
+                self._emit_auto_errprop()
+                return
+
             if callee_name == '__ml_native_call0':
                 if len(e.args) != 1 or self.target not in ('windows-x64', 'linux-x64'):
                     raise self.error("__ml_native_call0 requires one address on Windows or Linux x64", e)

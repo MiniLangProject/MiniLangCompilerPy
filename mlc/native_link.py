@@ -132,5 +132,13 @@ def finalize(cg):
         label = "fn_user_" + name
         if label in cg.asm.labels:
             records["f:" + name] = ["f:" + name, label, False]
+    if "ml_dynamic_managed_seen" in cg.data.labels:
+        for module in cg.native_imports:
+            key = f"m:{module.entry_id}:{module.api[0]}:{module.api[1]}"
+            records[key] = [key, 1, True]
+        for name in cg.native_module_config.get("canonical_file_map", {}).values():
+            if name.startswith("<native:") and name.endswith(">"):
+                identity = "n:" + name[8:-1]
+                records[identity] = [identity, 1, True]
     shared_runtime.emit_symbol_table(cg, HOST_TABLE, [records[key] for key in sorted(records)])
     shared_runtime.emit_host_helpers(cg)

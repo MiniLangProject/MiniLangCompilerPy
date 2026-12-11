@@ -31,7 +31,9 @@ struct LibraryManifest
   abiFingerprint as array
   descriptorExport as string
   runtimeFlags as int
+  sourceModuleCount as int
   integerFunctions as array
+  sharedFactory as string?
   dependencies as array
   dependencyRequirements as array
   types as array
@@ -116,7 +118,7 @@ function _attributeNames(value)
   return result.toArray()
 end function
 
-function _collect(value, prefix, moduleId, types, seen, functions, entry)
+function _collect(value, prefix, moduleId, types, seen, functions, factories, entry)
   declarations = _array(value)
   for each declaration in declarations
     fields = _fields(declaration)
@@ -124,9 +126,12 @@ function _collect(value, prefix, moduleId, types, seen, functions, entry)
     if kind == "FunctionDef" and entry then
       name = fields.get("name")
       parameters = _array(fields.get("params"))
-      if _name(name) and len(parameters) == 0 and fields.get("return_type") == "int" and
-         fields.get("return_optional") != true and fields.get("is_async") != true and fields.get("is_iterator") != true then
-        functions.add(prefix + name)
+      if _name(name) and len(parameters) == 0 and
+         fields.get("is_async") != true and fields.get("is_iterator") != true then
+        if fields.get("return_type") == "int" and fields.get("return_optional") != true then
+          functions.add(prefix + name)
+        end if
+        if name == "createPlugin" then factories.add(prefix + name) end if
       end if
     end if
     if kind != "NamespaceDecl" and kind != "NamespaceDef" and kind != "StructDef" and
@@ -141,7 +146,7 @@ function _collect(value, prefix, moduleId, types, seen, functions, entry)
 
     qualified = prefix + name
     if kind == "NamespaceDef" then
-      _collect(fields.get("body"), qualified + ".", moduleId, types, seen, functions, entry)
+      _collect(fields.get("body"), qualified + ".", moduleId, types, seen, functions, factories, entry)
       continue
     end if
     if seen.has(qualified) then return _malformed("Duplicate MiniLang type " + qualified) end if
@@ -207,6 +212,7 @@ function inspectLibrary(path as string, target as string = "")
   end if
 
   functions = lists.List.new()
+  factories = lists.List.new()
   types = lists.List.new()
   seenTypes = maps.HashMap.new()
   seenRecords = maps.HashMap.new()
@@ -223,7 +229,7 @@ function inspectLibrary(path as string, target as string = "")
     end if
     seenRecords.set(recordId, true)
     if recordId == id then entryPackage = pkg end if
-    _collect(record[2], "", recordId, types, seenTypes, functions, recordId == id)
+    _collect(record[2], "", recordId, types, seenTypes, functions, factories, recordId == id)
   end for
   if not seenRecords.has(id) then return _malformed("Missing MiniLang entry module") end if
 
@@ -238,8 +244,15 @@ function inspectLibrary(path as string, target as string = "")
     dependencies.add(dependency[0])
     requirements.add(LibraryDependency(dependency[0], dependency[1], [dependency[2], dependency[3]]))
   end for
+  factory = void
+  if entryPackage is not void then
+    expectedFactory = entryPackage + ".createPlugin"
+    for each name in factories.toArray()
+      if name == expectedFactory then factory = name; break end if
+    end for
+  end if
   return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]],
-    manifest[0], manifest[3], functions.toArray(), dependencies.toArray(), requirements.toArray(), types.toArray())
+    manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray())
 end function
 
 function _filenameLess(left, right)

@@ -47,6 +47,7 @@ function _checkDescriptor(entry, expected)
      _word(header, 24) != expected.abiFingerprint[0] or _word(header, 32) != expected.abiFingerprint[1] then
     return error(1662, "Native module descriptor does not match the recorded ABI")
   end if
+  return descriptor
 end function
 #endif
 

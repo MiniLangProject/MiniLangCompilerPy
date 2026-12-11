@@ -7388,7 +7388,7 @@ class CodegenStmt:
             "copyStringBytes", "__ml_packed_i32_get", "__ml_packed_i32_set",
             "nativeCrc32c", "nativeCrc32", "bytesConstantTimeEquals",
             "runtimeCpuFeatures", "runtimeCpuActiveFeatures", "runtimeCpuSetMask",
-            "__ml_native_call0", "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback",
+            "__ml_native_shared", "__ml_native_call0", "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback",
             "nativeIsBinaryStruct", "nativeBinaryPtr", "nativeBinarySize", "nativeBinaryOffset", "nativeBinaryRefOffset",
             "typeName", "heap_count", "heap_bytes_used", "heap_bytes_committed", "heap_bytes_reserved", "heap_free_bytes",
             "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_frame_step", "gc_set_limit", "gc_stat", "gc_lock_stat", "callStats" }

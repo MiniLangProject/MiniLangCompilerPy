@@ -224,3 +224,29 @@ end function
 
 The plan is suitable for diagnostics before binding a plugin. It reads files
 as data, with no module initialization.
+
+## Attaching a plugin to a managed host
+
+`std.reflect.shared.loadLibrary(path)` opens a trusted MiniLang DLL or SO
+built after the executable. The host must import the plugin's native
+dependencies when the host is compiled. The loader matches those dependencies
+by module identity and ABI and attaches the plugin to the host's heap.
+
+A plugin for this API has one entry package with a parameterless
+`createPlugin()` function. It uses types supplied by the host's compiled
+native dependencies. For example, with `contract` imported from a DLL or SO:
+
+```ml
+package example.plugin
+import contract as contract
+
+function createPlugin()
+  return contract.makeCounter()
+end function
+```
+
+A host calls `shared.loadLibrary(pluginPath).create()` to invoke the factory.
+The return value is a normal managed MiniLang value with the host's type
+identity. A successful attachment retains the image until process exit.
+This also preserves the code of callbacks that escape the factory. The
+standalone runtime loader retains its separate shutdown behavior.

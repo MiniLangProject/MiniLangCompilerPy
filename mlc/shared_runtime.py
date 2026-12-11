@@ -322,11 +322,21 @@ def emit_host_helpers(cg):
     a.xor_r32_r32('eax', 'eax')
     a.ret()
 
+    dynamic = 'ml_dynamic_managed_seen' in cg.data.labels
+    if dynamic:
+        a.mark('ml_native_bind_dynamic_descriptor')
+        a.mov_r64_imm64('r11', 1)
+        a.jmp('ml_native_bind_entry')
     a.mark(BIND_LABEL)
+    if dynamic:
+        a.xor_r32_r32('r11d', 'r11d')
+        a.mark('ml_native_bind_entry')
     saved = ('rbx', 'rbp', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15')
     for register in saved:
         a.push_reg(register)
     a.sub_rsp_imm8(40)
+    if dynamic:
+        a.mov_membase_disp_r64('rsp', 32, 'r11')
     a.mov_r64_r64('r12', 'rcx')
     a.mov_r64_r64('r13', 'rdx')
     a.mov_r64_r64('r14', 'r8')
@@ -385,6 +395,15 @@ def emit_host_helpers(cg):
     a.jcc('e', 'ml_native_bind_next')
     a.cmp_r32_imm('eax', ord('g'))
     a.jcc('e', 'ml_native_bind_next')
+    if dynamic:
+        a.mov_r64_membase_disp('r11', 'rsp', 32)
+        a.test_r64_r64('r11', 'r11')
+        a.jcc('e', 'ml_native_bind_missing')
+        # A dynamically attached module keeps its private initializer state
+        # and semantic helpers. Required host data and type IDs still bind.
+        for category in ('i', 's'):
+            a.cmp_r32_imm('eax', ord(category))
+            a.jcc('e', 'ml_native_bind_next')
     a.jmp('ml_native_bind_missing')
     a.mark('ml_native_bind_found')
     a.test_r64_r64('rbx', 'rbx')
