@@ -9044,6 +9044,59 @@ class CodegenExpr:
                 a.mark(done)
                 return
 
+            if callee_name == '__ml_native_call0':
+                if len(e.args) != 1 or self.target not in ('windows-x64', 'linux-x64'):
+                    raise self.error("__ml_native_call0 requires one address on Windows or Linux x64", e)
+                slot = self.alloc_expr_temps(8)
+                self.emit_expr(e.args[0])
+                lid = self.new_label_id()
+                invalid = f'native_call0_invalid_{lid}'
+                finished = f'native_call0_done_{lid}'
+                a.mov_r64_r64('r11', 'rax')
+                a.and_r64_imm('r11', 7)
+                a.cmp_r64_imm('r11', TAG_INT)
+                a.jcc('ne', invalid)
+                a.cmp_r64_imm('rax', TAG_INT)
+                a.jcc('le', invalid)
+                a.mov_membase_disp_r64('rsp', slot, 'rax')
+                threaded = bool(getattr(self, 'native_threads_possible', True))
+                if threaded:
+                    self.used_helpers.update({'fn_gc_native_enter', 'fn_gc_native_leave'})
+                    self.emit_gc_release_handoffs()
+                    a.call('fn_gc_native_enter')
+                a.mov_r64_membase_disp('rax', 'rsp', slot)
+                a.sar_rax_imm8(3)
+                # SysV callees may overwrite these Win64 nonvolatile registers.
+                if self.is_elf_target:
+                    a.sub_rsp_imm32(176)
+                    for index, reg in enumerate(('rdi', 'rsi')):
+                        a.mov_membase_disp_r64('rsp', index * 8, reg)
+                    for index in range(10):
+                        a.movdqu_membase_disp_xmm('rsp', 16 + index * 16, f'xmm{index + 6}')
+                a.call_rax()
+                if self.is_elf_target:
+                    for index, reg in enumerate(('rdi', 'rsi')):
+                        a.mov_r64_membase_disp(reg, 'rsp', index * 8)
+                    for index in range(10):
+                        a.movdqu_xmm_membase_disp(f'xmm{index + 6}', 'rsp', 16 + index * 16)
+                    a.add_rsp_imm32(176)
+                if threaded:
+                    a.call('fn_gc_native_leave')
+                a.mov_r64_r64('r11', 'rax')
+                a.shl_rax_imm8(3)
+                a.mov_r64_r64('r10', 'rax')
+                a.sar_r64_imm8('r10', 3)
+                a.cmp_r64_r64('r10', 'r11')
+                a.jcc('ne', invalid)
+                a.or_rax_imm8(TAG_INT)
+                a.jmp(finished)
+                a.mark(invalid)
+                self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Invalid native call address or result")
+                a.mark(finished)
+                self.free_expr_temps(8)
+                self._emit_auto_errprop()
+                return
+
             # Builtin nativeBytesPtr(bytes) -> native pointer to the bytes payload.
             if callee_name == 'nativeBytesPtr':
                 if len(e.args) != 1:

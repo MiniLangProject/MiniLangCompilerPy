@@ -53,6 +53,7 @@ function _close(handle) return false end function
 class NativeImage
   private handle = 0
   private closing as bool = false
+  private stopped as bool = false
   private pins as int = 0
 
   function init(path as string)
@@ -69,7 +70,7 @@ class NativeImage
   end function
 
   private function synchronized beginUse()
-    if this.handle == 0 or this.closing then
+    if this.handle == 0 or this.closing or this.stopped then
       return error(1662, "Native image is closed or closing")
     end if
     this.pins = this.pins + 1
@@ -114,20 +115,51 @@ class NativeImage
     return this.handle
   end function
 
-  private function synchronized finishClose(success)
+  private function synchronized finishClose(success, stopped)
     if success then this.handle = 0 end if
+    this.stopped = stopped
     this.closing = false
   end function
 
   /// Release the OS reference after all uses end. Return false on repeat close.
   function close()
+    return this.closeExclusive(false)
+  end function
+
+  /// Require managed shutdown before releasing a standalone MiniLang module.
+  function closeModule()
+    return this.closeExclusive(true)
+  end function
+
+  private function closeExclusive(shutdown as bool)
     address = this.beginClose()
     if address == 0 then return false end if
+    stopped = this.stopped
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+    if shutdown and not stopped then
+      status = try(_shutdownModule(address))
+      if typeof(status) == "error" then
+        this.finishClose(false, false)
+        return status
+      end if
+      stopped = true
+    end if
+#endif
     // Module finalizers may call back into the process. Do not hold the monitor.
     success = try(_close(address))
-    this.finishClose(success == true)
+    closed = typeof(success) == "bool" and success
+    this.finishClose(closed, stopped)
     if typeof(success) == "error" then return success end if
-    if not success then return error(1662, "Operating system could not release native image") end if
+    if not closed then return error(1662, "Operating system could not release native image") end if
     return true
   end function
 end class
+
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
+function _shutdownModule(handle)
+  entry = _find(handle, "ml_library_shutdown")
+  if entry == 0 then return error(1662, "Missing MiniLang shutdown export") end if
+  status = __ml_native_call0(entry)
+  if status != 0 then return error(1662, "MiniLang runtime is busy or could not shut down") end if
+end function
+#endif

@@ -1,5 +1,6 @@
 import std.reflect._native_image as native
 import std.reflect.discovery as discovery
+import std.reflect.runtime as reflect
 import std.threading as threading
 
 #if TARGET_OS == "windows"
@@ -82,6 +83,20 @@ function main(args)
 
   reopened = native.NativeImage(path)
   if not reopened.withSymbol("answer", acceptExport) or not reopened.close() or isMapped(path) then return 12 end if
+
+  library = reflect.loadLibrary(path)
+  if library.types()[1].name != "widgets.Widget" then return 21 end if
+  duplicate = try(reflect.loadLibrary(path))
+  if typeof(duplicate) != "error" then return 22 end if
+  rejected = try(library.callInt0("ml_library_shutdown"))
+  if typeof(rejected) != "error" then return 23 end if
+  if library.callInt0("answer") != 42 then return 24 end if
+  if library.callInt0("widgets.negative") != -42 then return 25 end if
+  if not library.close() or library.close() or isMapped(path) then return 26 end if
+  rejected = try(library.callInt0("answer"))
+  if typeof(rejected) != "error" then return 27 end if
+  again = reflect.loadLibrary(path)
+  if again.callInt0("answer") != 42 or not again.close() then return 28 end if
   print "native image lifetime OK"
   return 0
 end function

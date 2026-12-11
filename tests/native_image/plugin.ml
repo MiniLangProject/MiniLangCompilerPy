@@ -3,6 +3,10 @@ function answer() returns int
 end function
 
 namespace widgets
+  function negative() returns int
+    return -42
+  end function
+
   interface Component
     function value() returns int
   end interface

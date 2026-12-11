@@ -171,3 +171,33 @@ files through `catalog.failures`.
 Type records describe the declaration and its owning source module. Names for
 bases, interfaces and attributes retain their original spelling. The reader
 checks the metadata checksums and reports the recorded ABI fingerprint.
+
+## Opening a standalone native library
+
+For trusted MiniLang libraries on Windows and Linux x64, the runtime reader
+can open an absolute path that was unknown when the host was compiled.
+It checks the module's exported descriptor against the metadata before
+providing access. The library uses its own MiniLang runtime.
+
+```ml
+import std.reflect.runtime as reflect
+
+function inspectPlugin(pluginPath)
+  library = reflect.loadLibrary(pluginPath)
+  defer library.close()
+  for each declaration in library.types()
+    print declaration.name
+  end for
+  print library.callInt0("example.plugin.version")
+end function
+```
+
+`callInt0` accepts the qualified name of a top-level function declared with
+no parameters and return type `int`. Libraries with compiled MiniLang DLL or
+SO dependencies continue to use a compiled import. The loader allows one
+runtime handle per module identity and holds it during each call. `close()`
+runs the library's shutdown before releasing the OS handle. A busy shutdown
+leaves the handle available for a later close attempt.
+
+Type declarations returned by `types()` are metadata. Creating a managed
+class in the host requires that the type be part of the compiled program.

@@ -2,6 +2,8 @@
 //! Inspect native MiniLang libraries without loading executable code.
 package std.reflect.discovery
 
+import std.checksum.crc32 as crc32
+import std.checksum.crc32c as crc32c
 import std.ds.hashmap as maps
 import std.ds.list as lists
 import std.fs as fs
@@ -27,6 +29,9 @@ struct LibraryManifest
   moduleId as string
   packageName as string?
   abiFingerprint as array
+  descriptorExport as string
+  runtimeFlags as int
+  integerFunctions as array
   dependencies as array
   types as array
 end struct
@@ -104,11 +109,19 @@ function _attributeNames(value)
   return result.toArray()
 end function
 
-function _collect(value, prefix, moduleId, types, seen)
+function _collect(value, prefix, moduleId, types, seen, functions, entry)
   declarations = _array(value)
   for each declaration in declarations
     fields = _fields(declaration)
     kind = declaration[1]
+    if kind == "FunctionDef" and entry then
+      name = fields.get("name")
+      parameters = _array(fields.get("params"))
+      if _name(name) and len(parameters) == 0 and fields.get("return_type") == "int" and
+         fields.get("return_optional") != true and fields.get("is_async") != true and fields.get("is_iterator") != true then
+        functions.add(prefix + name)
+      end if
+    end if
     if kind != "NamespaceDecl" and kind != "NamespaceDef" and kind != "StructDef" and
        kind != "InterfaceDef" and kind != "EnumDef" then continue end if
 
@@ -121,7 +134,7 @@ function _collect(value, prefix, moduleId, types, seen)
 
     qualified = prefix + name
     if kind == "NamespaceDef" then
-      _collect(fields.get("body"), qualified + ".", moduleId, types, seen)
+      _collect(fields.get("body"), qualified + ".", moduleId, types, seen, functions, entry)
       continue
     end if
     if seen.has(qualified) then return _malformed("Duplicate MiniLang type " + qualified) end if
@@ -153,6 +166,22 @@ function _crc(value)
   return typeof(value) == "int" and value >= 0 and value <= 0xFFFFFFFF
 end function
 
+function _hex32(value)
+  digits = "0123456789abcdef"
+  result = ""
+  shift = 28
+  while shift >= 0
+    result = result + digits[(value >> shift) & 15]
+    shift = shift - 4
+  end while
+  return result
+end function
+
+function _descriptorExport(id)
+  raw = bytes(id)
+  return "__ml_native_" + _hex32(crc32.compute(raw)) + _hex32(crc32c.compute(raw)) + "_v1"
+end function
+
 /// Read one MiniLang library as data. Pass a target to require its image format.
 function inspectLibrary(path as string, target as string = "")
   metadata = image.read_module(path, target)
@@ -165,10 +194,12 @@ function inspectLibrary(path as string, target as string = "")
   if not _name(id) or typeof(records) != "array" or len(records) == 0 or len(records) > 10000 or typeof(manifest) != "array" or len(manifest) != 6 then
     return _malformed("Malformed MiniLang module manifest")
   end if
-  if not _name(manifest[0]) or not _crc(manifest[1]) or not _crc(manifest[2]) or typeof(manifest[4]) != "array" then
+  if manifest[0] != _descriptorExport(id) or not _crc(manifest[1]) or not _crc(manifest[2]) or
+     not _crc(manifest[3]) or typeof(manifest[4]) != "array" then
     return _malformed("Invalid MiniLang module ABI manifest")
   end if
 
+  functions = lists.List.new()
   types = lists.List.new()
   seenTypes = maps.HashMap.new()
   seenRecords = maps.HashMap.new()
@@ -185,7 +216,7 @@ function inspectLibrary(path as string, target as string = "")
     end if
     seenRecords.set(recordId, true)
     if recordId == id then entryPackage = pkg end if
-    _collect(record[2], "", recordId, types, seenTypes)
+    _collect(record[2], "", recordId, types, seenTypes, functions, recordId == id)
   end for
   if not seenRecords.has(id) then return _malformed("Missing MiniLang entry module") end if
 
@@ -198,7 +229,8 @@ function inspectLibrary(path as string, target as string = "")
     end if
     dependencies.add(dependency[0])
   end for
-  return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]], dependencies.toArray(), types.toArray())
+  return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]],
+    manifest[0], manifest[3], functions.toArray(), dependencies.toArray(), types.toArray())
 end function
 
 function _filenameLess(left, right)
