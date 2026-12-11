@@ -52,6 +52,11 @@ def exercise(compiler, provider, target, folder):
     if runner:
         assert invoke(class_plugin, "classes", second_plugin) == b"plugin classes OK"
 
+    collision = build("collision", folder, True)
+    if runner:
+        rejected = invoke(collision, "host type collision")
+        assert rejected.startswith(b"Plugin class collides with a compiled host type"), rejected
+
     mismatch = folder / "mismatch"
     mismatch.mkdir()
     build("contract", mismatch, True, "\nfunction incompatibleAbi()\n  return true\nend function\n")

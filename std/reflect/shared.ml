@@ -120,6 +120,9 @@ class SharedLibrary
       if declaration.kind != "class" or declaration.isBinary then
         return error(1662, "Shared plugin declarations require ordinary classes " + declaration.name)
       end if
+      if _hasImport("t:struct:" + declaration.name) then
+        return error(1662, "Plugin class collides with a compiled host type " + declaration.name)
+      end if
     end for
     if manifest.sharedFactory is void and len(manifest.types) == 0 then
       return error(1662, "Shared plugin must declare a class or createPlugin()")
