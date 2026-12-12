@@ -7,6 +7,7 @@ import std.checksum.crc32c as crc32c
 import std.ds.hashmap as maps
 import std.ds.list as lists
 import std.fs as fs
+import std.reflect.resources as resourceReader
 import std.reflect._module_image as image
 import std.sort as order
 import std.string as str
@@ -39,6 +40,7 @@ struct LibraryManifest
   dependencyRequirements as array
   types as array
   attributedFunctions as array = []
+  resources as array = []
 end struct
 
 struct FunctionAttribute
@@ -304,7 +306,7 @@ function inspectLibrary(path as string, target as string = "")
     end for
   end if
   return LibraryManifest(path, metadata[2], id, entryPackage, [manifest[1], manifest[2]],
-    manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray(), callables.toArray())
+    manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray(), callables.toArray(), resourceReader.list(path))
 end function
 
 function _filenameLess(left, right)

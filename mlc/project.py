@@ -11,6 +11,8 @@ import shutil
 import sys
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
+from . import resources
+
 try:
     import tomllib
 except ImportError:  # pragma: no cover - Python 3.11+ is supported.
@@ -33,6 +35,7 @@ class ProjectBuild:
     # It lets a cache hit restore runtime dependencies without reparsing
     # ordinary source-only projects.
     native_inputs: List[str] = field(default_factory=list, compare=False)
+    resources: Tuple[Tuple[str, bytes], ...] = ()
 
     @property
     def state_path(self) -> Path:
@@ -99,6 +102,34 @@ def _define_args(value: Any) -> List[str]:
     return result
 
 
+def _project_resources(table, base, output):
+    if not isinstance(table, dict) or len(table) > resources.MAX_COUNT:
+        raise ProjectError("resources must be a table with at most 4096 entries")
+    remaining = resources.MAX_BYTES
+    result = []
+    for name, value in sorted(table.items()):
+        if not resources.NAME.fullmatch(name):
+            raise ProjectError(f"invalid resource name: {name!r}")
+        if isinstance(value, str) and "\0" in value:
+            raise ProjectError(f"invalid resource path for {name}")
+        path = _path(base, value, "resources")
+        if output == path or not path.is_file():
+            raise ProjectError(f"invalid resource input: {path}")
+        try:
+            with path.open("rb") as source:
+                size = os.fstat(source.fileno()).st_size
+                if size > remaining:
+                    raise ProjectError("embedded resources exceed 256 MiB")
+                data = source.read(size + 1)
+                if len(data) != size:
+                    raise ProjectError(f"resource changed while reading: {name}")
+        except OSError as exc:
+            raise ProjectError(f"cannot read resource {name}: {exc}") from exc
+        remaining -= len(data)
+        result.append((name, data))
+    return tuple(result)
+
+
 def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[ProjectBuild]]:
     """Expand ``--project FILE`` into the ordinary compiler command line."""
     raw = list(argv)
@@ -116,7 +147,7 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
         parsed = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ProjectError(f"invalid project manifest: {exc}") from exc
-    cfg = parsed.get("project", parsed)
+    cfg = parsed.get("project", {k: v for k, v in parsed.items() if k != "resources"})
     if not isinstance(cfg, dict):
         raise ProjectError("project manifest must contain a [project] table")
     unknown = sorted(set(cfg) - _KEYS)
@@ -163,7 +194,8 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
     expanded.extend(extra)
 
     cache_dir = _path(base, cfg.get("cache_dir", ".minilang-cache"), "cache_dir")
-    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]))
+    embedded = _project_resources(parsed.get("resources", {}), base, output)
+    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]), resources=embedded)
 
 
 def _iter_quoted_imports(source: str) -> Iterable[str]:
@@ -327,6 +359,11 @@ def fingerprint(project: ProjectBuild, input_path: str, include_dirs: Sequence[s
     h.update(b"MiniLang-project-cache-v2\0")
     h.update("\0".join(project.expanded_args).encode("utf-8"))
     h.update(project.manifest.read_bytes())
+    for name, data in project.resources:
+        h.update(b"\0resource\0")
+        h.update(name.encode("ascii") + b"\0")
+        h.update(len(data).to_bytes(4, "little"))
+        h.update(data)
 
     roots = [Path(input_path).resolve().parent, Path(input_path)]
     roots.extend(Path(x) for x in include_dirs)

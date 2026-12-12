@@ -20,6 +20,7 @@ from .errors import CompileError, Diagnostic, MultiCompileError
 from .frontend import load_minilang_frontend, parse_program, parse_program_keepgoing, read_source
 from .minilang_parser import ParseError, parse_compile_define_specs, typed_array_code
 from .pe import PEBuilder, build_idata, KERNEL32, MSVCRT
+from .resources import append_resources
 from .project import ProjectError, expand_project_args, fingerprint as project_fingerprint, restore as project_restore, store as project_store
 from .tools import u32, u64, extern_library_label_token
 from . import library, packing
@@ -2399,6 +2400,11 @@ def main(argv: List[str]) -> int:
     if args.target in library_aliases:
         args.target = library_aliases[args.target]
         args.emit = 'library'
+    embedded = project_build.resources if project_build is not None else ()
+    if embedded and (pack_options.mode or args.target not in ('windows-x64', 'linux-x64')):
+        print("CompileOptionError: embedded resources require an unpacked Windows or Linux x64 image")
+        return 2
+
     if args.emit == 'library' and (pack_options.mode or args.object_pipeline or args.debug_info or args.pdb):
         print('CompileOptionError: --emit library cannot be combined with packing, object pipeline or debug options')
         return 2
@@ -2664,6 +2670,12 @@ def main(argv: List[str]) -> int:
 
         # Non-position exceptions: keep it clean (or print traceback if you have a flag)
         print(f"{kind}: {e}")
+        return 2
+
+    try:
+        append_resources(out, embedded)
+    except OSError as e:
+        print(f"ProjectError: cannot write embedded resources: {e}")
         return 2
 
     if pack_options.mode == 'compile':

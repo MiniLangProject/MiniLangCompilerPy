@@ -541,3 +541,58 @@ lets B attach native library A, and keeps a managed C handle owned by A. It chec
 collection from B, refuses shutdown of either image, and verifies that the handle
 and both libraries remain usable. This covers the case where B owns the shared
 heap even though B itself was entered through the ordinary C ABI.
+
+## Embedded project resources
+
+Windows x64 and Linux x64 projects can include binary or text resources in
+unpacked executables and MiniLang libraries. Add a `[resources]` table to the
+project manifest and build with `mlc --project minilang.toml`. Relative resource
+paths are resolved beside the manifest.
+
+```toml
+[project]
+entry = "plugin.ml2"
+output = "component.dll"
+target = "windows-x64"
+compiler_args = ["--emit", "library"]
+
+[resources]
+"component.icon" = "assets/icon.png"
+"component.help.de" = "docs/help.de.md"
+"component.settings" = "ui/settings.mson"
+```
+
+Names are case-sensitive and use 1–255 ASCII letters, digits or `._/-`.
+A project can include up to 4096 entries totaling at most 256 MiB. Resources
+are stored as raw bytes. Their bytes and names are project cache inputs.
+Changing a resource preserves the native declaration metadata and ABI
+fingerprint of a library.
+
+```ml
+import std.reflect.discovery as discovery
+import std.reflect.resources as resources
+
+catalog = discovery.inspectLibrary(pluginPath)
+for each info in catalog.resources
+  print info.name
+end for
+icon = resources.readBytes(pluginPath, "component.icon")
+helpText = resources.readText(pluginPath, "component.help.de")
+```
+
+`resources.list(path)` provides the same name/size records for executables and
+libraries. Use an empty path for the running executable. `readBytes` returns
+an owned buffer, which remains usable after a plugin is closed. `readText`
+requires valid UTF-8. These APIs inspect the file without loading any plugin
+code. Missing resources and malformed directories produce catchable errors.
+Classic and Modern use the same project format and API.
+
+The file layout consists of the ordinary PE/ELF image, concatenated resource
+data, a directory and an `MLRES001` footer. Each directory entry has three
+little-endian 32-bit integers for its payload offset, byte length and name
+length, followed by the name bytes. Entries are sorted by name and contiguous
+in the payload. The 24-byte footer holds the eight-byte signature, version 1,
+directory length, payload length and directory CRC-32. When native module
+metadata is present, it follows the resource footer and its own footer stays at
+EOF. Resource blocks are read from disk on demand and remain outside the
+image's loadable segments.
