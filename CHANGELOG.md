@@ -2,6 +2,16 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.28 - 2026-12-12
+
+- Emit PE base relocations for Windows executables and enable dynamic rebasing.
+- Support Windows DLLs, resources, icons and native module metadata with the
+  built-in packer. Preserve existing export and import addresses.
+- Keep generated native source names independent of the working directory.
+- Avoid an import alias collision between TLS and reflection. Exclude
+  unsupported directory discovery code on MinUX.
+- Resolve package-less imports across Windows drives in the Python compiler.
+
 ## 1.3.27 - 2026-12-12
 
 - Embed named files from the project manifest in unpacked PE and ELF images.

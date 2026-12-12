@@ -315,14 +315,13 @@ end function
 
 /// Inspect the immediate directory, preserving per-file errors in filename order.
 function scan(directory as string)
+#if TARGET_OS == "windows" or TARGET_OS == "linux"
 #if TARGET_OS == "windows"
   suffix = ".dll"
   target = "windows-x64"
-#elif TARGET_OS == "linux"
+#else
   suffix = ".so"
   target = "linux-x64"
-#else
-  return _malformed("Native library discovery is unavailable on this target")
 #endif
   names = order.sortBy(fs.listDir(directory), _filenameLess)
   libraries = lists.List.new()
@@ -339,4 +338,7 @@ function scan(directory as string)
     end if
   end for
   return DiscoveryResult(libraries.toArray(), failures.toArray())
+#else
+  return _malformed("Native library discovery is unavailable on this target")
+#endif
 end function

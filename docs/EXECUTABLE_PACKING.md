@@ -30,6 +30,33 @@ is consulted only when the UPX method is requested. Old `MLPACK01` files
 require their matching UPX executable for explicit restoration. No UPX binary
 is included or needed for the built-in method.
 
+## Windows programs and plugins
+
+Use 1.3.28 or newer to rebuild Windows executables that contain absolute
+pointers. The linker emits a base relocation directory for the Windows loader.
+Packing an older executable cannot recover a missing relocation table.
+
+```powershell
+mlc.exe plugin.ml plugin.dll --target win-lib --pack
+mlc.exe --project minilang.toml --pack
+mlc.exe --pack-exe plugin.dll smaller.dll
+mlc.exe --unpack-exe smaller.dll original.dll
+```
+
+The built-in packer accepts MiniLang x64 DLLs with exports and no prior
+entry point. The DLL initializes its code once on process attach. Other
+notifications do no work. A damaged compressed block fails the load and
+returns control to the host. Existing directory RVAs and export addresses
+stay valid. An optional trailing Windows `.rsrc` section can carry the icon.
+Finish resource editing before packing. Use a separate output directory
+and preserve the deployed names of imported DLLs.
+
+The `MLNPACK1` footer precedes any MiniLang resource table and native module
+metadata. These remain uncompressed and readable through ordinary imports,
+`std.reflect.resources` and plugin discovery. Restoration also checks the
+original data and metadata. The Windows-specific extensions do not support
+UPX, debug builds, signed input, third-party DLLs or Linux shared objects.
+
 ## How the built-in image starts
 
 The compiler first emits and links a normal executable. The packer compresses
@@ -42,14 +69,14 @@ lives in a separate read-only section/segment.
 On startup, the operating system maps the packed PE/ELF normally and resolves
 its imports. The stub checks the compressed block with FNV-1a, temporarily
 makes the original code pages writable, decompresses the LZ4 block directly
-into those pages, restores read-and-execute protection, then jumps to the
-original entry point. Windows
+into those pages, restores read-and-execute protection, then transfers control to the
+program or returns success to the DLL loader. Windows
 uses its imported `VirtualProtect`; Linux uses the `mprotect` syscall. The
 program does not extract another executable to disk or load a second process.
 The stub is embedded in the compiler; its reproducible assembly source is
 `mlc/pack_stubs/loader.S`. No assembler runs when compiling applications.
 
-Only compiler-generated fixed-address x64 images are accepted. Existing older
+Only supported compiler-generated x64 layouts are accepted. Existing older
 PE files without the `VirtualProtect` import must be rebuilt by a compiler
 containing the built-in packer before standalone native packing. Images that
 cannot be represented safely or do not shrink are rejected. A failed

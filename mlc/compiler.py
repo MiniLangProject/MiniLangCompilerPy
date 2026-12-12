@@ -19,14 +19,14 @@ from mlc.codegen import Codegen
 from .errors import CompileError, Diagnostic, MultiCompileError
 from .frontend import load_minilang_frontend, parse_program, parse_program_keepgoing, read_source
 from .minilang_parser import ParseError, parse_compile_define_specs, typed_array_code
-from .pe import PEBuilder, build_idata, KERNEL32, MSVCRT
+from .pe import PEBuilder, build_base_relocations, build_idata, KERNEL32, MSVCRT
 from .resources import append_resources
 from .project import ProjectError, expand_project_args, fingerprint as project_fingerprint, restore as project_restore, store as project_store
 from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.27"
+COMPILER_VERSION = "1.3.28"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -745,7 +745,7 @@ def load_modules_recursive(
                         pkg_name = nm
                     break
             packages[ap] = pkg_name
-            module_id = 'p:' + pkg_name if pkg_name else 'f:' + os.path.relpath(ap, entry_root).replace('\\', '/')
+            module_id = native_imports.source_id(ap, entry_root, pkg_name)
             source_records[module_id] = (ap, stmts)
             known_native = native_records.get(module_id)
             if known_native is not None:
@@ -1865,10 +1865,9 @@ def compile_to_exe(
 
     idata_sec = pe.add_section('.idata', b'', 0xC0000040)
     if library_mode:
-        from .pe import build_exports, build_base_relocations
+        from .pe import build_exports
         exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
         edata_sec = pe.add_section('.edata', build_exports(os.path.basename(output_exe), exports, 0, 0), 0x40000040)
-        reloc_sec = pe.add_section('.reloc', b'', 0x42000040)
 
     # First layout
     pe.layout()
@@ -1960,8 +1959,7 @@ def compile_to_exe(
                 raise RuntimeError(f"Unknown data patch kind: {kind}")
             target_va = pe.image_base + label_rva_map[target]
             blob[pos:pos + 8] = u64(target_va)
-            if library_mode:
-                base_relocations.append(section_rva + pos)
+            base_relocations.append(section_rva + pos)
 
     # update .text with patched bytes
     text_sec.data = bytearray(cg.asm.buf)
@@ -1969,10 +1967,12 @@ def compile_to_exe(
     data_sec.data = bytearray(cg.data.data)
     if library_mode:
         edata_sec.data = bytearray(build_exports(os.path.basename(output_exe), exports, text_rva, edata_sec.virt_addr))
-        reloc_sec.data = bytearray(build_base_relocations(base_relocations))
-        pe.layout()
         pe.export_rva, pe.export_size = edata_sec.virt_addr, len(edata_sec.data)
-        pe.reloc_rva, pe.reloc_size = reloc_sec.virt_addr, len(reloc_sec.data)
+
+    # The loader must rebase absolute data pointers in EXEs as well as DLLs.
+    reloc_sec = pe.add_section('.reloc', build_base_relocations(base_relocations), 0x42000040)
+    pe.layout()
+    pe.reloc_rva, pe.reloc_size = reloc_sec.virt_addr, len(reloc_sec.data)
 
     if debug_info:
         from .debug_info import build_dwarf
@@ -2401,12 +2401,13 @@ def main(argv: List[str]) -> int:
         args.target = library_aliases[args.target]
         args.emit = 'library'
     embedded = project_build.resources if project_build is not None else ()
-    if embedded and (pack_options.mode or args.target not in ('windows-x64', 'linux-x64')):
-        print("CompileOptionError: embedded resources require an unpacked Windows or Linux x64 image")
+    packed_windows = args.target == 'windows-x64' and not pack_options.upx
+    if embedded and ((pack_options.mode and not packed_windows) or args.target not in ('windows-x64', 'linux-x64')):
+        print("CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image")
         return 2
 
-    if args.emit == 'library' and (pack_options.mode or args.object_pipeline or args.debug_info or args.pdb):
-        print('CompileOptionError: --emit library cannot be combined with packing, object pipeline or debug options')
+    if args.emit == 'library' and ((pack_options.mode and not packed_windows) or args.object_pipeline or args.debug_info or args.pdb):
+        print('CompileOptionError: library packing requires the built-in Windows x64 packer and no object linking or debug options')
         return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')

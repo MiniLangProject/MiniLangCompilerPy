@@ -8,7 +8,11 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.27.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.28.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.28 fixes Windows x64 executable rebasing and adds built-in
+packing for MiniLang DLLs and programs with resources. Rebuild affected
+Windows executables. See the [release notes](RELEASE_NOTES_1.3.28.md).
 
 Version 1.3.27 adds embedded project resources to unpacked Windows and Linux
 executables and libraries. See the [release notes](RELEASE_NOTES_1.3.27.md).

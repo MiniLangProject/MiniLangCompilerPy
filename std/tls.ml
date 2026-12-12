@@ -12,12 +12,12 @@ you may not use this file except in compliance with the License.
 
 package std.tls
 #if TARGET_OS == "windows"
-import std.tls._schannel as native
+import std.tls._schannel as tlsProvider
 #else
 #if TARGET_OS == "minux"
-import std.tls._minux as native
+import std.tls._minux as tlsProvider
 #else
-import std.tls._openssl as native
+import std.tls._openssl as tlsProvider
 #endif
 #endif
 
@@ -195,12 +195,12 @@ end function
 
 /// Return the target-native provider: Schannel on Windows or OpenSSL 3 on Linux.
 function nativeProvider()
-  return Provider(native.providerName(), native.openClient, native.openServer, native.sendBytes, native.receiveBytes, native.shutdownStream, native.closeStream, native.sendRange)
+  return Provider(tlsProvider.providerName(), tlsProvider.openClient, tlsProvider.openServer, tlsProvider.sendBytes, tlsProvider.receiveBytes, tlsProvider.shutdownStream, tlsProvider.closeStream, tlsProvider.sendRange)
 end function
 
 /// Provide the native provider name operation for this standard-library module.
 function nativeProviderName()
-  return native.providerName()
+  return tlsProvider.providerName()
 end function
 
 /// Provide the connect client operation for this standard-library module.

@@ -454,8 +454,9 @@ state; distinct images have independent state.
 - Libraries include the runtime they need. Standard-library modules retain
   their usual operating-system dependencies; this is not a guarantee of zero
   external platform libraries.
-- Packing, object-pipeline linking and program-only debugging switches are
-  not part of this shared-library mode.
+- Windows x64 DLLs support the [built-in packer](EXECUTABLE_PACKING.md)
+  with `--pack`. Object-pipeline linking and program debugging switches
+  remain unavailable for libraries.
 
 ## Verification
 
@@ -545,7 +546,8 @@ heap even though B itself was entered through the ordinary C ABI.
 ## Embedded project resources
 
 Windows x64 and Linux x64 projects can include binary or text resources in
-unpacked executables and MiniLang libraries. Add a `[resources]` table to the
+executables and MiniLang libraries. Windows x64 also supports `--pack`
+with these resources. Add a `[resources]` table to the
 project manifest and build with `mlc --project minilang.toml`. Relative resource
 paths are resolved beside the manifest.
 

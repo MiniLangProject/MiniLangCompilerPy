@@ -163,7 +163,7 @@ class PEBuilder:
 
         subsystem = int(getattr(self, "subsystem", 3) or 3)
         dll_chars = 0x0100 | 0x8000  # NX_COMPAT | TERMINAL_SERVER_AWARE
-        if self.is_dll:
+        if self.reloc_size:
             dll_chars |= 0x0040  # DYNAMIC_BASE
 
         opt = bytearray()

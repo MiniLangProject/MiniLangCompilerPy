@@ -26,7 +26,7 @@ def prepare(cg, imports, packages, entry):
         if filename.startswith("<native:"):
             files[filename] = filename
         elif not native_imports.is_native_path(filename):
-            module_id = "p:" + package if package else "f:" + os.path.relpath(filename, root).replace("\\", "/")
+            module_id = native_imports.source_id(filename, root, package)
             files[filename] = native_imports.canonical_filename(module_id)
     config["canonical_file_map"] = files
     cg.native_module_config = config

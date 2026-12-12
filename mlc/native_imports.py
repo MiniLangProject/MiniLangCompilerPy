@@ -30,6 +30,21 @@ def identity(data):
     return [zlib.crc32(raw), wire.crc32c(raw)]
 
 
+def source_id(filename, root, package):
+    """Match the self-hosted compiler's module keys across Windows volumes."""
+    if package:
+        return "p:" + package
+    try:
+        relative = os.path.relpath(filename, root).replace("\\", "/")
+    except ValueError:
+        # Windows relpath rejects different drives. In a module identity the
+        # drive itself is a path component, as in _native_source_id in ML.
+        parts = os.path.abspath(root).replace("\\", "/").split("/")
+        relative = "../" * sum(bool(part) for part in parts)
+        relative += os.path.abspath(filename).replace("\\", "/")
+    return "f:" + relative
+
+
 def canonical_filename(module_id):
     """Return the synthetic filename used as a native module package-table key."""
     return "<native:" + module_id + ">"
@@ -176,7 +191,7 @@ def snapshot(frontend, program, packages, aliases, entry, target, imports=()):
     ids = {}
     for filename in groups:
         package = packages.get(filename)
-        module_id = "p:" + package if package else "f:" + os.path.relpath(filename, root).replace("\\", "/")
+        module_id = source_id(filename, root, package)
         ids[filename] = module_id
         file_map[filename] = canonical_filename(module_id)
     records = []

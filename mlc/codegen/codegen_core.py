@@ -54,6 +54,10 @@ class CodegenCore:
 
         def _pretty_script(p: str) -> str:
             """Prefer a short, stable display path (relative to entry root when possible)."""
+            # Generated source names are identities, independent of the build directory.
+            if p in ("<native-library-support>", "__ml_native_semantics__"):
+                return p
+
             def _canonical_std_path(value: str) -> str:
                 norm = str(value).replace('\\', '/')
                 marker = '/std/'

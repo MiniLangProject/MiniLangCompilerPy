@@ -209,9 +209,9 @@ def pack_pe(original,stub):
         raise NativePackingError('invalid PE signature')
     n=struct.unpack_from('<H',original,pe+6)[0]
     opt=pe+24
-    if n!=5 or struct.unpack_from('<H',original,opt)[0]!=0x20b:
-        raise NativePackingError('only compiler-generated five-section PE images can be packed')
-    base=struct.unpack_from('<Q',original,opt+24)[0]
+    if struct.unpack_from('<HH',original,pe+4)[0]!=0x8664 or struct.unpack_from('<H',original,opt)[0]!=0x20b:
+        raise NativePackingError('expected an x64 PE32+ image')
+    is_dll=bool(struct.unpack_from('<H',original,pe+22)[0] & 0x2000)
     entry=struct.unpack_from('<I',original,opt+16)[0]
     import_rva=struct.unpack_from('<I',original,opt+120)[0]
     header_size=struct.unpack_from('<I',original,opt+60)[0]
@@ -228,7 +228,21 @@ def pack_pe(original,stub):
         vs,va,rs,ra=struct.unpack_from('<IIII',original,pos+8)
         char=struct.unpack_from('<I',original,pos+36)[0]
         sections.append([name,vs,va,rs,ra,char])
-    text=next(row for row in sections if row[0]=='.text')
+    if is_dll != (entry==0) or struct.unpack_from('<I',original,opt+144)[0]:
+        raise NativePackingError('expected an unsigned MiniLang executable or entryless DLL')
+    expected=['.text','.rdata','.data','.bss','.idata']
+    if is_dll:
+        expected.append('.edata')
+    reloc_rva,reloc_size=struct.unpack_from('<II',original,opt+152)
+    if is_dll or reloc_size:
+        expected.append('.reloc')
+    if struct.unpack_from('<I',original,opt+132)[0]:
+        expected.append('.rsrc')
+    if [row[0] for row in sections]!=expected:
+        raise NativePackingError('unsupported PE layout')
+    if '.reloc' in expected and sections[expected.index('.reloc')][1:3]!=[reloc_size,reloc_rva]:
+        raise NativePackingError('invalid PE relocation section')
+    text=sections[0]
     if (text is not sections[0] or text[4]!=header_size or text[3]<=0 or
             text[4]+text[3]>len(original)):
         raise NativePackingError('invalid original PE text')
@@ -240,14 +254,17 @@ def pack_pe(original,stub):
     loader_va=align(max(row[2]+row[1] for row in sections),section_align)
     packed_va=align(loader_va+len(stub),section_align)
     blob=bytearray(stub)
-    for i,val in enumerate((base+packed_va,base+text[2],len(original_text),len(packed),base+entry,
-                            base+imports['VirtualProtect'],base+imports['ExitProcess'],
+    # Relative to the parameter table, so the existing .reloc stays intact.
+    params_rva=loader_va+len(stub)-9*8
+    for i,val in enumerate((packed_va-params_rva,text[2]-params_rva,len(original_text),len(packed),
+                            0 if is_dll else entry-params_rva,
+                            imports['VirtualProtect']-params_rva,imports['ExitProcess']-params_rva,
                             align(text[1],section_align),fnv32(packed))):
         marker=bytes([(i+1)*0x11])*8
         pos=blob.find(marker)
         if pos<0:
             raise NativePackingError('missing PE loader patch marker')
-        struct.pack_into('<Q',blob,pos,val)
+        struct.pack_into('<q',blob,pos,val)
     cursor=header_size
     result=bytearray(original[:header_size])
     text[3]=text[4]=0
@@ -298,8 +315,27 @@ def _elf_loads(image):
             if row[0]==1 and row[2]!=0}
 
 
+def _content_end(image):
+    """Preserve the resource directory and native module envelope at EOF."""
+    end=len(image)
+    if image[:2]==b'MZ':
+        for magic in (b'MLNMIR01',b'MLRES001'):
+            if end<24 or image[end-24:end-16]!=magic:
+                continue
+            version,size,extra=struct.unpack_from('<III',image,end-16)
+            if magic==b'MLRES001':
+                size+=extra
+            if version!=1 or size>end-24:
+                raise NativePackingError('invalid MiniLang overlay')
+            end-=24+size
+    return end
+
+
 def unpack_image(image):
     """Restore the exact original image from the checked native footer."""
+    end=_content_end(image)
+    tail=image[end:]
+    image=image[:end]
     if len(image)<FOOTER.size or image[-8:]!=MAGIC:
         raise NativePackingError('not a native MiniLang packed image')
     (original_size,text_off,text_size,packed_off,packed_size,base_size,
@@ -313,7 +349,11 @@ def unpack_image(image):
     prefix=image[base_size:base_size+prefix_size]
     if zlib.crc32(base)!=base_crc or zlib.crc32(prefix)!=prefix_crc:
         raise NativePackingError('packed image checksum mismatch')
+    if len(tail)>original_size-text_off-text_size:
+        raise NativePackingError('invalid packed overlay size')
     result=bytearray(original_size)
+    if tail:
+        result[-len(tail):]=tail
     result[:prefix_size]=prefix
     result[text_off:text_off+text_size]=lz4_decode(base[packed_off:packed_off+packed_size],text_size)
     if prefix[:2]==b'MZ':
@@ -358,7 +398,9 @@ def is_minux_elf(image):
 def pack_image(original):
     """Pack compiler-generated PE/ELF code, then prove exact restoration."""
     if not 0<len(original)<=IMAGE_LIMIT:raise NativePackingError('invalid input size')
-    if original[-8:]==MAGIC:raise NativePackingError('image is already packed')
+    end=_content_end(original)
+    tail=original[end:]
+    if original[end-8:end]==MAGIC:raise NativePackingError('image is already packed')
     try:
         if original[:2]==b'MZ':
             base,text_off,text_size,packed_off,packed_size=pack_pe(original,pack_loader_bytes.WINDOWS)
@@ -371,12 +413,12 @@ def pack_image(original):
     except (IndexError, KeyError, StopIteration, UnicodeError, struct.error, ValueError) as exc:
         raise NativePackingError(f'unsupported compiler image: {exc}') from exc
     prefix=original[:text_off]
-    if len(base)+len(prefix)+FOOTER.size>=len(original):
+    if len(base)+len(prefix)+FOOTER.size+len(tail)>=len(original):
         raise NativePackingError('packing would not make this executable smaller')
     footer=FOOTER.pack(len(original),text_off,text_size,packed_off,packed_size,
                        len(base),len(prefix),zlib.crc32(original),zlib.crc32(base),
                        zlib.crc32(prefix),MAGIC)
-    packed=base+prefix+footer
+    packed=base+prefix+footer+tail
     if original[:4]==b'\x7fELF' and is_minux and len(packed)>16*1024*1024:
         raise NativePackingError('packed MinUX image exceeds the loader limit of 16 MiB')
     if unpack_image(packed)!=original:
