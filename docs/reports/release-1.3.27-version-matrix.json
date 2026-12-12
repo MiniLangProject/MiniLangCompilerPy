@@ -1,0 +1,113 @@
+{
+  "version": "1.3.27",
+  "buildHost": "linux-x64",
+  "versionsChecked": [
+    "MiniLangCompilerPy",
+    "MiniLangCompilerML linux-x64"
+  ],
+  "compileTimeVersionChecked": [
+    "MiniLangCompilerPy",
+    "MiniLangCompilerML linux-x64"
+  ],
+  "resourceTests": {
+    "direct": {
+      "byteIdentical": true,
+      "outcomes": [
+        "[OK] mlc_win64.py linux-x64 resources (executed)",
+        "[OK] mlc-linux linux-x64 resources (executed)",
+        "[OK] mlc_win64.py windows-x64 resources (built)",
+        "[OK] mlc-linux windows-x64 resources (built)"
+      ]
+    },
+    "object": {
+      "byteIdentical": true,
+      "outcomes": [
+        "[OK] mlc_win64.py linux-x64 resources (executed)",
+        "[OK] mlc-linux linux-x64 resources (executed)",
+        "[OK] mlc_win64.py windows-x64 resources (built)",
+        "[OK] mlc-linux windows-x64 resources (built)"
+      ]
+    }
+  },
+  "sharedPluginTests": [
+    "[OK] mlc_win64.py -> mlc_win64.py linux-x64 shared plugin (executed)",
+    "[OK] mlc-linux -> mlc_win64.py linux-x64 shared plugin (executed)",
+    "[OK] mlc_win64.py -> mlc-linux linux-x64 shared plugin (executed)",
+    "[OK] mlc-linux -> mlc-linux linux-x64 shared plugin (executed)"
+  ],
+  "pythonNativeMetadataUnitTests": 6,
+  "linuxBootstrapChecks": [
+    "version",
+    "monolithic and MLO smoke",
+    "byte-identical smoke executables",
+    "project build"
+  ],
+  "runtimeSourceRelease": "v1.3.26",
+  "nativePackages": {
+    "linux-x64": {
+      "compiler": {
+        "file": "mlc-linux",
+        "bytes": 89125440,
+        "sha256": "3e28ecbb716c5f8187de434e4aaa50b2ec7825be09ad9deb0a92586e950a0c1b",
+        "executed": true
+      },
+      "formatter": {
+        "file": "mlfmt-linux",
+        "bytes": 1856192,
+        "sha256": "de44419110e9fad8635c60280ca9793581ef1d0ed68d64d2abe41dc3c195a9a8",
+        "executed": false
+      },
+      "testTool": {
+        "file": "mltest-linux",
+        "bytes": 1446128,
+        "sha256": "e82d45e09a964d09446dbd5442d76c46864afb63d2e7f105af4d5737984d5143",
+        "executed": false
+      }
+    },
+    "windows-x64": {
+      "compiler": {
+        "file": "mlc-windows.exe",
+        "bytes": 89095680,
+        "sha256": "054b953a72cdad9a6fdc00bdf8537db2391ea5841f57b30e410592ac4ec6a5ae",
+        "executed": false
+      },
+      "formatter": {
+        "file": "mlfmt-windows",
+        "bytes": 1811456,
+        "sha256": "087349fdada4fa7aefa456d87adc59174cc8fe26763dc8a1f530b87c18e30525",
+        "executed": false
+      },
+      "testTool": {
+        "file": "mltest-windows",
+        "bytes": 1438720,
+        "sha256": "752057ade42248dc9fda42ed4d3a64b3973a560ea360b21ece24cf10e5f021d4",
+        "executed": false
+      }
+    },
+    "minux-x64": {
+      "compiler": {
+        "file": "mlc-minux",
+        "bytes": 14291293,
+        "sha256": "52ee142d2c4eb60d5ecf76b17e0cf7f2f578f38cfe7f5d52a4601608c97b1989",
+        "executed": false
+      },
+      "packing": {
+        "format": "MLNPACK1",
+        "compressor": "LZ4 HC",
+        "compressorVersion": "1.10.0",
+        "compressionLevel": 12,
+        "buildLibrary": "liblz4.so.1",
+        "runtimeDependencyAdded": false,
+        "loaderChanged": false,
+        "originalBytes": 89107360,
+        "originalSha256": "baafbc0aef9eaafcb33a4bf27057a898623b5ad16a69e3a6d1cc931f8443e96f",
+        "codeBytes": 88385617,
+        "compressedCodeBytes": 13562157,
+        "packedBytes": 14291293,
+        "packedSha256": "52ee142d2c4eb60d5ecf76b17e0cf7f2f578f38cfe7f5d52a4601608c97b1989",
+        "loaderLimitBytes": 16777216,
+        "exactRoundtripVerified": true
+      }
+    }
+  }
+}

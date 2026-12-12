@@ -2,6 +2,13 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.27 - 2026-12-12
+
+- Embed named files from the project manifest in unpacked PE and ELF images.
+- Enumerate and read resources without loading the image. Include resource
+  contents in project cache fingerprints while preserving the native ABI.
+- Include the relocation-safe native method dispatch fixes added since 1.3.26.
+
 ## 1.3.26 - 2026-12-11
 
 - Discover, validate and load native plugins built after their host.

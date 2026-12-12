@@ -8,7 +8,10 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.26.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.27.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.27 adds embedded project resources to unpacked Windows and Linux
+executables and libraries. See the [release notes](RELEASE_NOTES_1.3.27.md).
 
 Version 1.3.26 adds direct interface dispatch on dynamically loaded plugin
 classes, deferred plugin attachment, and auto-properties, events and
