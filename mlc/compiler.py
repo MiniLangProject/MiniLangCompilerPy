@@ -26,7 +26,7 @@ from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.28"
+COMPILER_VERSION = "1.3.29"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -1596,6 +1596,7 @@ def compile_to_exe(
     incremental_cache: Optional[str] = None,
     syntax: str = "auto",
     emit: str = "program",
+    version_metadata: tuple[tuple[str, str], ...] = (),
 ) -> None:
     """Compile one MiniLang entry file and its imports to a native x64 image."""
 
@@ -1973,6 +1974,8 @@ def compile_to_exe(
     reloc_sec = pe.add_section('.reloc', build_base_relocations(base_relocations), 0x42000040)
     pe.layout()
     pe.reloc_rva, pe.reloc_size = reloc_sec.virt_addr, len(reloc_sec.data)
+    if emit == 'program':
+        pe.add_version_resource(version_metadata)
 
     if debug_info:
         from .debug_info import build_dwarf
@@ -2581,6 +2584,7 @@ def main(argv: List[str]) -> int:
             compile_defines=compile_defines,
             syntax=args.syntax,
             emit=args.emit,
+            version_metadata=project_build.metadata if project_build is not None else (),
             incremental_cache=(str(project_build.cache_dir) if project_build is not None else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )

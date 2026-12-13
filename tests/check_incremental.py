@@ -50,13 +50,14 @@ def main():
         alpha.write_text(alpha_original, encoding="utf-8")
         omega.write_text(omega_original, encoding="utf-8")
 
-        def compile_one(name, command, flags, scenario, cached, extra=(), success=True):
+        def compile_one(name, command, flags, scenario, cached, extra=(), success=True, source=None):
             output = root / (name + ("-cached" if cached else "-clean") + ".exe")
+            source = root / "main.ml" if source is None else source
             options = ["--target", args.target, "--no-asm", *flags, *extra]
             if cached:
                 options += ["--incremental-cache", str(root / ("cache-" + name))]
             started = time.perf_counter()
-            result = subprocess.run([*command, str(root / "main.ml"), str(output), *options],
+            result = subprocess.run([*command, str(source), str(output), *options],
                                     cwd=repo, capture_output=True, text=True, timeout=180)
             elapsed = time.perf_counter() - started
             log = result.stdout + result.stderr
@@ -83,13 +84,13 @@ def main():
         ]
         for scenario, mutate in scenarios:
             mutate()
-            hashes = set()
+            hashes = {}
             for name, command, flags in backends:
                 cached, counts, _ = compile_one(name, command, flags, scenario, True)
                 cached_hash = digest(cached)
                 clean, _, _ = compile_one(name, command, flags, scenario, False)
                 assert cached_hash == digest(clean), f"{name}/{scenario}: stale or different code"
-                hashes.add(cached_hash)
+                hashes[name] = cached_hash
                 if scenario == "unchanged":
                     assert counts[0] >= 3 and counts[1] == 0, (name, scenario, counts)
                 if scenario == "integer-body":
@@ -99,7 +100,7 @@ def main():
                     assert run.returncode == 0, (name, scenario, run.stdout, run.stderr)
                     if scenario == "integer-body":
                         assert run.stdout.splitlines()[0].strip() == "43", run.stdout
-            assert len(hashes) == 1, f"{scenario}: compiler/pipeline byte mismatch"
+            assert len(set(hashes.values())) == 1, f"{scenario}: compiler/pipeline byte mismatch: {hashes}"
             if previous and scenario == "integer-body":
                 assert hashes != previous, "changed source produced old executable"
             previous = hashes
@@ -158,6 +159,7 @@ def main():
 
         # Manifest builds combine the old exact artifact cache with function
         # reuse after an edit. Explicit bypass must also reach MLO subprocesses.
+        branded_hashes = {}
         for name, command, flags in backends:
             alpha.write_text(alpha_original, encoding="utf-8")
             omega.write_text(omega_original, encoding="utf-8")
@@ -188,7 +190,53 @@ def main():
             after = {str(p.relative_to(project_cache)): (p.stat().st_mtime_ns, digest(p))
                      for p in project_cache.rglob("*") if p.is_file()}
             assert before == after and "reused=" not in bypass_log, (name, bypass_log)
-        print("PASS manifest exact hits, partial reuse, and child-process bypass", flush=True)
+            unbranded_image = output.read_bytes()
+            manifest_body = manifest.read_text(encoding="utf-8")
+            metadata = '\n[metadata]\nname = "Prüfwerkzeug"\ndescription = "Dateien prüfen 🔐"\nversion = "1.2.3"\n'
+            manifest.write_text(manifest_body + metadata, encoding="utf-8")
+            assert "cache hit; restored" not in project_build(), name
+            branded_image = output.read_bytes()
+            branded_hashes[name] = hashlib.sha256(branded_image).hexdigest()
+            if args.target == "windows-x64":
+                pe_offset = int.from_bytes(branded_image[0x3c:0x40], "little")
+                resource_rva_offset = pe_offset + 24 + 112 + 2 * 8
+                assert int.from_bytes(branded_image[resource_rva_offset:resource_rva_offset + 4], "little"), name
+                assert "Dateien prüfen 🔐".encode("utf-16le") in branded_image, name
+                assert "cache hit; restored" in project_build(), name
+                manifest.write_text(manifest_body + metadata.replace("1.2.3", "2.0.4.5"), encoding="utf-8")
+                assert "cache hit; restored" not in project_build(), name
+                assert "2.0.4.5".encode("utf-16le") in output.read_bytes(), name
+                manifest.write_text(manifest_body + metadata.replace('version = "1.2.3"\n', ""), encoding="utf-8")
+                project_build()
+                partial_image = output.read_bytes()
+                assert "0.0.0.0".encode("utf-16le") in partial_image, name
+                assert "Dateien prüfen 🔐".encode("utf-16le") in partial_image, name
+            else:
+                assert branded_image == unbranded_image, name
+        assert len(set(branded_hashes.values())) == 1, f"manifest compiler/pipeline byte mismatch: {branded_hashes}"
+        print("PASS manifest cache, child-process bypass, and version metadata", flush=True)
+
+        layouts = root / "layouts.ml"
+        layouts.write_text(
+            'binary struct Scalar\n  amount as f32\nend struct\n'
+            'binary struct Reference\n  label as string\nend struct\n'
+            'function main(args)\n  x = Scalar(1.5)\n  y = Reference("kept")\n'
+            '  gc_collect()\n  print x.amount\n  print y.label\nend function\n',
+            encoding="utf-8",
+        )
+        layout_hashes = {}
+        debug_hashes = {}
+        for name, command, flags in backends:
+            image, _, _ = compile_one(name, command, flags, "binary-layouts", False, source=layouts)
+            layout_hashes[name] = digest(image)
+            if "--object-pipeline" not in flags:
+                # Both compilers support DWARF through the monolithic pipeline.
+                image, _, _ = compile_one(name, command, flags, "debug-info", False, ["--debug-info"])
+                debug_hashes[name] = digest(image)
+        assert len(set(layout_hashes.values())) == 1, f"binary layout compiler/pipeline byte mismatch: {layout_hashes}"
+        assert len(set(debug_hashes.values())) == 1, f"DWARF compiler byte mismatch: {debug_hashes}"
+        print("PASS binary layouts and debug information", flush=True)
+
 
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

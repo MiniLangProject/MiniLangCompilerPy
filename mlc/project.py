@@ -36,6 +36,7 @@ class ProjectBuild:
     # ordinary source-only projects.
     native_inputs: List[str] = field(default_factory=list, compare=False)
     resources: Tuple[Tuple[str, bytes], ...] = ()
+    metadata: tuple[tuple[str, str], ...] = ()
 
     @property
     def state_path(self) -> Path:
@@ -59,6 +60,25 @@ _KEYS = {
     "entry", "input", "output", "include", "import_paths", "subsystem",
     "target", "object_pipeline", "incremental", "cache_dir", "compiler_args",
 }
+
+
+_VERSION_FIELDS = {
+    "name": "ProductName",
+    "description": "FileDescription",
+    "version": "FileVersion",
+    "copyright": "LegalCopyright",
+}
+
+
+def _version_metadata(value: Any) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, dict):
+        raise ProjectError("project metadata must be a [metadata] table")
+    for key, item in value.items():
+        if key not in _VERSION_FIELDS:
+            raise ProjectError(f"unknown metadata field: {key}")
+        if not isinstance(item, str) or "\0" in item:
+            raise ProjectError(f"metadata field '{key}' must be a string without NUL characters")
+    return tuple((_VERSION_FIELDS[key], value[key]) for key in _VERSION_FIELDS if value.get(key))
 
 
 def _path(base: Path, value: Any, field: str) -> Path:
@@ -147,13 +167,14 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
         parsed = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ProjectError(f"invalid project manifest: {exc}") from exc
-    cfg = parsed.get("project", {k: v for k, v in parsed.items() if k != "resources"})
+    cfg = parsed.get("project", {k: v for k, v in parsed.items() if k not in ("resources", "metadata")})
     if not isinstance(cfg, dict):
         raise ProjectError("project manifest must contain a [project] table")
     unknown = sorted(set(cfg) - _KEYS)
     if unknown:
         raise ProjectError("unknown project field(s): " + ", ".join(unknown))
 
+    metadata = _version_metadata(parsed.get("metadata", {}))
     base = manifest.parent
     entry = _path(base, cfg.get("entry", cfg.get("input")), "entry")
     output = _path(base, cfg.get("output"), "output")
@@ -195,7 +216,7 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
 
     cache_dir = _path(base, cfg.get("cache_dir", ".minilang-cache"), "cache_dir")
     embedded = _project_resources(parsed.get("resources", {}), base, output)
-    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]), resources=embedded)
+    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]), resources=embedded, metadata=metadata)
 
 
 def _iter_quoted_imports(source: str) -> Iterable[str]:
@@ -359,6 +380,8 @@ def fingerprint(project: ProjectBuild, input_path: str, include_dirs: Sequence[s
     h.update(b"MiniLang-project-cache-v2\0")
     h.update("\0".join(project.expanded_args).encode("utf-8"))
     h.update(project.manifest.read_bytes())
+    for key, value in project.metadata:
+        h.update(f"\0{key}\0{value}".encode("utf-8"))
     for name, data in project.resources:
         h.update(b"\0resource\0")
         h.update(name.encode("ascii") + b"\0")

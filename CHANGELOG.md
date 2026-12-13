@@ -2,6 +2,12 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.29 - 2026-12-13
+
+- Add optional Windows version resources to project executables via `[metadata]`.
+- Match DWARF output between the Python and self-hosted compilers.
+- Check byte parity for project metadata, binary layouts and debug builds.
+
 ## 1.3.28 - 2026-12-12
 
 - Emit PE base relocations for Windows executables and enable dynamic rebasing.

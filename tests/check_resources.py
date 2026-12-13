@@ -45,7 +45,8 @@ def exercise(compiler, target, folder, object_pipeline):
         manifest.write_text(
             f'[project]\nentry = "{entry}"\noutput = "{output.name}"\ntarget = "{target}"\n'
             f'object_pipeline = {str(object_mode).lower()}\n'
-            '[resources]\n' + resource_table + '\n',
+            '[resources]\n' + resource_table + '\n'
+            + ('[metadata]\nname = "Resource test"\nversion = "1.2.3"\n' if entry == "main.ml2" else ''),
             encoding="utf-8",
         )
         return checked(command + ["--project", str(manifest), "-I", str(ROOT), *options],
@@ -90,6 +91,16 @@ def exercise(compiler, target, folder, object_pipeline):
     build("main.ml2", app, text_resources, object_mode=object_pipeline)
     assert app.read_bytes() != first
     verify("Größe")
+    if windows:
+        original = app.read_bytes()
+        assert "VS_VERSION_INFO".encode("utf-16le") in original
+        build("main.ml2", app, text_resources, ["--pack"], object_mode=object_pipeline)
+        assert "VS_VERSION_INFO".encode("utf-16le") in app.read_bytes()
+        verify("Größe")
+        unpacked = folder / "unpacked.exe"
+        checked(command + ["--unpack-exe", str(app), str(unpacked)], f"{compiler.name}: unpack resources", cwd=folder)
+        assert unpacked.read_bytes() == original
+        unpacked.unlink()
     print(f"[OK] {compiler.name} {target} resources ({'executed' if runner else 'built'})", flush=True)
     return library_initial, first
 

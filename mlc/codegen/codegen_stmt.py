@@ -3560,15 +3560,6 @@ class CodegenStmt:
         """Lower one statement using the current lexical and cleanup state."""
 
         ml = self.ml
-        if self.debug_info:
-            filename = getattr(s, '_filename', None)
-            line = getattr(s, '_line', 0)
-            if (isinstance(filename, str) and filename and filename != '__ml_generated__'
-                    and isinstance(line, int) and line > 0):
-                self.asm.mark_debug_location(
-                    os.path.abspath(filename), line, int(getattr(s, '_col', 0) or 0),
-                    str(getattr(self, '_current_fn_qname', '') or ''))
-
         # Track per-file package prefix for implicit name resolution.
         #
         # Declarations in `package X` files are qualified as `X.<name>` by the decl collector.
@@ -3638,6 +3629,21 @@ class CodegenStmt:
 
         if hasattr(ml, 'Import') and isinstance(s, ml.Import):
             return
+
+        if hasattr(ml, 'ExternFunctionDef') and isinstance(s, ml.ExternFunctionDef):
+            if bool(getattr(self, 'in_function', False)):
+                raise self.error('extern function declarations are only allowed at top-level', s)
+            # Externs are collected by the frontend/compiler into extern_sigs.
+            return
+
+        if self.debug_info:
+            filename = getattr(s, '_filename', None)
+            line = getattr(s, '_line', 0)
+            if (isinstance(filename, str) and filename and filename != '__ml_generated__'
+                    and isinstance(line, int) and line > 0):
+                a.mark_debug_location(
+                    os.path.abspath(filename), line, int(getattr(s, '_col', 0) or 0),
+                    str(getattr(self, '_current_fn_qname', '') or ''))
 
         # const name = expr
         if hasattr(ml, 'ConstDecl') and isinstance(s, ml.ConstDecl):
@@ -5571,13 +5577,6 @@ class CodegenStmt:
             if not self.in_function:
                 raise self.error("'defer' outside function", s)
             self._emit_defer_registration(s)
-            return
-
-        # extern function ... (top-level only; declaration-only)
-        if hasattr(ml, 'ExternFunctionDef') and isinstance(s, ml.ExternFunctionDef):
-            if bool(getattr(self, 'in_function', False)):
-                raise self.error('extern function declarations are only allowed at top-level', s)
-            # Externs are collected by the frontend/compiler into extern_sigs; nothing to emit here.
             return
 
         # Unsupported statements for now
