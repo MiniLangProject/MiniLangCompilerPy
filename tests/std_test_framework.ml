@@ -78,6 +78,9 @@ function expectedError()
   return error(77, "expected")
 end function
 
+function noOp()
+end function
+
 function main(args)
   check(test.assertError(expectedError) == true, "assertError")
   check(test.assertErrorCode(expectedError, 77) == true, "assertErrorCode")
@@ -130,6 +133,31 @@ function main(args)
   unmatched.filter = "not present"
   unmatched_summary = test.execute([suite], unmatched)
   check(unmatched_summary.total() == 0 and [_before_all, _after_all, _before_each, _after_each] == fixture_counts, "empty selection skips fixtures")
+
+  large_suite = test.Suite.new("large")
+  large_suite.cases = array(257)
+  for i = 0 to 256
+    case_result = test.TestCase.new("case " + i, noOp)
+    case_result.line = i + 1
+    large_suite.cases[i] = case_result
+  end for
+  repeated = test.RunOptions.defaults()
+  repeated.repeat = 2
+  large_summary = test.execute([large_suite], repeated)
+  check(large_summary.passed == 514 and len(large_summary.results) == 514, "large result collection count")
+  correct_order = true
+  for i = 0 to 513
+    expected_name = "case " + (i % 257) + " [" + (i div 257 + 1) + "/2]"
+    result = large_summary.results[i]
+    if result.name != expected_name or result.line != (i % 257) + 1 or result.status != test.STATUS_PASSED then
+      correct_order = false
+      break
+    end if
+  end for
+  check(correct_order, "large result collection order and metadata")
+
+  invalid_summary = test.execute(void, options)
+  check(invalid_summary.failed == 1 and len(invalid_summary.results) == 1 and invalid_summary.results[0].name == "configuration", "configuration result collection")
 
   if _failures > 0 then return 1 end if
   print "[OK] std.test framework"

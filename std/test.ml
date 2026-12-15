@@ -19,6 +19,7 @@ limitations under the License.
 
 package std.test
 
+import std.ds.list as lists
 import std.fs as fs
 import std.string as strings
 import std.string_builder as builders
@@ -478,8 +479,8 @@ end function
 
 /// Append a result and update aggregate counters.
 /// @internal
-function _record(summary, result)
-  summary.results = summary.results + [result]
+function _record(summary, results, result)
+  results.add(result)
   if result.status == STATUS_PASSED then summary.passed = summary.passed + 1
   else if result.status == STATUS_SKIPPED then summary.skipped = summary.skipped + 1
   else summary.failed = summary.failed + 1
@@ -511,11 +512,13 @@ end function
 /// @param options Effective RunOptions.
 function execute(suites, options)
   summary = RunSummary(0, 0, 0, 0, [])
+  results = lists.List.new()
   run_started = time.ticks()
   stop = false
 
   if typeof(suites) != "array" then
-    _record(summary, TestResult("std.test", "configuration", STATUS_FAILED, 0, "execute expects an array of suites", "", 0, [], []))
+    _record(summary, results, TestResult("std.test", "configuration", STATUS_FAILED, 0, "execute expects an array of suites", "", 0, [], []))
+    summary.results = results.toArray()
     return summary
   end if
 
@@ -526,7 +529,7 @@ function execute(suites, options)
       before_all_failure = void
       if not options.list_only then before_all_failure = _runHook(suite.name, "beforeAll", suite.before_all) end if
       if typeof(before_all_failure) == "struct" then
-        _record(summary, before_all_failure)
+        _record(summary, results, before_all_failure)
         if options.fail_fast then stop = true end if
       end if
 
@@ -543,13 +546,13 @@ function execute(suites, options)
             if options.repeat > 1 then display_name = display_name + " [" + (repetition + 1) + "/" + options.repeat + "]" end if
 
             if options.list_only then
-              _record(summary, TestResult(suite.name, display_name, STATUS_SKIPPED, 0, "listed only", test_case.source, test_case.line, test_case.categories, test_case.covers))
+              _record(summary, results, TestResult(suite.name, display_name, STATUS_SKIPPED, 0, "listed only", test_case.source, test_case.line, test_case.categories, test_case.covers))
               continue
             end if
             if test_case.skipped then
               reason = test_case.skip_reason
               if reason == "" then reason = "marked with @skip" end if
-              _record(summary, TestResult(suite.name, display_name, STATUS_SKIPPED, 0, reason, test_case.source, test_case.line, test_case.categories, test_case.covers))
+              _record(summary, results, TestResult(suite.name, display_name, STATUS_SKIPPED, 0, reason, test_case.source, test_case.line, test_case.categories, test_case.covers))
               continue
             end if
 
@@ -569,7 +572,7 @@ function execute(suites, options)
             else
               result = TestResult(suite.name, display_name, STATUS_PASSED, duration, "", test_case.source, test_case.line, test_case.categories, test_case.covers)
             end if
-            _record(summary, result)
+            _record(summary, results, result)
             if result.status == STATUS_FAILED and options.fail_fast then stop = true end if
           end for
           repetition = repetition + 1
@@ -578,12 +581,13 @@ function execute(suites, options)
 
       if not options.list_only then
         after_all_failure = _runHook(suite.name, "afterAll", suite.after_all)
-        if typeof(after_all_failure) == "struct" then _record(summary, after_all_failure) end if
+        if typeof(after_all_failure) == "struct" then _record(summary, results, after_all_failure) end if
       end if
       if stop then break end if
     end for
   end if
 
+  summary.results = results.toArray()
   summary.duration_ms = time.elapsed(run_started, time.ticks())
   if typeof(summary.duration_ms) != "int" then summary.duration_ms = 0 end if
   return summary

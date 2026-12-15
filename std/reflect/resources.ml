@@ -3,6 +3,7 @@ package std.reflect.resources
 
 import std.io.file as fileio
 import std.checksum.crc32 as crc32
+import std.ds.list as lists
 import std.reflect._module_image as image
 import std.process as process
 
@@ -63,9 +64,9 @@ function _directory(file)
   pos = 0
   nextOffset = 0
   previous = ""
-  entries = []
+  entries = lists.List.new()
   while pos < count
-    if count - pos < 12 or len(entries) >= MAX_COUNT then return _invalid() end if
+    if count - pos < 12 or entries.len() >= MAX_COUNT then return _invalid() end if
     offset = image._u32(directory, pos)
     size = image._u32(directory, pos + 4)
     nameSize = image._u32(directory, pos + 8)
@@ -77,13 +78,13 @@ function _directory(file)
     if not image.valid_utf8(raw, 0, nameSize) then return _invalid() end if
     name = decode(raw)
     if not validName(name) or bytesCompare(bytes(previous), raw) >= 0 then return _invalid() end if
-    entries = entries + [[name, offset, size]]
+    entries.add([name, offset, size])
     previous = name
     nextOffset = offset + size
     pos = pos + nameSize
   end while
   if nextOffset != payload then return _invalid() end if
-  return [directoryOffset - payload, entries]
+  return [directoryOffset - payload, entries.toArray()]
 end function
 
 function _withFile(path, reader)
@@ -97,9 +98,12 @@ end function
 
 function _list(file)
   table = _directory(file)
-  result = []
-  for each entry in table[1]
-    result = result + [ResourceInfo(entry[0], entry[2])]
+  entries = table[1]
+  result = array(len(entries))
+  index = 0
+  for each entry in entries
+    result[index] = ResourceInfo(entry[0], entry[2])
+    index = index + 1
   end for
   return result
 end function

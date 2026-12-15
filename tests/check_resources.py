@@ -3,7 +3,9 @@
 import argparse
 import os
 from pathlib import Path
+import struct
 import tempfile
+import zlib
 
 from check_ml2 import checked, command_for, runtime
 
@@ -19,10 +21,27 @@ dynamic main(dynamic args) {
     if (len(plugin.resources) != 1 || plugin.resources[0].name != "image.icon" || plugin.resources[0].size != 3) { return 3; }
     if (hex(res.readBytes(args[0], "image.icon")) != "00ff01" || typeof(try(res.readText(args[0], "image.icon"))) != "error") { return 4; }
     if (typeof(try(res.list(args[1]))) != "error") { return 5; }
+    dynamic large = res.list(args[2]);
+    if (len(large) != 4096 || large[0].name != "resource0000" || large[2048].name != "resource2048"
+        || large[4095].name != "resource4095" || large[4095].size != 1
+        || hex(res.readBytes(args[2], "resource4095")) != "ff") { return 6; }
+    if (typeof(try(res.list(args[3]))) != "error") { return 7; }
+    if (len(res.list(args[4])) != 0) { return 8; }
     print(res.readText("", "text.message"));
     return 0;
 }
 """.lstrip()
+
+
+def write_resource_fixture(path, count):
+    """Write a data-only resource overlay with one byte per entry."""
+    directory = bytearray()
+    for index in range(count):
+        name = f"resource{index:04}".encode("ascii")
+        directory.extend(struct.pack("<III", index, 1, len(name)))
+        directory.extend(name)
+    footer = struct.pack("<8sIIII", b"MLRES001", 1, len(directory), count, zlib.crc32(directory))
+    path.write_bytes(bytes(index % 256 for index in range(count)) + directory + footer)
 
 
 def exercise(compiler, target, folder, object_pipeline):
@@ -74,12 +93,16 @@ def exercise(compiler, target, folder, object_pipeline):
     corrupt = bytearray(library_initial)
     corrupt[-metadata_size - 1] ^= 0x80  # Resource directory checksum.
     broken.write_bytes(corrupt)
+    large = folder / "large.resources"
+    overflow = folder / "overflow.resources"
+    write_resource_fixture(large, 4096)
+    write_resource_fixture(overflow, 4097)
     runner = runtime(target, app)
 
     def verify(expected):
         if not runner:
             return
-        paths = [str(library), str(broken)]
+        paths = [str(item) for item in (library, broken, large, overflow, folder / "empty.dat")]
         if len(runner) > 1:
             paths = ["Z:" + path.replace("/", "\\") for path in paths]
         assert checked(runner + paths, f"{target} resources", cwd=folder).strip() == expected.encode()

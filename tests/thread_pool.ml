@@ -43,6 +43,51 @@ function waitUntilRunning(job)
   return false
 end function
 
+struct CompletionObserver
+  job
+  notice
+  ready
+end struct
+
+function observeCompletion(observer)
+  registration = observer.job._watch(observer.notice)
+  observer.ready.set()
+  arrived = observer.notice.waitFor(5000)
+  return observer.job._unwatch(registration) and arrived
+end function
+
+function checkCompletionRegistrations()
+  job = threadPool.ThreadPoolJob.new(poolWorker, 1)
+  removed = threading.Event.new(true, false)
+  first = threading.Event.new(true, false)
+  last = threading.Event.new(true, false)
+  late = threading.Event.new(true, false)
+  head = job._watch(removed)
+  job._watch(first)
+  for i = 1 to 512
+    transient = job._watch(removed)
+    if not job._unwatch(transient) then return false end if
+  end for
+  job._watch(last)
+  if not job._unwatch(head) or not job._unwatch(head) then return false end if
+  if not job.Cancel() or removed.tryWait() or not first.tryWait() or not last.tryWait() then return false end if
+  job._watch(late)
+  if not late.tryWait() or not job.Dispose() then return false end if
+  if not first.close() or not last.close() or not removed.close() or not late.close() then return false end if
+
+  for i = 1 to 12
+    racing = threadPool.ThreadPoolJob.new(poolWorker, i)
+    notice = threading.Event.new(true, false)
+    ready = threading.Event.new(true, false)
+    worker = Thread(observeCompletion)
+    if not worker.Start(CompletionObserver(racing, notice, ready)) or not ready.waitFor(5000) then return false end if
+    if not racing.Cancel() or not racing.Dispose() then return false end if
+    if not worker.Join(5000) or not worker.Result() or not worker.Close() then return false end if
+    if not notice.close() or not ready.close() then return false end if
+  end for
+  return true
+end function
+
 function main(args)
   if typeof(threadLogicalId()) != "void" then return 37 end if
 
@@ -173,6 +218,8 @@ function main(args)
     i = i + 1
   end while
   if not backlogBlocker.Dispose() or not backlogPool.Dispose() or not backlogGate.close() then return 56 end if
+
+  if not checkCompletionRegistrations() then return 58 end if
 
   print "[OK] thread arguments, logical ids and managed thread pool"
   return 0

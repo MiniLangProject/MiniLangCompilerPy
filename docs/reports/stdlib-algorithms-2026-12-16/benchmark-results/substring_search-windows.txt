@@ -1,0 +1,291 @@
+MiniLang 1.3.29 baseline and optimized source; Windows x64, Ryzen 9 9900X, process affinity logical CPU 8
+benchmarks/substring_search.ml; QueryPerformanceCounter durations in microseconds
+Py old run=1
+one-byte forward_us=36072 reverse_us=32455 iterations=2000000
+short-substring forward_us=56964 reverse_us=48110 iterations=2000000
+early-long forward_us=51909 reverse_us=68072 iterations=2000000
+sparse-long forward_us=66801 reverse_us=80116 iterations=10000
+dense-early-mismatch forward_us=49136 reverse_us=47393 iterations=32
+late-mismatch-256 forward_us=97476 reverse_us=119734 iterations=32
+late-mismatch-1024 forward_us=244006 reverse_us=222184 iterations=32
+late-mismatch-4096 forward_us=688930 reverse_us=583550 iterations=32
+Py new run=1
+one-byte forward_us=38543 reverse_us=38562 iterations=2000000
+short-substring forward_us=52914 reverse_us=42816 iterations=2000000
+early-long forward_us=40719 reverse_us=37493 iterations=2000000
+sparse-long forward_us=32761 reverse_us=27984 iterations=10000
+dense-early-mismatch forward_us=5000 reverse_us=10712 iterations=32
+late-mismatch-256 forward_us=15142 reverse_us=5869 iterations=32
+late-mismatch-1024 forward_us=15050 reverse_us=2923 iterations=32
+late-mismatch-4096 forward_us=13559 reverse_us=5459 iterations=32
+Py new run=2
+one-byte forward_us=38329 reverse_us=35007 iterations=2000000
+short-substring forward_us=40024 reverse_us=48350 iterations=2000000
+early-long forward_us=35270 reverse_us=31670 iterations=2000000
+sparse-long forward_us=36187 reverse_us=33530 iterations=10000
+dense-early-mismatch forward_us=6739 reverse_us=12347 iterations=32
+late-mismatch-256 forward_us=13491 reverse_us=5163 iterations=32
+late-mismatch-1024 forward_us=13895 reverse_us=5020 iterations=32
+late-mismatch-4096 forward_us=13397 reverse_us=2998 iterations=32
+Py old run=2
+one-byte forward_us=33145 reverse_us=33025 iterations=2000000
+short-substring forward_us=58905 reverse_us=42465 iterations=2000000
+early-long forward_us=41975 reverse_us=38341 iterations=2000000
+sparse-long forward_us=61715 reverse_us=47704 iterations=10000
+dense-early-mismatch forward_us=41302 reverse_us=30935 iterations=32
+late-mismatch-256 forward_us=74211 reverse_us=56004 iterations=32
+late-mismatch-1024 forward_us=176778 reverse_us=168803 iterations=32
+late-mismatch-4096 forward_us=486570 reverse_us=501248 iterations=32
+Py old run=3
+one-byte forward_us=31999 reverse_us=29571 iterations=2000000
+short-substring forward_us=48592 reverse_us=42532 iterations=2000000
+early-long forward_us=33245 reverse_us=27007 iterations=2000000
+sparse-long forward_us=39404 reverse_us=44205 iterations=10000
+dense-early-mismatch forward_us=34722 reverse_us=30978 iterations=32
+late-mismatch-256 forward_us=58007 reverse_us=54055 iterations=32
+late-mismatch-1024 forward_us=161512 reverse_us=148962 iterations=32
+late-mismatch-4096 forward_us=485775 reverse_us=490816 iterations=32
+Py new run=3
+one-byte forward_us=37400 reverse_us=33163 iterations=2000000
+short-substring forward_us=48684 reverse_us=34896 iterations=2000000
+early-long forward_us=41809 reverse_us=39131 iterations=2000000
+sparse-long forward_us=32050 reverse_us=28123 iterations=10000
+dense-early-mismatch forward_us=6165 reverse_us=13983 iterations=32
+late-mismatch-256 forward_us=15959 reverse_us=4966 iterations=32
+late-mismatch-1024 forward_us=16152 reverse_us=5221 iterations=32
+late-mismatch-4096 forward_us=12374 reverse_us=3223 iterations=32
+Py new run=4
+one-byte forward_us=25807 reverse_us=36548 iterations=2000000
+short-substring forward_us=59069 reverse_us=46667 iterations=2000000
+early-long forward_us=34263 reverse_us=30764 iterations=2000000
+sparse-long forward_us=29259 reverse_us=41115 iterations=10000
+dense-early-mismatch forward_us=4079 reverse_us=7105 iterations=32
+late-mismatch-256 forward_us=29329 reverse_us=4747 iterations=32
+late-mismatch-1024 forward_us=13521 reverse_us=14580 iterations=32
+late-mismatch-4096 forward_us=15622 reverse_us=4952 iterations=32
+Py old run=4
+one-byte forward_us=27936 reverse_us=20454 iterations=2000000
+short-substring forward_us=35378 reverse_us=38096 iterations=2000000
+early-long forward_us=34493 reverse_us=36048 iterations=2000000
+sparse-long forward_us=44662 reverse_us=47227 iterations=10000
+dense-early-mismatch forward_us=31035 reverse_us=28656 iterations=32
+late-mismatch-256 forward_us=61649 reverse_us=48313 iterations=32
+late-mismatch-1024 forward_us=146055 reverse_us=159150 iterations=32
+late-mismatch-4096 forward_us=459374 reverse_us=497605 iterations=32
+ML old run=1
+one-byte forward_us=36566 reverse_us=20332 iterations=2000000
+short-substring forward_us=56016 reverse_us=35922 iterations=2000000
+early-long forward_us=37923 reverse_us=28298 iterations=2000000
+sparse-long forward_us=45737 reverse_us=48352 iterations=10000
+dense-early-mismatch forward_us=30780 reverse_us=30236 iterations=32
+late-mismatch-256 forward_us=59353 reverse_us=55394 iterations=32
+late-mismatch-1024 forward_us=159700 reverse_us=147379 iterations=32
+late-mismatch-4096 forward_us=480402 reverse_us=447473 iterations=32
+ML new run=1
+one-byte forward_us=35429 reverse_us=29404 iterations=2000000
+short-substring forward_us=43926 reverse_us=43501 iterations=2000000
+early-long forward_us=30750 reverse_us=28534 iterations=2000000
+sparse-long forward_us=26765 reverse_us=36151 iterations=10000
+dense-early-mismatch forward_us=6479 reverse_us=13738 iterations=32
+late-mismatch-256 forward_us=12878 reverse_us=3229 iterations=32
+late-mismatch-1024 forward_us=14707 reverse_us=5474 iterations=32
+late-mismatch-4096 forward_us=15197 reverse_us=5771 iterations=32
+ML new run=2
+one-byte forward_us=35361 reverse_us=34832 iterations=2000000
+short-substring forward_us=47745 reverse_us=34141 iterations=2000000
+early-long forward_us=29039 reverse_us=39544 iterations=2000000
+sparse-long forward_us=26460 reverse_us=26647 iterations=10000
+dense-early-mismatch forward_us=6431 reverse_us=13330 iterations=32
+late-mismatch-256 forward_us=14289 reverse_us=3239 iterations=32
+late-mismatch-1024 forward_us=8515 reverse_us=3124 iterations=32
+late-mismatch-4096 forward_us=8641 reverse_us=3082 iterations=32
+ML old run=2
+one-byte forward_us=34494 reverse_us=31253 iterations=2000000
+short-substring forward_us=46737 reverse_us=28165 iterations=2000000
+early-long forward_us=41825 reverse_us=35371 iterations=2000000
+sparse-long forward_us=85786 reverse_us=53574 iterations=10000
+dense-early-mismatch forward_us=39249 reverse_us=45271 iterations=32
+late-mismatch-256 forward_us=59107 reverse_us=59646 iterations=32
+late-mismatch-1024 forward_us=153915 reverse_us=147429 iterations=32
+late-mismatch-4096 forward_us=507864 reverse_us=491579 iterations=32
+ML old run=3
+one-byte forward_us=41035 reverse_us=21096 iterations=2000000
+short-substring forward_us=42922 reverse_us=50618 iterations=2000000
+early-long forward_us=40393 reverse_us=36276 iterations=2000000
+sparse-long forward_us=40579 reverse_us=48231 iterations=10000
+dense-early-mismatch forward_us=31186 reverse_us=30458 iterations=32
+late-mismatch-256 forward_us=68860 reverse_us=51549 iterations=32
+late-mismatch-1024 forward_us=160893 reverse_us=143755 iterations=32
+late-mismatch-4096 forward_us=482729 reverse_us=487986 iterations=32
+ML new run=3
+one-byte forward_us=35384 reverse_us=28156 iterations=2000000
+short-substring forward_us=48448 reverse_us=46584 iterations=2000000
+early-long forward_us=39012 reverse_us=26160 iterations=2000000
+sparse-long forward_us=32950 reverse_us=33397 iterations=10000
+dense-early-mismatch forward_us=5759 reverse_us=11180 iterations=32
+late-mismatch-256 forward_us=14883 reverse_us=5310 iterations=32
+late-mismatch-1024 forward_us=15659 reverse_us=5101 iterations=32
+late-mismatch-4096 forward_us=15832 reverse_us=5467 iterations=32
+ML new run=4
+one-byte forward_us=26911 reverse_us=23907 iterations=2000000
+short-substring forward_us=48594 reverse_us=44383 iterations=2000000
+early-long forward_us=53646 reverse_us=30319 iterations=2000000
+sparse-long forward_us=31961 reverse_us=33976 iterations=10000
+dense-early-mismatch forward_us=6633 reverse_us=13637 iterations=32
+late-mismatch-256 forward_us=16358 reverse_us=5573 iterations=32
+late-mismatch-1024 forward_us=13896 reverse_us=5304 iterations=32
+late-mismatch-4096 forward_us=13085 reverse_us=3017 iterations=32
+ML old run=4
+one-byte forward_us=38243 reverse_us=36107 iterations=2000000
+short-substring forward_us=46015 reverse_us=35285 iterations=2000000
+early-long forward_us=42706 reverse_us=29454 iterations=2000000
+sparse-long forward_us=46436 reverse_us=47887 iterations=10000
+dense-early-mismatch forward_us=33236 reverse_us=29362 iterations=32
+late-mismatch-256 forward_us=58659 reverse_us=58785 iterations=32
+late-mismatch-1024 forward_us=151044 reverse_us=148520 iterations=32
+late-mismatch-4096 forward_us=488772 reverse_us=479934 iterations=32
+ML-object old run=1
+one-byte forward_us=37791 reverse_us=35879 iterations=2000000
+short-substring forward_us=47516 reverse_us=36859 iterations=2000000
+early-long forward_us=40456 reverse_us=23462 iterations=2000000
+sparse-long forward_us=43441 reverse_us=45492 iterations=10000
+dense-early-mismatch forward_us=32575 reverse_us=29446 iterations=32
+late-mismatch-256 forward_us=61012 reverse_us=55781 iterations=32
+late-mismatch-1024 forward_us=150060 reverse_us=153974 iterations=32
+late-mismatch-4096 forward_us=480504 reverse_us=485731 iterations=32
+ML-object new run=1
+one-byte forward_us=40007 reverse_us=25005 iterations=2000000
+short-substring forward_us=43356 reverse_us=43067 iterations=2000000
+early-long forward_us=44134 reverse_us=33970 iterations=2000000
+sparse-long forward_us=34974 reverse_us=26215 iterations=10000
+dense-early-mismatch forward_us=6315 reverse_us=11138 iterations=32
+late-mismatch-256 forward_us=12254 reverse_us=4604 iterations=32
+late-mismatch-1024 forward_us=14497 reverse_us=4964 iterations=32
+late-mismatch-4096 forward_us=14815 reverse_us=5390 iterations=32
+ML-object new run=2
+one-byte forward_us=38067 reverse_us=37134 iterations=2000000
+short-substring forward_us=50115 reverse_us=41684 iterations=2000000
+early-long forward_us=40595 reverse_us=30277 iterations=2000000
+sparse-long forward_us=24998 reverse_us=33286 iterations=10000
+dense-early-mismatch forward_us=33687 reverse_us=16640 iterations=32
+late-mismatch-256 forward_us=15651 reverse_us=6055 iterations=32
+late-mismatch-1024 forward_us=14567 reverse_us=4950 iterations=32
+late-mismatch-4096 forward_us=15748 reverse_us=4836 iterations=32
+ML-object old run=2
+one-byte forward_us=38715 reverse_us=36877 iterations=2000000
+short-substring forward_us=40264 reverse_us=39175 iterations=2000000
+early-long forward_us=38746 reverse_us=38667 iterations=2000000
+sparse-long forward_us=52213 reverse_us=45059 iterations=10000
+dense-early-mismatch forward_us=30517 reverse_us=30324 iterations=32
+late-mismatch-256 forward_us=60732 reverse_us=57451 iterations=32
+late-mismatch-1024 forward_us=139018 reverse_us=134989 iterations=32
+late-mismatch-4096 forward_us=441603 reverse_us=494492 iterations=32
+ML-object old run=3
+one-byte forward_us=42840 reverse_us=32550 iterations=2000000
+short-substring forward_us=43693 reverse_us=35372 iterations=2000000
+early-long forward_us=35300 reverse_us=37986 iterations=2000000
+sparse-long forward_us=36783 reverse_us=38077 iterations=10000
+dense-early-mismatch forward_us=31970 reverse_us=29621 iterations=32
+late-mismatch-256 forward_us=54136 reverse_us=60217 iterations=32
+late-mismatch-1024 forward_us=151375 reverse_us=153422 iterations=32
+late-mismatch-4096 forward_us=467551 reverse_us=468905 iterations=32
+ML-object new run=3
+one-byte forward_us=38874 reverse_us=25418 iterations=2000000
+short-substring forward_us=37726 reverse_us=39441 iterations=2000000
+early-long forward_us=38922 reverse_us=43830 iterations=2000000
+sparse-long forward_us=31686 reverse_us=30848 iterations=10000
+dense-early-mismatch forward_us=4200 reverse_us=12006 iterations=32
+late-mismatch-256 forward_us=14289 reverse_us=3803 iterations=32
+late-mismatch-1024 forward_us=12288 reverse_us=5163 iterations=32
+late-mismatch-4096 forward_us=14556 reverse_us=5052 iterations=32
+ML-object new run=4
+one-byte forward_us=40488 reverse_us=35048 iterations=2000000
+short-substring forward_us=49280 reverse_us=39265 iterations=2000000
+early-long forward_us=39846 reverse_us=28605 iterations=2000000
+sparse-long forward_us=30250 reverse_us=32649 iterations=10000
+dense-early-mismatch forward_us=7058 reverse_us=9854 iterations=32
+late-mismatch-256 forward_us=10129 reverse_us=4198 iterations=32
+late-mismatch-1024 forward_us=14055 reverse_us=5439 iterations=32
+late-mismatch-4096 forward_us=13504 reverse_us=4567 iterations=32
+ML-object old run=4
+one-byte forward_us=29707 reverse_us=30785 iterations=2000000
+short-substring forward_us=47462 reverse_us=27224 iterations=2000000
+early-long forward_us=41850 reverse_us=34950 iterations=2000000
+sparse-long forward_us=46320 reverse_us=43958 iterations=10000
+dense-early-mismatch forward_us=38027 reverse_us=29545 iterations=32
+late-mismatch-256 forward_us=57705 reverse_us=59490 iterations=32
+late-mismatch-1024 forward_us=148658 reverse_us=136543 iterations=32
+late-mismatch-4096 forward_us=473830 reverse_us=484954 iterations=32
+Final canonical ML object-pipeline alignment, same benchmark and process affinity
+ML-object-canonical old run=1
+one-byte forward_us=42847 reverse_us=37717 iterations=2000000
+short-substring forward_us=49346 reverse_us=61116 iterations=2000000
+early-long forward_us=63721 reverse_us=54875 iterations=2000000
+sparse-long forward_us=67569 reverse_us=59125 iterations=10000
+dense-early-mismatch forward_us=32971 reverse_us=29772 iterations=32
+late-mismatch-256 forward_us=101365 reverse_us=114365 iterations=32
+late-mismatch-1024 forward_us=274076 reverse_us=256979 iterations=32
+late-mismatch-4096 forward_us=856872 reverse_us=729990 iterations=32
+ML-object-canonical new run=1
+one-byte forward_us=41026 reverse_us=38840 iterations=2000000
+short-substring forward_us=50645 reverse_us=47216 iterations=2000000
+early-long forward_us=40110 reverse_us=53280 iterations=2000000
+sparse-long forward_us=55751 reverse_us=41446 iterations=10000
+dense-early-mismatch forward_us=21280 reverse_us=12341 iterations=32
+late-mismatch-256 forward_us=14026 reverse_us=4474 iterations=32
+late-mismatch-1024 forward_us=15936 reverse_us=5412 iterations=32
+late-mismatch-4096 forward_us=16457 reverse_us=5429 iterations=32
+ML-object-canonical new run=2
+one-byte forward_us=38840 reverse_us=32970 iterations=2000000
+short-substring forward_us=46402 reverse_us=46055 iterations=2000000
+early-long forward_us=43634 reverse_us=44260 iterations=2000000
+sparse-long forward_us=51161 reverse_us=51988 iterations=10000
+dense-early-mismatch forward_us=6451 reverse_us=29656 iterations=32
+late-mismatch-256 forward_us=17183 reverse_us=5786 iterations=32
+late-mismatch-1024 forward_us=31951 reverse_us=5315 iterations=32
+late-mismatch-4096 forward_us=14768 reverse_us=4293 iterations=32
+ML-object-canonical old run=2
+one-byte forward_us=39568 reverse_us=37435 iterations=2000000
+short-substring forward_us=47299 reverse_us=41704 iterations=2000000
+early-long forward_us=43883 reverse_us=52970 iterations=2000000
+sparse-long forward_us=77232 reverse_us=49248 iterations=10000
+dense-early-mismatch forward_us=34062 reverse_us=30472 iterations=32
+late-mismatch-256 forward_us=97497 reverse_us=66048 iterations=32
+late-mismatch-1024 forward_us=182271 reverse_us=177865 iterations=32
+late-mismatch-4096 forward_us=572210 reverse_us=563921 iterations=32
+ML-object-canonical old run=3
+one-byte forward_us=41089 reverse_us=37661 iterations=2000000
+short-substring forward_us=48054 reverse_us=44367 iterations=2000000
+early-long forward_us=40384 reverse_us=37207 iterations=2000000
+sparse-long forward_us=57508 reverse_us=47197 iterations=10000
+dense-early-mismatch forward_us=29993 reverse_us=28121 iterations=32
+late-mismatch-256 forward_us=65032 reverse_us=66202 iterations=32
+late-mismatch-1024 forward_us=182667 reverse_us=168815 iterations=32
+late-mismatch-4096 forward_us=570482 reverse_us=560712 iterations=32
+ML-object-canonical new run=3
+one-byte forward_us=41918 reverse_us=38642 iterations=2000000
+short-substring forward_us=68644 reverse_us=50201 iterations=2000000
+early-long forward_us=43860 reverse_us=39219 iterations=2000000
+sparse-long forward_us=36230 reverse_us=32425 iterations=10000
+dense-early-mismatch forward_us=4933 reverse_us=12605 iterations=32
+late-mismatch-256 forward_us=16537 reverse_us=5698 iterations=32
+late-mismatch-1024 forward_us=15318 reverse_us=5753 iterations=32
+late-mismatch-4096 forward_us=15293 reverse_us=4595 iterations=32
+ML-object-canonical new run=4
+one-byte forward_us=42141 reverse_us=37510 iterations=2000000
+short-substring forward_us=67597 reverse_us=47744 iterations=2000000
+early-long forward_us=44519 reverse_us=38236 iterations=2000000
+sparse-long forward_us=34073 reverse_us=36418 iterations=10000
+dense-early-mismatch forward_us=7157 reverse_us=13577 iterations=32
+late-mismatch-256 forward_us=15127 reverse_us=4860 iterations=32
+late-mismatch-1024 forward_us=15555 reverse_us=4534 iterations=32
+late-mismatch-4096 forward_us=17857 reverse_us=5733 iterations=32
+ML-object-canonical old run=4
+one-byte forward_us=40651 reverse_us=36962 iterations=2000000
+short-substring forward_us=48425 reverse_us=43057 iterations=2000000
+early-long forward_us=42432 reverse_us=76092 iterations=2000000
+sparse-long forward_us=66251 reverse_us=50752 iterations=10000
+dense-early-mismatch forward_us=32560 reverse_us=36253 iterations=32
+late-mismatch-256 forward_us=68085 reverse_us=64506 iterations=32
+late-mismatch-1024 forward_us=170978 reverse_us=174806 iterations=32
+late-mismatch-4096 forward_us=569398 reverse_us=574859 iterations=32

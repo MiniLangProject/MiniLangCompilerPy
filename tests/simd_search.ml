@@ -93,6 +93,73 @@ function deterministicDifferential(label)
   end for
 end function
 
+function checkLongPatterns(label)
+  // Dense candidates on both sides make the search switch to Two-Way.
+  padding = s.repeat("a", 2049)
+  for each width in [33, 64, 129]
+    needle = s.repeat("a", width - 2) + "ba"
+    t.assertEq(s.indexOf(padding, needle, 11), -1, label + " long near miss first " + width)
+    t.assertEq(s.lastIndexOf(padding, needle), -1, label + " long near miss last " + width)
+    hay = padding + needle + padding
+    t.assertEq(s.indexOf(hay, needle, 11), len(padding), label + " long first " + width)
+    t.assertEq(s.indexOf(hay, needle, len(padding) + 1), -1, label + " long skip first " + width)
+    t.assertEq(s.lastIndexOf(hay, needle), len(padding), label + " long last " + width)
+  end for
+
+  periodic = s.repeat("ab", 64)
+  repeated = padding + periodic + "ab" + padding
+  t.assertEq(s.indexOf(repeated, periodic, 0), len(padding), label + " periodic first")
+  t.assertEq(s.indexOf(repeated, periodic, len(padding) + 1), len(padding) + 2, label + " periodic next overlap")
+  t.assertEq(s.lastIndexOf(repeated, periodic), len(padding) + 2, label + " periodic last overlap")
+
+  needle = bytes(129, 0)
+  needle[63] = 255
+  raw = bytes(4099, 0)
+  copyBytes(raw, 1024, needle, 0, len(needle))
+  copyBytes(raw, 2048, needle, 0, len(needle))
+  t.assertEq(b.indexOf(raw, needle, -10), 1024, label + " long binary first")
+  t.assertEq(b.indexOf(raw, needle, 1025), 2048, label + " long binary next")
+  t.assertEq(b.indexOf(raw, needle, len(raw) + 1), -1, label + " long binary start past end")
+  t.assertEq(b.lastIndexOf(raw, needle), 2048, label + " long binary last")
+
+  utf8Padding = s.repeat("ü", 257)
+  utf8Needle = s.repeat("ü", 31) + "ä" + s.repeat("ü", 19)
+  utf8Hay = utf8Padding + utf8Needle + utf8Padding
+  t.assertEq(s.indexOf(utf8Hay, utf8Needle, 1), 514, label + " long UTF-8 byte offset first")
+  t.assertEq(s.lastIndexOf(utf8Hay, utf8Needle), 514, label + " long UTF-8 byte offset last")
+end function
+
+function longDifferential(label)
+  seed = 41
+  for caseNo = 0 to 47
+    period = caseNo % 7 + 1
+    block = bytes(period, 0)
+    for j = 0 to period - 1
+      seed = (seed * 25173 + 13849) % 65536
+      block[j] = seed % 256
+    end for
+    width = 33 + (caseNo * 17) % 101
+    needle = bytes(width, 0)
+    for j = 0 to width - 1
+      needle[j] = block[j % period]
+    end for
+    if caseNo % 3 != 0 then
+      middle = width div 2
+      needle[middle] = (needle[middle] + 1) % 256
+    end if
+    hay = bytes(768, 0)
+    for j = 0 to len(hay) - 1
+      hay[j] = block[j % period]
+    end for
+    if caseNo % 3 != 1 then
+      copyBytes(hay, 293, needle, 0, width)
+    end if
+    start = (caseNo * 37) % 286
+    t.assertEq(b.indexOf(hay, needle, start), naiveIndexOf(hay, needle, start), label + " long differential first " + caseNo)
+    t.assertEq(b.lastIndexOf(hay, needle), naiveLastIndexOf(hay, needle), label + " long differential last " + caseNo)
+  end for
+end function
+
 function checkCurrentDispatch(label)
   text = "a,b,c"
   t.assertEq(s.indexOf(text, ",", 0), 1, label + " string first")
@@ -142,6 +209,8 @@ function checkCurrentDispatch(label)
   t.assertEq(b.indexOf(large, marker, 0), largePos, label + " large found")
   t.assertEq(b.indexOf(large, bytes("missing"), 0), -1, label + " large miss")
   deterministicDifferential(label)
+  checkLongPatterns(label)
+  longDifferential(label)
 end function
 
 function main(args)

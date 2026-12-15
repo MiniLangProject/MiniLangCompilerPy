@@ -1,0 +1,726 @@
+{
+  "Py": {
+    "resources-1024": {
+      "median_ms_per_operation": {
+        "baseline": 1.27714,
+        "candidate": 0.33243999999999996
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 62435,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 63838,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 67311,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 63857,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 69057,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 16203,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 16349,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 17039,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 16622,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 19442,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "resources-4096": {
+      "median_ms_per_operation": {
+        "baseline": 90.45815999999999,
+        "candidate": 1.22914
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4522908,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4402399,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4466426,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4561904,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4584987,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 63649,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 61246,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 61284,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 83130,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 61457,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "fast-skewed": {
+      "median_ms_per_operation": {
+        "baseline": 296.0918,
+        "candidate": 7.5722
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5832705,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5921011,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5921836,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 6148825,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 6114237,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 150644,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 151342,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 151444,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 158397,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 151656,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "fast-shuffled": {
+      "median_ms_per_operation": {
+        "baseline": 1.89466,
+        "candidate": 1.98736
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 94343,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 94733,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 93471,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 100379,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 102005,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 99368,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 97092,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 102168,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 98860,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 99909,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "stable-ordered": {
+      "median_ms_per_operation": {
+        "baseline": 4.2445,
+        "candidate": 1.2127000000000001
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 212614,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 209737,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 212225,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 209282,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 218981,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 61391,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 60056,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 59594,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 61756,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 60635,
+            "frequency": 10000000
+          }
+        ]
+      }
+    }
+  },
+  "ML": {
+    "resources-1024": {
+      "median_ms_per_operation": {
+        "baseline": 1.36144,
+        "candidate": 0.34284
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 72881,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 66492,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 67735,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 68072,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 82506,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 16440,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 17691,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 18166,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 16456,
+            "frequency": 10000000
+          },
+          {
+            "count": 1024,
+            "iterations": 5,
+            "ticks": 17142,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "resources-4096": {
+      "median_ms_per_operation": {
+        "baseline": 91.15006,
+        "candidate": 1.3987399999999999
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4557503,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4510757,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4861968,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4614206,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 4554531,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 71457,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 62004,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 69937,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 62939,
+            "frequency": 10000000
+          },
+          {
+            "count": 4096,
+            "iterations": 5,
+            "ticks": 78620,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "fast-skewed": {
+      "median_ms_per_operation": {
+        "baseline": 299.7807,
+        "candidate": 9.2009
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 6146192,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5995614,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5821504,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 5852287,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 6041627,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 184018,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 188488,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 150941,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 152891,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 2,
+            "ticks": 193737,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "fast-shuffled": {
+      "median_ms_per_operation": {
+        "baseline": 1.9889,
+        "candidate": 2.00228
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 94893,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 94032,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 115217,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 99445,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 102301,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 100074,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 125720,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 97371,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 100673,
+            "frequency": 10000000
+          },
+          {
+            "count": 16384,
+            "iterations": 5,
+            "ticks": 100114,
+            "frequency": 10000000
+          }
+        ]
+      }
+    },
+    "stable-ordered": {
+      "median_ms_per_operation": {
+        "baseline": 4.23128,
+        "candidate": 1.22084
+      },
+      "samples": {
+        "baseline": [
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 211564,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 217121,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 207017,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 206602,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 212998,
+            "frequency": 10000000
+          }
+        ],
+        "candidate": [
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 62369,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 61042,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 59646,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 70570,
+            "frequency": 10000000
+          },
+          {
+            "count": 262144,
+            "iterations": 5,
+            "ticks": 59884,
+            "frequency": 10000000
+          }
+        ]
+      }
+    }
+  }
+}

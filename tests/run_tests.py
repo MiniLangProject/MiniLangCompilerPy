@@ -636,6 +636,7 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
         (tests_root / "memory_purge.ml", ["MEMORY PURGE [OK]"], [],
          ["--heap-shrink", "--heap-shrink-min", "1m"]),
         (tests_root / "stdlib_unit_tests.ml", ["=== DONE ==="], []),
+        (tests_root / "hashmap_occupied_load.ml", ["[OK] hashmap occupied load under churn"], []),
         (tests_root / "threading_stdlib.ml", ["[OK] thread-safe stdlib collections"], []),
         (tests_root / "crypto_cng.ml", ["[OK] platform crypto"], []),
         (tests_root / "random_auto_seeded.ml", ["[OK] auto-seeded random"], []),
@@ -4103,6 +4104,7 @@ def main() -> int:
     language_class_named_super_ml = find_file_by_name(tests_root, "language_class_named_super.ml")
     aes_ml = (find_file_by_name(tests_root, "aes128_ecb_nist_kat.ml") or find_ml_containing(tests_root, "AES-128"))
     std_test_ml = find_file_by_name(tests_root, "stdlib_unit_tests.ml")
+    hashmap_occupied_load_ml = find_file_by_name(tests_root, "hashmap_occupied_load.ml")
     checksum_runtime_ml = find_file_by_name(tests_root, "checksum_runtime.ml")
     isa_runtime_ml = find_file_by_name(tests_root, "isa_runtime.ml")
     native_semantics_regression_ml = find_file_by_name(tests_root, "native_semantics_regression.ml")
@@ -4488,6 +4490,8 @@ def main() -> int:
         ("binary_references.ml (managed fields and relocations)",
          binary_references_ml, "[OK] binary references"),
         ("simd_search.ml (scalar/SSE2/AVX2 differential)", simd_search_ml, "[OK] SIMD search"),
+        ("hashmap_occupied_load.ml (occupied load under churn)", hashmap_occupied_load_ml,
+         "[OK] hashmap occupied load under churn"),
         ("crypto_cng.ml (platform crypto vectors and authentication)", crypto_cng_ml, "[OK] platform crypto"),
         ("random_auto_seeded.ml (secure seeding, errors and independent state)", random_auto_seeded_ml, "[OK] auto-seeded random"),
         ("compression_codecs.ml (portable codecs and hostile input)", compression_codecs_ml, "[OK] compression codecs"),

@@ -398,6 +398,15 @@ class CodegenRuntime:
             return
         self.rdata.add_bytes('byte_broadcast_table', b''.join(bytes((i,)) * 32 for i in range(256)))
 
+    def _emit_byte_scan_loop_header(self, label: str) -> None:
+        a = self.asm
+        # Skip longer padding with a five-byte forward jump. Shorter padding
+        # falls through, so removing a jump-to-next cannot undo alignment.
+        if -a.pos % 64 > 5:
+            a.jmp(label)
+        a.align_loop(alignment=64)
+        a.mark(label)
+
     def emit_find_byte_forward_function(self) -> None:
         """Emit raw find-byte helper: (ptr, length, byte) -> int32 index/-1."""
         self._ensure_byte_search_table()
@@ -429,7 +438,7 @@ class CodegenRuntime:
         a.cmp_r32_imm('r11d', 32)
         a.jcc('b', l_sse)
         a.vmovdqu_ymm_membase_disp('ymm1', 'r8', 0)
-        a.mark(l_avx_loop)
+        self._emit_byte_scan_loop_header(l_avx_loop)
         a.vmovdqu_ymm_membase_disp('ymm0', 'r9', 0)
         a.vpcmpeqb_ymm_ymm_ymm('ymm0', 'ymm0', 'ymm1')
         a.vpmovmskb_r32_ymm('eax', 'ymm0')
@@ -456,7 +465,7 @@ class CodegenRuntime:
         a.cmp_r32_imm('r11d', 16)
         a.jcc('b', l_scalar)
         a.movdqu_xmm_membase_disp('xmm1', 'r8', 0)
-        a.mark(l_sse_loop)
+        self._emit_byte_scan_loop_header(l_sse_loop)
         a.movdqu_xmm_membase_disp('xmm0', 'r9', 0)
         a.pcmpeqb_xmm_xmm('xmm0', 'xmm1')
         a.pmovmskb_r32_xmm('eax', 'xmm0')
@@ -521,7 +530,7 @@ class CodegenRuntime:
         a.cmp_r32_imm('r11d', 32)
         a.jcc('b', l_sse)
         a.vmovdqu_ymm_membase_disp('ymm1', 'r8', 0)
-        a.mark(l_avx_loop)
+        self._emit_byte_scan_loop_header(l_avx_loop)
         a.sub_r64_imm('r9', 32)
         a.sub_r32_imm('r11d', 32)
         a.vmovdqu_ymm_membase_disp('ymm0', 'r9', 0)
@@ -546,7 +555,7 @@ class CodegenRuntime:
         a.cmp_r32_imm('r11d', 16)
         a.jcc('b', l_scalar)
         a.movdqu_xmm_membase_disp('xmm1', 'r8', 0)
-        a.mark(l_sse_loop)
+        self._emit_byte_scan_loop_header(l_sse_loop)
         a.sub_r64_imm('r9', 16)
         a.sub_r32_imm('r11d', 16)
         a.movdqu_xmm_membase_disp('xmm0', 'r9', 0)
@@ -580,6 +589,229 @@ class CodegenRuntime:
         a.mov_r32_r32('eax', 'r11d')
         a.ret()
 
+    def _emit_search_byte(self, reg: str, byte_reg: str, base: str, reverse: bool) -> None:
+        """Replace a logical byte index with its value in the selected direction."""
+        a = self.asm
+        if reverse:
+            a.neg_r64(reg)
+        a.add_r64_r64(reg, base)
+        a.movzx_r32_membase_disp(byte_reg, reg, 0)
+
+    def _emit_maximal_suffix(self, reverse: bool, opposite_order: bool) -> None:
+        a = self.asm
+        lid = self.new_label_id()
+        l_loop = f'max_suffix_loop_{lid}'
+        l_same = f'max_suffix_same_{lid}'
+        l_skip = f'max_suffix_skip_{lid}'
+        l_advance = f'max_suffix_advance_{lid}'
+        l_done = f'max_suffix_done_{lid}'
+
+        # rdx: needle origin, r8d: cut (suffix position + 1), r9d: candidate,
+        # r10d: matched offset, r11d: tentative period.
+        a.mov_r64_membase_disp('rdx', 'rsp', 0x30)
+        a.xor_r32_r32('r8d', 'r8d')
+        a.xor_r32_r32('r9d', 'r9d')
+        a.mov_r32_imm32('r10d', 1)
+        a.mov_r32_imm32('r11d', 1)
+        a.mark(l_loop)
+        a.mov_r32_r32('eax', 'r9d')
+        a.add_r32_r32('eax', 'r10d')
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x38)
+        a.cmp_r32_r32('eax', 'ecx')
+        a.jcc('ae', l_done)
+        self._emit_search_byte('rax', 'eax', 'rdx', reverse)
+        a.mov_r32_r32('ecx', 'r8d')
+        a.add_r32_r32('ecx', 'r10d')
+        a.dec_r32('ecx')
+        self._emit_search_byte('rcx', 'ecx', 'rdx', reverse)
+        a.cmp_r32_r32('ecx', 'eax')
+        a.jcc('e', l_same)
+        a.jcc('b' if opposite_order else 'a', l_skip)
+        a.inc_r32('r9d')
+        a.mov_r32_r32('r8d', 'r9d')
+        a.mov_r32_imm32('r10d', 1)
+        a.mov_r32_imm32('r11d', 1)
+        a.jmp(l_loop)
+        a.mark(l_same)
+        a.cmp_r32_r32('r10d', 'r11d')
+        a.jcc('e', l_advance)
+        a.inc_r32('r10d')
+        a.jmp(l_loop)
+        a.mark(l_skip)
+        a.mov_r32_r32('r11d', 'r9d')
+        a.add_r32_r32('r11d', 'r10d')
+        a.inc_r32('r11d')
+        a.sub_r32_r32('r11d', 'r8d')
+        a.mark(l_advance)
+        a.add_r32_r32('r9d', 'r10d')
+        a.mov_r32_imm32('r10d', 1)
+        a.jmp(l_loop)
+        a.mark(l_done)
+
+    def _emit_two_way_search(self, reverse: bool, l_miss: str, l_return: str) -> None:
+        """Emit the allocation-free Two-Way search after the SIMD budget runs out."""
+        a = self.asm
+        lid = self.new_label_id()
+        l_factor = f'two_way_factor_{lid}'
+        l_periodic = f'two_way_periodic_{lid}'
+        l_aperiodic_shift = f'two_way_aperiodic_shift_{lid}'
+        l_scan = f'two_way_scan_{lid}'
+        l_candidate = f'two_way_candidate_{lid}'
+        l_right = f'two_way_right_{lid}'
+        l_left_start = f'two_way_left_start_{lid}'
+        l_left = f'two_way_left_{lid}'
+        l_shift = f'two_way_shift_{lid}'
+        l_period_shift = f'two_way_period_shift_{lid}'
+        l_next = f'two_way_next_{lid}'
+        l_found = f'two_way_found_{lid}'
+
+        # eax is the first unverified physical candidate. Internally use
+        # logical indices so both searches implement the same factorization.
+        if reverse:
+            a.mov_r32_membase_disp('ecx', 'rsp', 0x28)
+            a.mov_r32_membase_disp('r9d', 'rsp', 0x38)
+            a.sub_r32_r32('ecx', 'r9d')
+            a.mov_membase_disp_r32('rsp', 0x40, 'ecx')
+            a.sub_r32_r32('ecx', 'eax')
+            a.mov_r32_r32('eax', 'ecx')
+            a.mov_r32_membase_disp('ecx', 'rsp', 0x28)
+            a.mov_r64_membase_disp('rdx', 'rsp', 0x20)
+            a.lea_r64_mem_bis('rdx', 'rdx', 'rcx', 1, -1)
+            a.mov_membase_disp_r64('rsp', 0x20, 'rdx')
+            a.mov_r64_membase_disp('rdx', 'rsp', 0x30)
+            a.lea_r64_mem_bis('rdx', 'rdx', 'r9', 1, -1)
+            a.mov_membase_disp_r64('rsp', 0x30, 'rdx')
+        a.mov_membase_disp_r32('rsp', 0x44, 'eax')
+
+        # The later of the two maximal suffixes gives the critical cut.
+        self._emit_maximal_suffix(reverse, False)
+        a.mov_membase_disp_r32('rsp', 0x2C, 'r8d')
+        a.mov_membase_disp_r32('rsp', 0x3C, 'r11d')
+        self._emit_maximal_suffix(reverse, True)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x2C)
+        a.cmp_r32_r32('r8d', 'eax')
+        a.jcc('be', l_factor)
+        a.mov_membase_disp_r32('rsp', 0x2C, 'r8d')
+        a.mov_membase_disp_r32('rsp', 0x3C, 'r11d')
+        a.mark(l_factor)
+
+        # A periodic needle can remember m - period verified bytes after a
+        # period shift. In the nonperiodic case use the safe larger shift.
+        a.mov_r32_membase_disp('r8d', 'rsp', 0x2C)
+        a.test_r32_r32('r8d', 'r8d')
+        a.jcc('e', l_periodic)
+        a.mov_r64_membase_disp('rcx', 'rsp', 0x30)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x3C)
+        if reverse:
+            a.sub_r64_r64('rcx', 'r8')
+            a.inc_r64('rcx')
+            a.mov_r64_r64('rdx', 'rcx')
+            a.sub_r64_r64('rdx', 'rax')
+        else:
+            a.lea_r64_mem_bis('rdx', 'rcx', 'rax', 1, 0)
+        a.call('fn_mem_eq_bytes')
+        a.cmp_r64_imm('rax', enc_bool(True))
+        a.jcc('e', l_periodic)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x38)
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x2C)
+        a.sub_r32_r32('eax', 'ecx')
+        a.inc_r32('eax')
+        a.cmp_r32_r32('eax', 'ecx')
+        a.jcc('ae', l_aperiodic_shift)
+        a.mov_r32_r32('eax', 'ecx')
+        a.mark(l_aperiodic_shift)
+        a.mov_membase_disp_r32('rsp', 0x3C, 'eax')
+        a.xor_r32_r32('eax', 'eax')
+        a.jmp(l_scan)
+        a.mark(l_periodic)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x38)
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x3C)
+        a.sub_r32_r32('eax', 'ecx')
+        a.mark(l_scan)
+        a.mov_membase_disp_r32('rsp', 0x4C, 'eax')
+        a.xor_r32_r32('eax', 'eax')
+
+        # At a candidate the right factor is compared first. A mismatch
+        # shifts past the failed prefix; a left-factor mismatch shifts by
+        # the period, retaining overlap only for a periodic needle.
+        a.mark(l_candidate)
+        a.mov_r32_r32('r11d', 'eax')
+        a.mov_r32_membase_disp('r10d', 'rsp', 0x44)
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x40)
+        a.cmp_r32_r32('r10d', 'ecx')
+        a.jcc('a', l_miss)
+        a.mov_r64_membase_disp('rdx', 'rsp', 0x20)
+        if reverse:
+            a.sub_r64_r64('rdx', 'r10')
+        else:
+            a.add_r64_r64('rdx', 'r10')
+        a.mov_r64_membase_disp('r8', 'rsp', 0x30)
+        a.mov_r32_membase_disp('r9d', 'rsp', 0x38)
+        a.mov_r32_membase_disp('r10d', 'rsp', 0x2C)
+        a.cmp_r32_r32('r10d', 'r11d')
+        a.jcc('ae', l_right)
+        a.mov_r32_r32('r10d', 'r11d')
+        a.mark(l_right)
+        a.cmp_r32_r32('r10d', 'r9d')
+        a.jcc('ae', l_left_start)
+        a.mov_r32_r32('eax', 'r10d')
+        a.mov_r32_r32('ecx', 'r10d')
+        self._emit_search_byte('rax', 'eax', 'rdx', reverse)
+        self._emit_search_byte('rcx', 'ecx', 'r8', reverse)
+        a.cmp_r32_r32('eax', 'ecx')
+        a.jcc('ne', l_shift)
+        a.inc_r32('r10d')
+        a.jmp(l_right)
+        a.mark(l_left_start)
+        a.mov_r32_membase_disp('r10d', 'rsp', 0x2C)
+        a.mark(l_left)
+        a.cmp_r32_r32('r10d', 'r11d')
+        a.jcc('be', l_found)
+        a.dec_r32('r10d')
+        a.mov_r32_r32('eax', 'r10d')
+        a.mov_r32_r32('ecx', 'r10d')
+        self._emit_search_byte('rax', 'eax', 'rdx', reverse)
+        self._emit_search_byte('rcx', 'ecx', 'r8', reverse)
+        a.cmp_r32_r32('eax', 'ecx')
+        a.jcc('ne', l_period_shift)
+        a.jmp(l_left)
+        a.mark(l_shift)
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x2C)
+        a.sub_r32_r32('r10d', 'ecx')
+        a.inc_r32('r10d')
+        a.xor_r32_r32('eax', 'eax')
+        a.jmp(l_next)
+        a.mark(l_period_shift)
+        a.mov_r32_membase_disp('r10d', 'rsp', 0x3C)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x4C)
+        a.mark(l_next)
+        a.mov_r32_membase_disp('ecx', 'rsp', 0x44)
+        a.add_r32_r32('ecx', 'r10d')
+        a.mov_membase_disp_r32('rsp', 0x44, 'ecx')
+        a.jmp(l_candidate)
+        a.mark(l_found)
+        a.mov_r32_membase_disp('eax', 'rsp', 0x44)
+        if reverse:
+            a.mov_r32_membase_disp('ecx', 'rsp', 0x40)
+            a.sub_r32_r32('ecx', 'eax')
+            a.mov_r32_r32('eax', 'ecx')
+        a.jmp(l_return)
+
+    def _emit_search_budget(self) -> None:
+        a = self.asm
+        lid = self.new_label_id()
+        l_store = f'search_budget_store_{lid}'
+        # Allow 2*n + 8*m bytes of full comparisons. Short needles have a
+        # fixed upper bound on comparison work and always stay on SIMD.
+        a.lea_r64_mem_bis('r10', 'rdx', 'r9', 4, 0)
+        a.add_r64_r64('r10', 'r10')
+        a.cmp_r32_imm('r9d', 32)
+        a.jcc('a', l_store)
+        a.mov_rax_imm64(-1)
+        a.mov_r64_r64('r10', 'rax')
+        a.mark(l_store)
+        a.mov_membase_disp_r64('rsp', 0x50, 'r10')
+
     def emit_mem_indexof_function(self) -> None:
         """Emit raw pattern search using SIMD candidate discovery."""
         a = self.asm
@@ -590,6 +822,7 @@ class CodegenRuntime:
         l_miss = f'memidx_miss_{lid}'
         l_found = f'memidx_found_{lid}'
         l_done = f'memidx_done_{lid}'
+        l_linear = f'memidx_linear_{lid}'
 
         a.mov_membase_disp_r64('rsp', 0x20, 'rcx')
         a.mov_membase_disp_r32('rsp', 0x28, 'edx')
@@ -603,6 +836,7 @@ class CodegenRuntime:
         a.sub_r32_r32('eax', 'r9d')
         a.mov_membase_disp_r32('rsp', 0x40, 'eax')
         a.mov_membase_disp_imm32('rsp', 0x44, 0, qword=False)
+        self._emit_search_budget()
         a.mark(l_loop)
         a.mov_r64_membase_disp('rcx', 'rsp', 0x20)
         a.mov_r32_membase_disp('eax', 'rsp', 0x44)
@@ -622,6 +856,10 @@ class CodegenRuntime:
         a.add_r64_r64('rcx', 'rax')
         a.mov_r64_membase_disp('rdx', 'rsp', 0x30)
         a.mov_r32_membase_disp('r8d', 'rsp', 0x38)
+        a.mov_r64_membase_disp('r10', 'rsp', 0x50)
+        a.sub_r64_r64('r10', 'r8')
+        a.jcc('b', l_linear)
+        a.mov_membase_disp_r64('rsp', 0x50, 'r10')
         a.call('fn_mem_eq_bytes')
         a.cmp_r64_imm('rax', enc_bool(True))
         a.jcc('e', l_done)
@@ -646,6 +884,8 @@ class CodegenRuntime:
         a.mark(l_return)
         a.add_rsp_imm8(0x58)
         a.ret()
+        a.mark(l_linear)
+        self._emit_two_way_search(False, l_miss, l_return)
 
     def emit_mem_lastindexof_function(self) -> None:
         """Emit raw reverse pattern search, preserving overlapping matches."""
@@ -658,6 +898,7 @@ class CodegenRuntime:
         l_empty = f'memridx_empty_{lid}'
         l_success = f'memridx_success_{lid}'
         l_done = f'memridx_done_{lid}'
+        l_linear = f'memridx_linear_{lid}'
 
         a.mov_membase_disp_r64('rsp', 0x20, 'rcx')
         a.mov_membase_disp_r32('rsp', 0x28, 'edx')
@@ -671,6 +912,7 @@ class CodegenRuntime:
         a.sub_r32_r32('eax', 'r9d')
         a.inc_r32('eax')
         a.mov_membase_disp_r32('rsp', 0x40, 'eax')
+        self._emit_search_budget()
         a.mark(l_loop)
         a.mov_r64_membase_disp('rcx', 'rsp', 0x20)
         a.mov_r32_membase_disp('edx', 'rsp', 0x40)
@@ -684,6 +926,10 @@ class CodegenRuntime:
         a.add_r64_r64('rcx', 'rax')
         a.mov_r64_membase_disp('rdx', 'rsp', 0x30)
         a.mov_r32_membase_disp('r8d', 'rsp', 0x38)
+        a.mov_r64_membase_disp('r10', 'rsp', 0x50)
+        a.sub_r64_r64('r10', 'r8')
+        a.jcc('b', l_linear)
+        a.mov_membase_disp_r64('rsp', 0x50, 'r10')
         a.call('fn_mem_eq_bytes')
         a.cmp_r64_imm('rax', enc_bool(True))
         a.jcc('e', l_success)
@@ -703,6 +949,8 @@ class CodegenRuntime:
         a.mark(l_done)
         a.add_rsp_imm8(0x58)
         a.ret()
+        a.mark(l_linear)
+        self._emit_two_way_search(True, l_miss, l_done)
 
     @staticmethod
     def _crc_table(poly: int) -> bytes:

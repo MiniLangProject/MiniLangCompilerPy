@@ -205,14 +205,14 @@ class Asm:
         """
         self.buf += b
 
-    def align_loop(self, stream_base: int = 0) -> None:
-        """Keep counted-loop headers on a stable 16-byte instruction boundary.
+    def align_loop(self, stream_base: int = 0, alignment: int = 16) -> None:
+        """Keep loop headers on a stable instruction boundary.
 
         Freeze earlier forward relaxation so it cannot move an aligned header.
         stream_base accounts for a fragment's location in the canonical stream.
         """
         self._forward_branch = None
-        self.emit(b'\x90' * (-(stream_base + self.pos) % 16))
+        self.emit(b'\x90' * (-(stream_base + self.pos) % alignment))
 
     def emit8(self, x: int) -> None:
         """Append a single byte to the output buffer.
