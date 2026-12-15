@@ -2,6 +2,16 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.30 - 2026-12-16
+
+- Add signed arbitrary-precision arithmetic and reusable modulus contexts in
+  `std.math.bigint`.
+- Enumerate embedded resources and collect test results in linear time.
+- Rebuild hash tables at high occupied-bucket load to bound probing after
+  repeated insertions and removals.
+- Bound worst-case time in the fast sort and long substring search.
+- Register and remove thread-pool completion listeners in constant time.
+
 ## 1.3.29 - 2026-12-13
 
 - Add optional Windows version resources to project executables via `[metadata]`.
