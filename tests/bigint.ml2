@@ -1,0 +1,76 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import std.math.bigint as big;
+
+dynamic expect(bool condition, string label)
+{
+    if (!condition) { return error(1, "BigInt: " + label); }
+    return true;
+}
+
+bool shouldCancel(dynamic state)
+{
+    state[0] = state[0] + 1;
+    return state[0] >= 3;
+}
+
+int main(dynamic args)
+{
+    dynamic zero = big.fromInt(0);
+    dynamic one = big.fromInt(1);
+    dynamic a = big.fromDecimal(" -123456789012345678901234567890123456789 ");
+    dynamic b = big.fromDecimal("+98765432109876543210987654321");
+    expect(big.toDecimal(big.fromInt(-1152921504606846975 - 1)) == "-1152921504606846976", "native minimum");
+    expect(big.toDecimal(big.fromDecimal("-000000000000000")) == "0", "canonical zero");
+    expect(typeof(try(big.fromDecimal("+"))) == "error" && typeof(try(big.fromDecimal("12a3"))) == "error", "decimal validation");
+    expect(big.compare(big.subtract(big.add(a,b),b),a) == 0, "signed addition and subtraction");
+    expect(big.toDecimal(big.multiply(a,b)) == "-12193263113702179522618503273374485596336229233322374638011112635269", "multiplication carry");
+    dynamic qr = big.divRem(a,b);
+    expect(big.toDecimal(qr[0]) == "-1249999988" && big.toDecimal(qr[1]) == "-60185185206018518520725308641", "truncating division");
+    expect(big.compare(big.add(big.multiply(qr[0],b),qr[1]),a) == 0, "division identity");
+    expect(typeof(try(big.divRem(a,zero))) == "error", "zero divisor");
+    expect(big.toDecimal(big.gcd(a,b)) == "9", "gcd");
+    expect(big.toDecimal(big.modInverse(big.fromInt(65537),big.fromDecimal("123456789012345678901234567890123456789"))) ==
+        "76371898929437089186472555219210296247", "inverse");
+    expect(typeof(try(big.modInverse(a,b))) == "error", "noninvertible value");
+
+    foreach (sample in [["0","00"],["127","7f"],["128","8000"],["-128","80"],["-129","7fff"],
+                        ["1073741823","ffffff3f"],["1073741824","00000040"],["-2147483648","00000080"]])
+    {
+        dynamic encoded = big.toSignedBytesLE(big.fromDecimal(sample[0]));
+        expect(hex(encoded) == sample[1] && big.toDecimal(big.fromSignedBytesLE(encoded)) == sample[0], "signed bytes " + sample[0]);
+    }
+    expect(big.compare(big.fromUnsignedBytesLE(bytes(0)),zero) == 0, "empty unsigned input");
+    expect(hex(big.toUnsignedBytesLE(big.fromUnsignedBytesLE(fromHex("ffff00")))) == "ffff", "unsigned bytes");
+    expect(typeof(try(big.toUnsignedBytesLE(a))) == "error", "negative unsigned output");
+
+    dynamic exponent = big.fromInt(65537);
+    dynamic context = big.prepareModulus(b);
+    expect(big.toDecimal(big.modPowWithContext(a,exponent,context)) == "45446047882739600167056058254", "Montgomery power");
+    expect(big.toDecimal(big.modPow(a,exponent,big.add(b,one))) == "93917211105096523583901965501", "even modulus");
+    dynamic wordBase = big.fromInt(-1073741779);
+    dynamic wordExponent = big.fromDecimal("123456789012345678901234567890");
+    expect(big.toDecimal(big.modPow(wordBase,wordExponent,big.fromInt(1073741823))) == "836844877" &&
+        big.toDecimal(big.modPow(wordBase,wordExponent,big.fromInt(1073741822))) == "376579903", "single-limb modular power");
+    foreach (decimal in ["1073741823","1152921504606846975","1237940039285380274899124223","1329227995784915872903807060280344575"])
+    {
+        dynamic full = big.fromDecimal(decimal);
+        expect(big.compare(big.modPow(big.subtract(full,one),big.fromInt(2),full),one) == 0, "Montgomery square carry across full limbs");
+    }
+    expect(big.compare(big.multiplyMod(a,big.fromInt(-2),context),big.mod(big.multiply(a,big.fromInt(-2)),b)) == 0, "modular multiplication");
+    expect(big.compare(big.multiplyMod(a,one,context),big.mod(a,b)) == 0, "zero multiplier limbs");
+    expect(big.compare(big.modPow(zero,zero,one),zero) == 0 && big.compare(big.modPow(zero,zero,b),one) == 0, "zero exponent");
+    expect(typeof(try(big.modPow(a,a,b))) == "error" && typeof(try(big.modPow(a,exponent,zero))) == "error", "power validation");
+
+    dynamic wide = big.fromDecimal("4305527628843803728925234589813983255430116312166394812147073420148065190851195605481589770556133963952404665121238037071142407533141018306145787256938301903868879134630178979878");
+    dynamic wideModulus = big.fromDecimal("3599131035634557106248430806148785487095757694641533306480604458089470064537190296255232548883112685719936728506816716098566612844395439751206812144692131084107611");
+    dynamic wideContext = big.prepareModulus(wideModulus);
+    dynamic flag = [0];
+    expect(typeof(try(big.modPowWithContext(a,wide,wideContext,shouldCancel,flag))) == "error" && flag[0] == 3, "cooperative cancellation");
+    expect(big.toDecimal(big.modPowWithContext(a,wide,wideContext)) ==
+        "2110874303089564502803445068094611197704342227308007298571798298219776485546057695265630674211067339879334184041736094245509371477656970370930602058374316008789495", "sparse exponent and context reuse after cancellation");
+    dynamic dense = big.fromDecimal("3351951982485649274893506249551461531869841455148098344430890360930441007518386744200468574541725856922507964546621512713438470702986642486608412251521023");
+    expect(big.toDecimal(big.modPowWithContext(a,dense,wideContext)) ==
+        "2812412207401357715088356496825799338909532535713971500937290196687282366984167598565588194493934949605554884443083534015822262080568973557646093172069820346808792", "dense sliding windows across limb boundaries");
+    print("BigInt OK");
+    return 0;
+}
