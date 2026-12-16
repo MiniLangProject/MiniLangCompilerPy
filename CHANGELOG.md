@@ -2,6 +2,14 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.31 - 2026-12-16
+
+- Add elliptic-curve group arithmetic and finite-field operations under `std.math.ec`.
+- Support general Weierstrass curves and direct constructors for short Weierstrass,
+  Montgomery and twisted Edwards models.
+- Include 81 named parameter sets and regression tests for custom curves,
+  independent scalar multiplication vectors and generator orders.
+
 ## 1.3.30 - 2026-12-16
 
 - Add signed arbitrary-precision arithmetic and reusable modulus contexts in

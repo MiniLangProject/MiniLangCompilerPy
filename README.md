@@ -8,7 +8,12 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.30.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.31.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.31 adds elliptic-curve arithmetic over finite fields in
+`std.math.ec`, with customizable curves and 81 named parameter sets.
+See the [elliptic-curve guide](docs/ELLIPTIC_CURVES.md) and
+[release notes](RELEASE_NOTES_1.3.31.md).
 
 Version 1.3.30 adds arbitrary-precision integers in `std.math.bigint`
 and improves resource enumeration, hash tables, sorting, substring
