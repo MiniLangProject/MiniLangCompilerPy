@@ -8,7 +8,11 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.31.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.32.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.32 adds X.509 certificate handling and ephemeral PKCS#12 RSA
+identities for Windows x64, plus IPv4 discovery and configurable UDP sockets.
+See the [release notes](RELEASE_NOTES_1.3.32.md).
 
 Version 1.3.31 adds elliptic-curve arithmetic over finite fields in
 `std.math.ec`, with customizable curves and 81 named parameter sets.

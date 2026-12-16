@@ -2,6 +2,16 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## 1.3.32 - 2026-12-16
+
+- Add Windows x64 X.509 inspection, offline validation against a supplied root,
+  ephemeral PKCS#12 RSA identities and RSASSA-PKCS1-v1_5/SHA-256 signatures.
+- Extend `std.net` with IPv4 name resolution and interface enumeration on
+  Windows and Linux, UDP socket options, address binding, local port queries
+  and nonblocking receive status.
+- Treat Windows UDP send and receive results as signed 32-bit values so Winsock
+  failures propagate as errors.
+
 ## 1.3.31 - 2026-12-16
 
 - Add elliptic-curve group arithmetic and finite-field operations under `std.math.ec`.
