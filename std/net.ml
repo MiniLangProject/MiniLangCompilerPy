@@ -18,6 +18,12 @@ limitations under the License.
 
 package std.net
 
+import std.bytes as octets
+import std.string as strings
+#if TARGET_OS != "minux"
+import std.net._ipv4 as lookup
+#endif
+
 /// Track the max portable socket timeout ms value used by this standard-library module.
 const MAX_PORTABLE_SOCKET_TIMEOUT_MS = 2147483647
 /// Largest per-call count accepted by both native socket ABIs.
@@ -38,8 +44,7 @@ end function
 //
 // Design goals:
 // - Minimal, dependency-free TCP/UDP helpers.
-// - IPv4-only for now (simple + fast; no getaddrinfo yet).
-// - Blocking sockets (simple). You can build higher-level protocols on top.
+// - IPv4 TCP and UDP with blocking socket operations by default.
 //
 // Notes:
 // - Always call init() once before using sockets (helpers do this for you).
@@ -157,13 +162,13 @@ extern function _recvPointer(s as ptr, buf as ptr, len as int, flags as int) fro
 
 /// Provide the sendto operation for this standard-library module.
 /// @internal
-extern function sendto(s as ptr, buf as bytes, len as int, flags as int, addr as bytes, addrlen as int) from "ws2_32.dll" returns int
+extern function sendto(s as ptr, buf as bytes, len as int, flags as int, addr as bytes, addrlen as int) from "ws2_32.dll" returns i32
 /// Provide the recvfrom operation for this standard-library module.
 /// @internal
-extern function recvfrom(s as ptr, buf as bytes, len as int, flags as int, addr as bytes, addrlen as bytes) from "ws2_32.dll" returns int
+extern function recvfrom(s as ptr, buf as bytes, len as int, flags as int, addr as bytes, addrlen as bytes) from "ws2_32.dll" returns i32
 /// Receive a datagram into a checked interior byte-buffer range.
 /// @internal
-extern function _recvfromPointer(s as ptr, buf as ptr, len as int, flags as int, addr as bytes, addrlen as bytes) from "ws2_32.dll" symbol "recvfrom" returns int
+extern function _recvfromPointer(s as ptr, buf as ptr, len as int, flags as int, addr as bytes, addrlen as bytes) from "ws2_32.dll" symbol "recvfrom" returns i32
 
 /// Provide the shutdown operation for this standard-library module.
 /// @internal
@@ -179,6 +184,10 @@ extern function getsockopt(s as ptr, level as int, optname as int, optval as byt
 /// Inet_addr parses dotted IPv4; returns address in network byte order (INADDR_NONE=0xFFFFFFFF on error).
 /// @internal
 extern function inet_addr(addr as cstr) from "ws2_32.dll" returns u32
+
+extern function _socketMode(s as ptr, command as u32, value as bytes) from "ws2_32.dll" symbol "ioctlsocket" returns i32
+extern function _getSocketName(s as ptr, address as bytes, addressSize as bytes) from "ws2_32.dll" symbol "getsockname" returns i32
+extern function _socketIoctl(s as ptr, code as u32, input as bytes, inputSize as u32, output as ptr, outputSize as u32, written as bytes, overlapped as ptr, completion as ptr) from "ws2_32.dll" symbol "WSAIoctl" returns i32
 #else
 /// Provide the socket operation for this standard-library module.
 /// @internal
@@ -393,6 +402,83 @@ end function
 // ---------------------------
 // sockaddr helpers (IPv4)
 // ---------------------------
+
+#if TARGET_OS == "linux"
+extern function _getSocketName(s as i32, address as bytes, addressSize as bytes) from "libc.so.6" symbol "getsockname" returns i32
+extern function _socketFlags(s as i32, command as i32, value as i32) from "libc.so.6" symbol "fcntl" returns i32
+#endif
+#if TARGET_OS == "minux"
+extern function _getSocketName(s as i32, address as bytes, addressSize as bytes) from "libc.so.1" symbol "getsockname" returns i32
+#endif
+
+/// Parse a dotted IPv4 address into four bytes in network order.
+function parseIPv4(address)
+  if typeof(address) != "string" then return _netErr("parseIPv4: expected a string") end if
+  fields = strings.split(address, ".")
+  if len(fields) != 4 then return _netErr("parseIPv4: expected four IPv4 octets") end if
+  result = bytes(4)
+  i = 0
+  while i < 4
+    field = bytes(fields[i])
+    if len(field) == 0 then return _netErr("parseIPv4: empty IPv4 octet") end if
+    value = 0
+    for each digit in field
+      if digit < 48 or digit > 57 then return _netErr("parseIPv4: invalid IPv4 digit") end if
+      value = value * 10 + digit - 48
+      if value > 255 then return _netErr("parseIPv4: IPv4 octet out of range") end if
+    end for
+    result[i] = value
+    i = i + 1
+  end while
+  return result
+end function
+
+/// Format four IPv4 bytes as a dotted address.
+function formatIPv4(address)
+  if typeof(address) != "bytes" or len(address) != 4 then return _netErr("formatIPv4: expected four IPv4 bytes") end if
+  return address[0] + "." + address[1] + "." + address[2] + "." + address[3]
+end function
+
+/// Return the first IPv4 address for a host as four bytes.
+/// Name resolution uses the Windows or Linux system resolver, and may block.
+function resolveIPv4(host)
+  if typeof(host) != "string" or host == "" or octets.indexOf(bytes(host), bytes(1), 0) >= 0 then
+    return _netErr("resolveIPv4: invalid host")
+  end if
+  literal = try(parseIPv4(host))
+  if typeof(literal) != "error" then return literal end if
+#if TARGET_OS != "minux"
+  if not init() then return _netErr("resolveIPv4: net.init failed") end if
+  result = lookup.resolve(host)
+  if typeof(result) == "bytes" then return result end if
+#endif
+  return _netErr("resolveIPv4: could not resolve IPv4 host " + host)
+end function
+
+/// A local IPv4 unicast address and the state and capabilities of its interface.
+struct IPv4InterfaceAddress
+  address
+  isUp
+  isLoopback
+  supportsMulticast
+end struct
+
+/// Enumerate local IPv4 interface addresses on Windows or Linux.
+function ipv4Interfaces()
+#if TARGET_OS != "minux"
+  interfaces = lookup.interfaces()
+  if typeof(interfaces) != "array" then return _netErr("ipv4Interfaces: interface enumeration failed") end if
+  i = 0
+  while i < len(interfaces)
+    entry = interfaces[i]
+    interfaces[i] = IPv4InterfaceAddress(entry[0], entry[1], entry[2], entry[3])
+    i = i + 1
+  end while
+  return interfaces
+#else
+  return _netErr("ipv4Interfaces: interface enumeration is unavailable on this target")
+#endif
+end function
 
 /// Builds a sockaddr_in (IPv4) for connect/bind.
 /// @internal
@@ -906,6 +992,18 @@ end function
 /// @param sock Value supplied for `sock`.
 /// @param port Value supplied for `port`.
 function udpBind(sock, port)
+  return _udpBind(sock, 0, port)
+end function
+
+/// Bind a UDP socket to a specific dotted IPv4 address and port (0 selects a free port).
+function udpBindAddress(sock, host, port)
+  address = try(parseIPv4(host))
+  if typeof(address) == "error" then return address end if
+  return _udpBind(sock, octets.readU32LE(address, 0), port)
+end function
+
+/// @internal
+function _udpBind(sock, ipv4, port)
   if not _isSockHandle(sock) then
     return _netErr("udpBind: invalid socket handle")
   end if
@@ -916,13 +1014,105 @@ function udpBind(sock, port)
   configured = _prepareUdpBind(sock)
   if typeof(configured) == "error" then return configured end if
 
-  addr = _sockaddrIn(0, port)
+  addr = _sockaddrIn(ipv4, port)
   rc = bind(sock, addr, len(addr))
   if rc != 0 then
     return _netErr("udpBind: bind failed (" + lastError() + ")")
   end if
 
   return true
+end function
+
+/// Return the bound local IPv4 port of a socket, or an error.
+function localPort(sock)
+  if not _isSockHandle(sock) then return _netErr("localPort: invalid socket handle") end if
+  address = bytes(SOCKADDR_IN_SIZE)
+  size = bytes(4)
+  _putU32(size, 0, len(address))
+  if _getSocketName(sock, address, size) != 0 then return _netErr("localPort: getsockname failed (" + lastError() + ")") end if
+  if address[0] != AF_INET or address[1] != 0 then return _netErr("localPort: expected an IPv4 socket") end if
+  return _portFromSockaddr(address)
+end function
+
+/// Enable or disable UDP broadcast.
+function setBroadcast(sock, enabled)
+#if TARGET_OS == "windows"
+  return _setBooleanOption(sock, SOL_SOCKET, 0x20, enabled, "setBroadcast")
+#else
+  return _setBooleanOption(sock, SOL_SOCKET, 6, enabled, "setBroadcast")
+#endif
+end function
+
+/// Restrict packets to directly connected networks on Windows or Linux.
+function setDontRoute(sock, enabled)
+#if TARGET_OS == "windows"
+  return _setBooleanOption(sock, SOL_SOCKET, 0x10, enabled, "setDontRoute")
+#else
+#if TARGET_OS == "linux"
+  return _setBooleanOption(sock, SOL_SOCKET, 5, enabled, "setDontRoute")
+#else
+  return _netErr("setDontRoute: unavailable on this target")
+#endif
+#endif
+end function
+
+/// Set the IPv4 packet time-to-live (1..255) on Windows or Linux.
+function setIPv4Ttl(sock, ttl)
+  if not _isSockHandle(sock) or typeof(ttl) != "int" or ttl < 1 or ttl > 255 then
+    return _netErr("setIPv4Ttl: expected a socket and TTL in range 1..255")
+  end if
+#if TARGET_OS == "minux"
+  return _netErr("setIPv4Ttl: unavailable on this target")
+#else
+  raw = bytes(4)
+  _putU32(raw, 0, ttl)
+#if TARGET_OS == "windows"
+  option = 4 // IP_TTL
+#else
+  option = 2
+#endif
+  if setsockopt(sock, 0, option, raw, len(raw)) != 0 then return _netErr("setIPv4Ttl: setsockopt failed (" + lastError() + ")") end if
+  return true
+#endif
+end function
+
+/// Enable or disable nonblocking socket I/O on Windows or Linux.
+function setNonBlocking(sock, enabled)
+  if not _isSockHandle(sock) or typeof(enabled) != "bool" then return _netErr("setNonBlocking: invalid args") end if
+#if TARGET_OS == "windows"
+  raw = bytes(4)
+  if enabled then raw[0] = 1 end if
+  if _socketMode(sock, 0x8004667E, raw) != 0 then return _netErr("setNonBlocking: ioctlsocket failed (" + lastError() + ")") end if
+  return true
+#else
+#if TARGET_OS == "linux"
+  flags = _socketFlags(sock, 3, 0) // F_GETFL
+  if flags < 0 then return _netErr("setNonBlocking: fcntl failed (" + lastError() + ")") end if
+  flags = flags & ~0x800 // O_NONBLOCK
+  if enabled then flags = flags | 0x800 end if
+  if _socketFlags(sock, 4, flags) < 0 then return _netErr("setNonBlocking: fcntl failed (" + lastError() + ")") end if
+  return true
+#else
+  return _netErr("setNonBlocking: unavailable on this target")
+#endif
+#endif
+end function
+
+/// Control whether Windows UDP receives report ICMP port-unreachable messages.
+function setUdpPortUnreachableReporting(sock, enabled)
+#if TARGET_OS == "windows"
+  if not _isSockHandle(sock) or typeof(enabled) != "bool" then return _netErr("setUdpPortUnreachableReporting: invalid args") end if
+  input = bytes(4)
+  if enabled then input[0] = 1 end if
+  written = bytes(4)
+  // SIO_UDP_CONNRESET
+  if _socketIoctl(sock, 0x9800000C, input, len(input), 0, 0, written, 0, 0) != 0 then
+    return _netErr("setUdpPortUnreachableReporting: WSAIoctl failed (" + lastError() + ")")
+  end if
+  return true
+#else
+  return _netErr("setUdpPortUnreachableReporting: unavailable on this target")
+#endif
 end function
 
 /// Sends a UDP datagram to an IPv4 host.
@@ -953,7 +1143,7 @@ function udpSendTo(sock, host, port, data)
 
   addr = _sockaddrIn(ip, port)
   sent = sendto(sock, data, len(data), 0, addr, len(addr))
-  if sent == SOCKET_ERROR then
+  if sent < 0 then
     return _netErr("udpSendTo: sendto failed (" + lastError() + ")")
   end if
 
@@ -967,6 +1157,17 @@ end function
 /// @param destinationOffset First destination byte to overwrite.
 /// @param count Maximum datagram bytes to receive.
 function udpRecvFromInto(sock, destination, destinationOffset, count)
+  return _udpRecvFromInto(sock, destination, destinationOffset, count, false)
+end function
+
+/// Receive from a socket configured with setNonBlocking(true).
+/// Returns [receivedCount, peerIp, peerPort], void when the queue is empty, or an error.
+function udpTryRecvFromInto(sock, destination, destinationOffset, count)
+  return _udpRecvFromInto(sock, destination, destinationOffset, count, true)
+end function
+
+/// @internal
+function _udpRecvFromInto(sock, destination, destinationOffset, count, allowWouldBlock)
   if not _isSockHandle(sock) then return _netErr("udpRecvFromInto: invalid socket handle") end if
   valid = _validReceiveRange(destination, destinationOffset, count, "udpRecvFromInto")
   if typeof(valid) == "error" then return valid end if
@@ -975,7 +1176,15 @@ function udpRecvFromInto(sock, destination, destinationOffset, count)
   addrLen = bytes(4, 0)
   addrLen[0] = SOCKADDR_IN_SIZE
   got = _recvfromPointer(sock, nativeBytesPtr(destination) + destinationOffset, count, 0, addr, addrLen)
-  if got == SOCKET_ERROR then return _netErr("udpRecvFromInto: recvfrom failed (" + lastError() + ")") end if
+  if got < 0 or got > count then
+    status = lastError()
+#if TARGET_OS == "windows"
+    if allowWouldBlock and status == 10035 then return end if
+#else
+    if allowWouldBlock and status == 11 then return end if
+#endif
+    return _netErr("udpRecvFromInto: recvfrom failed (" + status + ")")
+  end if
   return [got, _ipv4ToStringFromSockaddr(addr), _portFromSockaddr(addr)]
 end function
 
@@ -999,7 +1208,7 @@ function udpRecvFrom(sock, maxBytes)
   addrLen = bytes(4, 0)
   addrLen[0] = SOCKADDR_IN_SIZE
   got = recvfrom(sock, buf, maxBytes, 0, addr, addrLen)
-  if got == SOCKET_ERROR then return _netErr("udpRecvFrom: recvfrom failed (" + lastError() + ")") end if
+  if got < 0 or got > maxBytes then return _netErr("udpRecvFrom: recvfrom failed (" + lastError() + ")") end if
   payload = buf
   if got != maxBytes then payload = slice(buf, 0, got) end if
   return [payload, _ipv4ToStringFromSockaddr(addr), _portFromSockaddr(addr)]
@@ -1228,7 +1437,61 @@ struct UdpSocket
     return std.net.udpRecvFromInto(this.handle, destination, destinationOffset, count)
   end function
 
-  /// Borrow the native handle without transferring ownership.
+  /// Bind to a dotted IPv4 interface address and port.
+  function bindAddress(host, port)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return udpBindAddress(this.handle, host, port)
+  end function
+
+  /// Return the bound local port.
+  function localPort()
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.localPort(this.handle)
+  end function
+
+  /// Enable or disable address reuse before binding.
+  function setReuseAddress(enabled)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.setReuseAddress(this.handle, enabled)
+  end function
+
+  /// Enable or disable broadcast packets.
+  function setBroadcast(enabled)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.setBroadcast(this.handle, enabled)
+  end function
+
+  /// Restrict packets to directly connected networks.
+  function setDontRoute(enabled)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.setDontRoute(this.handle, enabled)
+  end function
+
+  /// Set the IPv4 time-to-live.
+  function setIPv4Ttl(ttl)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.setIPv4Ttl(this.handle, ttl)
+  end function
+
+  /// Enable or disable nonblocking I/O.
+  function setNonBlocking(enabled)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return std.net.setNonBlocking(this.handle, enabled)
+  end function
+
+  /// Control whether Windows reports ICMP port-unreachable messages.
+  function setPortUnreachableReporting(enabled)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return setUdpPortUnreachableReporting(this.handle, enabled)
+  end function
+
+  /// Return [receivedCount, peerIp, peerPort], or void when a nonblocking socket has no datagram.
+  function tryReceiveFromInto(destination, destinationOffset, count)
+    if this.closed then return _netErr("UdpSocket is closed") end if
+    return udpTryRecvFromInto(this.handle, destination, destinationOffset, count)
+  end function
+
+  /// Returns the native socket while it remains open.
   function rawHandle()
     if this.closed then return _netErr("UdpSocket is closed") end if
     return this.handle

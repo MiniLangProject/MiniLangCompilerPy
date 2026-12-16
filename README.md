@@ -321,6 +321,19 @@ assistance of generative AI. Licensed under [Apache 2.0](LICENSE); see
 [third-party notices](THIRD_PARTY_NOTICES.md) for bundled or generated-code
 components that require attribution.
 
+### IPv4 UDP and X.509
+
+`std.net` provides IPv4 name resolution and interface enumeration on Windows and
+Linux. Its UDP APIs let you bind to a specific IPv4 address, query the assigned
+port, configure the socket, and receive into an existing buffer. Set nonblocking
+mode before calling `UdpSocket.tryReceiveFromInto` to poll for datagrams.
+
+On Windows x64, `std.crypto.x509` provides DER certificate inspection, offline
+chain validation against a caller-supplied root, ephemeral PKCS#12 RSA identities,
+and RSASSA-PKCS1-v1_5 signing and verification with SHA-256. Call `close()` on
+owned identities and trust anchors. Offline validation checks chain trust and
+validity dates. Applications handle revocation and intended usage separately.
+
 ## MinUX target (source builds)
 
 Use `--target minux-x64` to cross-compile native MinUX programs. The target

@@ -1,0 +1,48 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import std.crypto.x509 as x509;
+import std.bytes as bin;
+import std.fs as fs;
+
+void expect(bool success,string detail)
+{
+    if (!success) { error(801,"X.509: "+detail); }
+}
+
+int main(dynamic args)
+{
+#if TARGET_OS == "windows"
+    expect(len(args) == 5,"usage: root.der other-root.der leaf.p12 password signature.bin");
+    dynamic root = fs.readAllBytes(args[0]);
+    dynamic otherRoot = fs.readAllBytes(args[1]);
+    dynamic pfx = fs.readAllBytes(args[2]);
+    dynamic reference = fs.readAllBytes(args[4]);
+    expect(typeof(try(x509.inspect(bytes("invalid")))) == "error","reject invalid DER");
+    expect(typeof(try(x509.RsaIdentity.importPkcs12(pfx,args[3]+"-wrong"))) == "error","reject wrong password");
+    dynamic identity = x509.RsaIdentity.importPkcs12(pfx,args[3]);
+    dynamic leaf = identity.certificateDer();
+    dynamic info = x509.inspect(leaf);
+    expect(info.subject == "CN=MiniLang stdlib test" && info.serial == "2A","subject and serial");
+    dynamic trust = x509.TrustAnchor.open(root);
+    dynamic unrelated = x509.TrustAnchor.open(otherRoot);
+    expect(trust.verifies(leaf) && !unrelated.verifies(leaf),"trust only the supplied root");
+    expect(!trust.verifies(bytes("invalid")),"reject invalid chain input");
+    dynamic message = bytes("MiniLang RSA interop");
+    dynamic signature = identity.signPkcs1Sha256(message);
+    expect(bin.equals(signature,reference),"signature matches independent provider");
+    expect(x509.verifyPkcs1Sha256(leaf,message,reference),"verify independent signature");
+    expect(!x509.verifyPkcs1Sha256(leaf,bytes("changed"),reference),"reject changed message");
+    expect(!x509.verifyPkcs1Sha256(otherRoot,message,reference),"reject wrong key");
+    expect(typeof(try(identity.signPkcs1Sha256("not bytes"))) == "error","validate message");
+    trust.close(); trust.close();
+    unrelated.close();
+    identity.close(); identity.close();
+    expect(!trust.verifies(leaf) && typeof(try(identity.certificateDer())) == "error","closed resources");
+#else
+    expect(typeof(try(x509.inspect(bytes(1)))) == "error","unsupported inspection");
+    expect(typeof(try(x509.RsaIdentity.importPkcs12(bytes(1),""))) == "error","unsupported PKCS#12");
+    expect(typeof(try(x509.TrustAnchor.open(bytes(1)))) == "error","unsupported chain verification");
+    expect(!x509.verifyPkcs1Sha256(bytes(1),bytes(1),bytes(1)),"unsupported RSA verification");
+#endif
+    print("STD CRYPTO X509 PASS");
+    return 0;
+}

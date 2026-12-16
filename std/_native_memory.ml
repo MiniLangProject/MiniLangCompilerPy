@@ -1,0 +1,48 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+//! Internal helpers for x64 platform ABI structures.
+package std._native_memory
+
+import std.bytes as bin
+
+#if TARGET_OS == "windows"
+extern function _copy(destination as bytes, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
+#else
+#if TARGET_OS == "minux"
+extern function _copy(destination as bytes, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
+#else
+extern function _copy(destination as bytes, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+#endif
+#endif
+
+/// Copy a native byte range into MiniLang-owned memory.
+/// @internal
+function readBytes(address, size)
+  result = bytes(size)
+  if size > 0 then _copy(result, address, size) end if
+  return result
+end function
+
+/// Read an unsigned 32-bit member of a native structure.
+/// @internal
+function readU32(address)
+  return bin.readU32LE(readBytes(address, 4), 0)
+end function
+
+/// Read an x64 pointer from a byte buffer.
+/// @internal
+function getPointer(buffer, offset)
+  return bin.readU32LE(buffer, offset) | (bin.readU32LE(buffer, offset + 4) << 32)
+end function
+
+/// Read an x64 pointer member of a native structure.
+/// @internal
+function readPointer(address)
+  return getPointer(readBytes(address, 8), 0)
+end function
+
+/// Write an x64 pointer member into a byte buffer.
+/// @internal
+function putPointer(buffer, offset, value)
+  bin.writeU32LE(buffer, offset, value & 0xFFFFFFFF)
+  bin.writeU32LE(buffer, offset + 4, (value >> 32) & 0xFFFFFFFF)
+end function
