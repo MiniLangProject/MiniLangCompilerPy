@@ -1,0 +1,115 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import std.math as math;
+import std.math.vector as vector;
+import std.math.matrix as matrix;
+
+dynamic expect(bool condition, string label)
+{
+    if (!condition) { return error(1, "Linear algebra: " + label); }
+    return true;
+}
+
+bool near(dynamic actual, dynamic expected)
+{
+    return math.abs(actual - expected) < 0.000000001;
+}
+
+int main(dynamic args)
+{
+    dynamic uv = vector.add(vector.vec2(2, 3), vector.vec2(3.0, -4));
+    expect(uv[0] == 5.0 && uv[1] == -1.0 && typeof(uv[1]) == "float", "mixed 2D addition");
+    expect(vector.dot([1, 2, 3, 4], [4, -3, 2, -1]) == 0, "4D dot product");
+    expect(typeof(vector.dot([1, 2], [4, 5])) == "int", "integer dot type");
+    expect(typeof(vector.dot([1, 2.0], [4, 5])) == "float", "mixed dot type");
+    expect(vector.dot([], []) == 0 && len(vector.zeros(0)) == 0, "zero-dimensional vectors");
+    expect(vector.cross2([1, 2], [3, 4]) == -2, "signed 2D cross product");
+    dynamic cross = vector.cross(vector.vec3(1, 2, 3), vector.vec3(4, 5, 6));
+    expect(cross[0] == -3 && cross[1] == 6 && cross[2] == -3, "right-handed 3D cross product");
+    expect(vector.hadamard([1, 2], [3, 4])[1] == 8, "Hadamard product");
+    expect(vector.subtract([1, 2], [3, 4])[0] == -2 && vector.scale([1, 2], -3)[1] == -6, "vector arithmetic");
+    expect(vector.normSquared([3, 4]) == 25 && near(vector.norm([3, 4]), 5.0), "Euclidean norm");
+    expect(near(vector.angle([1, 0], [0, 1]), math.pi() / 2.0), "right angle");
+    dynamic projection = vector.project([6, 8], [0, 2]);
+    expect(near(projection[0], 0.0) && near(projection[1], 8.0), "orthogonal projection");
+
+    dynamic large = 1.0;
+    for (int i = 0; i < 250; i = i + 1) { large = large * 10.0; }
+    dynamic tiny = 1.0 / large;
+    expect(near(vector.norm([large, large]) / large, math.sqrt(2.0)), "large norm");
+    expect(near(vector.norm([tiny, tiny]) / tiny, math.sqrt(2.0)), "tiny norm");
+    expect(near(vector.normalize([large, large])[0], math.sqrt(0.5)), "scaled normalization");
+    expect(typeof(try(vector.normalize([0, 0]))) == "error", "zero normalization");
+    expect(typeof(try(vector.dot([1], [1, 2]))) == "error", "vector shape validation");
+    expect(typeof(try(vector.dot([1.0, "bad"], [1, 2]))) == "error", "vector entry validation");
+
+    int maxInt = 1152921504606846975;
+    int minInt = -1152921504606846975 - 1;
+    expect(vector.dot([maxInt, maxInt], [maxInt, -maxInt]) == 0, "dot product cancellation after wide products");
+    expect(vector.dot([maxInt, maxInt, -maxInt], [1, 1, 1]) == maxInt, "wide accumulation cancellation");
+    int small = 1073741823;
+    expect(vector.dot([small, small, -small], [small, small, small]) == 1152921502459363329, "accumulator overflow after native products");
+    dynamic wideFloat = vector.dot([maxInt, 0.0], [2, 0]);
+    expect(typeof(wideFloat) == "float" && wideFloat > maxInt, "mixed dot promotes individual integer products");
+    expect(vector.norm([minInt]) > 0.0 && vector.distance([minInt], [maxInt]) == wideFloat, "wide floating norm and distance");
+    expect(vector.scale([minInt], 1)[0] == minInt, "minimum int result");
+    expect(vector.distance([maxInt, 1.0], [maxInt - 1, 1.0]) == 1.0, "distance between adjacent large integers");
+    expect(typeof(try(vector.scale([minInt], -1))) == "error", "integer multiplication overflow");
+    expect(typeof(try(vector.add([maxInt], [1]))) == "error", "integer addition overflow");
+    expect(typeof(try(vector.subtract([minInt], [1]))) == "error", "integer subtraction overflow");
+    expect(typeof(try(vector.dot([maxInt], [2]))) == "error", "dot product overflow");
+
+    dynamic a = matrix.fromRows([[1, 2, 3], [4, 5, 6]]);
+    dynamic b = matrix.fromFlat(3, 2, [7, 8, 9, 10, 11, 12]);
+    dynamic product = matrix.multiply(a, b);
+    expect(product.rows == 2 && product.columns == 2 &&
+        matrix.at(product, 0, 0) == 58 && matrix.at(product, 0, 1) == 64 &&
+        matrix.at(product, 1, 0) == 139 && matrix.at(product, 1, 1) == 154, "rectangular multiplication");
+    expect(matrix.at(matrix.transpose(a), 2, 1) == 6 && matrix.column(a, 1)[1] == 5, "transpose and indexing");
+    dynamic rows = matrix.toRows(a);
+    rows[0][0] = 100;
+    expect(matrix.row(a, 0)[0] == 1, "row copy");
+    expect(matrix.multiplyVector(a, [2, 1, 0])[1] == 13, "matrix times column vector");
+    expect(matrix.vectorMultiply([1, -1], a)[2] == -3, "row vector times matrix");
+    expect(matrix.vectorMultiply([maxInt, maxInt], matrix.fromRows([[maxInt, 1], [-maxInt, -1]]))[0] == 0,
+        "strided dot product with wide cancellation");
+    dynamic outer = matrix.outer([2.0, 3], [4, 5, 6]);
+    expect(outer.rows == 2 && outer.columns == 3 && matrix.at(outer, 1, 2) == 18.0 &&
+        typeof(matrix.at(outer, 1, 2)) == "float", "mixed rectangular outer product");
+    expect(matrix.at(matrix.add(a, a), 1, 1) == 10 && matrix.at(matrix.subtract(a, a), 1, 1) == 0 &&
+        matrix.at(matrix.hadamard(a, a), 1, 1) == 25, "matrix component arithmetic");
+    expect(typeof(matrix.at(matrix.scale(a, 0.5), 1, 2)) == "float", "floating matrix scale");
+    expect(matrix.trace(matrix.diagonal([maxInt, maxInt, -maxInt])) == maxInt, "exact trace with cancellation");
+    expect(matrix.at(matrix.multiply(matrix.fromRows([[maxInt, maxInt]]), matrix.fromRows([[maxInt], [-maxInt]])), 0, 0) == 0,
+        "exact matrix product with cancellation");
+
+    dynamic emptyProduct = matrix.multiply(matrix.zeros(2, 0), matrix.zeros(0, 3, true));
+    expect(emptyProduct.rows == 2 && emptyProduct.columns == 3 &&
+        typeof(matrix.at(emptyProduct, 1, 2)) == "float" && matrix.at(emptyProduct, 1, 2) == 0.0, "zero-inner product");
+    expect(matrix.transpose(matrix.fromFlat(0, 3, [])).rows == 3, "empty matrix keeps its shape");
+    expect(matrix.determinant(matrix.zeros(0, 0)) == 1, "empty determinant");
+    expect(typeof(try(matrix.fromRows([[1], [2, 3]]))) == "error", "ragged matrix validation");
+    expect(typeof(try(matrix.multiply(a, a))) == "error", "matrix shape validation");
+    expect(typeof(try(matrix.at(a, -1, 0))) == "error", "matrix index validation");
+    expect(typeof(try(matrix.zeros(maxInt, 2))) == "error", "matrix dimensions overflow");
+    expect(typeof(try(matrix.determinant(a))) == "error", "square matrix validation");
+
+    int n = 100000000000000000;
+    dynamic nearlyDependent = matrix.fromRows([[n, n - 1, 0], [n + 1, n, 0], [0, 0, 1]]);
+    expect(matrix.determinant(nearlyDependent) == 1, "exact Bareiss determinant");
+    expect(matrix.determinant(matrix.fromRows([[0, 0, 3], [2, 0, 0], [0, 1, 0]])) == 6, "integer row pivoting");
+    expect(typeof(try(matrix.determinant(matrix.diagonal([maxInt, 2])))) == "error", "determinant overflow");
+    dynamic pivot = matrix.fromRows([[0, 2.0], [1, 3]]);
+    expect(near(matrix.determinant(pivot), -2.0), "floating determinant with a row swap");
+    dynamic solution = matrix.solve(pivot, [4, 7]);
+    expect(near(solution[0], 1.0) && near(solution[1], 2.0) && typeof(solution[0]) == "float", "pivoted solve");
+    expect(matrix.solve(matrix.identity(1, true), [wideFloat])[0] == wideFloat, "wide floating substitution");
+    dynamic unit = matrix.multiply(pivot, matrix.inverse(pivot));
+    expect(near(matrix.at(unit, 0, 0), 1.0) && near(matrix.at(unit, 0, 1), 0.0) &&
+        near(matrix.at(unit, 1, 0), 0.0) && near(matrix.at(unit, 1, 1), 1.0), "inverse");
+    dynamic singular = matrix.fromRows([[1, 2], [2, 4]]);
+    expect(matrix.determinant(singular) == 0 && typeof(try(matrix.inverse(singular))) == "error" &&
+        typeof(try(matrix.solve(singular, [0, 0]))) == "error", "singular matrix");
+    expect(typeof(matrix.at(matrix.identity(3, true), 1, 1)) == "float", "floating identity");
+    print("Linear algebra OK");
+    return 0;
+}
