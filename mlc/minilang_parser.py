@@ -3272,14 +3272,27 @@ class _LanguageLowerer:
                                             param_types=list(fn.param_types), param_optional=list(fn.param_optional),
                                             variadic_index=-1, return_type=fn.return_type,
                                             return_optional=fn.return_optional), fn)
-        forwarded = [_copy_source_pos(Index(Var(arg_name), Num(i)), fn) for i in range(len(fn.params))]
-        entry_call = _copy_source_pos(Call(Var(impl_name), forwarded), fn)
-        entry = _copy_source_pos(FunctionDef(entry_name, [arg_name], [Return(entry_call)]), fn)
+        def generated(node: Any) -> Any:
+            """Scaffolding the front end creates for the async split.
 
-        packed = _copy_source_pos(ArrayLit([Var(name) for name in fn.params]), fn)
-        submit = _copy_source_pos(Call(Member(Var(self.async_pool_name), "Submit"),
-                                       [Var(entry_name), packed]), fn)
-        wrapper_body: List[Stmt] = [_copy_source_pos(Return(submit), fn)]
+            The self-hosted front end marks these nodes as compiler-generated
+            (`__ml_generated__`), so neither backend emits callsite-line stores
+            for them. Keeping the position but not the file identity preserves
+            that behaviour here as well.
+            """
+            node._pos = getattr(fn, "_pos", 0)
+            node._filename = "__ml_generated__"
+            return node
+
+        forwarded = [generated(Index(Var(arg_name), Num(i))) for i in range(len(fn.params))]
+        entry_call = generated(Call(Var(impl_name), forwarded))
+        entry = _copy_source_pos(FunctionDef(entry_name, [arg_name],
+                                             [generated(Return(entry_call))]), fn)
+
+        packed = generated(ArrayLit([Var(name) for name in fn.params]))
+        submit = generated(Call(Member(Var(self.async_pool_name), "Submit"),
+                                [Var(entry_name), packed]))
+        wrapper_body: List[Stmt] = [generated(Return(submit))]
         wrapper = _copy_source_pos(FunctionDef(fn.name, list(fn.params), wrapper_body,
                                                is_static=fn.is_static,
                                                param_types=list(fn.param_types), param_optional=list(fn.param_optional),

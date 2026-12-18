@@ -8380,8 +8380,12 @@ class CodegenStmt:
         if self.debug_info and isinstance(getattr(fn, '_filename', None), str):
             end_label = f'__ml_debug_end_{len(a.debug_functions)}'
             a.mark(end_label)
+            debug_file = fn._filename
+            if debug_file not in ('__ml_generated__', '<native-library-support>',
+                                  '__ml_native_semantics__'):
+                debug_file = os.path.abspath(debug_file)
             a.debug_functions.append((fn_label, end_label, str(code_name),
-                                      os.path.abspath(fn._filename), int(getattr(fn, '_line', 0) or 0),
+                                      debug_file, int(getattr(fn, '_line', 0) or 0),
                                       prologue_label, frame_size))
 
         # restore analysis state for outer compilation (other functions)

@@ -59,7 +59,8 @@ class CodegenCore:
         def _pretty_script(p: str) -> str:
             """Prefer a short, stable display path (relative to entry root when possible)."""
             # Generated source names are identities, independent of the build directory.
-            if p in ("<native-library-support>", "__ml_native_semantics__"):
+            if p in ("__ml_generated__", "<native-library-support>",
+                     "__ml_native_semantics__"):
                 return p
 
             def _canonical_std_path(value: str) -> str:
@@ -571,10 +572,50 @@ class CodegenCore:
         This is used by runtime/builtins when they construct an ``error`` value.
         Script/function are set once per function prolog; line is updated at callsites.
         """
+        src_file = getattr(node, '_filename', None)
+        if isinstance(src_file, str):
+            # Compiler-generated scaffolding never carries a callsite line in
+            # the self-hosted backend, so skip it here as well.
+            if src_file in ('__ml_generated__', '<native-library-support>',
+                            '__ml_native_semantics__'):
+                return
+            if src_file == '' and getattr(node, '_pos', 0) == 0:
+                return
         try:
             ln = getattr(node, '_line', None)
         except Exception:
             ln = None
+        if not (isinstance(ln, int) and ln > 0):
+            # A few rewritten nodes only carry a source position, not `_line`.
+            # The self-hosted backend always derives the callsite line from the
+            # node position, so mirror that here to keep both backends identical.
+            pos0 = getattr(node, '_pos', None)
+            fn0 = getattr(node, '_filename', None)
+            if isinstance(pos0, int) and pos0 >= 0 and isinstance(fn0, str) and fn0:
+                src = None
+                try:
+                    same_file = (os.path.realpath(os.path.abspath(fn0))
+                                 == os.path.realpath(os.path.abspath(self.filename)))
+                except Exception:
+                    same_file = False
+                if same_file and isinstance(getattr(self, 'source', None), str):
+                    src = self.source
+                else:
+                    cache = getattr(self, '_dbg_src_cache', None)
+                    if cache is None:
+                        cache = {}
+                        self._dbg_src_cache = cache
+                    if fn0 in cache:
+                        src = cache[fn0]
+                    else:
+                        try:
+                            with open(fn0, 'r', encoding='utf-8', errors='replace') as fh:
+                                src = fh.read()
+                        except Exception:
+                            src = None
+                        cache[fn0] = src
+                if src:
+                    ln = src.count("\n", 0, min(pos0, len(src))) + 1
         if isinstance(ln, int) and ln > 0:
             if self.debug_info:
                 filename = getattr(node, '_filename', None) or getattr(self, '_current_fn_file', None)

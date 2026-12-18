@@ -10080,7 +10080,7 @@ class CodegenExpr:
             a.jcc("ne", l_not_void)
 
             if callee_is_member:
-                recv = callee_desc or "receiver"
+                recv = "receiver"
                 meth = None
                 if isinstance(callee_desc, str) and "." in callee_desc:
                     recv, meth = callee_desc.rsplit(".", 1)
