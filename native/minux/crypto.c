@@ -16,6 +16,7 @@ void mlc_explicit_bzero(void *, size_t);
 static const mbedtls_md_info_t *digest(int algorithm) {
   return mbedtls_md_info_from_type(algorithm == 256   ? MBEDTLS_MD_SHA256
                                    : algorithm == 384 ? MBEDTLS_MD_SHA384
+                                   : algorithm == 512 ? MBEDTLS_MD_SHA512
                                                       : MBEDTLS_MD_NONE);
 }
 static int entropy(void *context, unsigned char *output, size_t length) {

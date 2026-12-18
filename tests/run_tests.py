@@ -642,6 +642,7 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
         (tests_root / "random_auto_seeded.ml", ["[OK] auto-seeded random"], []),
         (tests_root / "compression_codecs.ml", ["[OK] compression codecs"], []),
         (tests_root / "ecdsa_p256.ml", ["[OK] ECDSA-P256"], []),
+        (tests_root / "crypto_modern.ml", ["crypto_modern: all checks passed"], []),
         (tests_root / "shared_value.ml", ["[OK] portable native shared-value snapshots"], []),
         (tests_root / "platform_services.ml", ["=== PLATFORM SERVICES DONE ==="], []),
         (tests_root / "stdlib_oop_services.ml", ["STD OOP SERVICES [OK]"], []),
@@ -4121,6 +4122,7 @@ def main() -> int:
     random_auto_seeded_ml = find_file_by_name(tests_root, "random_auto_seeded.ml")
     compression_codecs_ml = find_file_by_name(tests_root, "compression_codecs.ml")
     ecdsa_p256_ml = find_file_by_name(tests_root, "ecdsa_p256.ml")
+    crypto_modern_ml = find_file_by_name(tests_root, "crypto_modern.ml")
     platform_services_ml = find_file_by_name(tests_root, "platform_services.ml")
     object_entry_inline_ml = find_file_by_name(tests_root, "object_entry_inline.ml")
     inline_asm_ml = find_file_by_name(tests_root, "inline_asm.ml")
@@ -4496,6 +4498,8 @@ def main() -> int:
         ("random_auto_seeded.ml (secure seeding, errors and independent state)", random_auto_seeded_ml, "[OK] auto-seeded random"),
         ("compression_codecs.ml (portable codecs and hostile input)", compression_codecs_ml, "[OK] compression codecs"),
         ("ecdsa_p256.ml (cross-platform signature verification)", ecdsa_p256_ml, "[OK] ECDSA-P256"),
+        ("crypto_modern.ml (SHA-512, ECDSA signing, RSA and Ed25519 vectors)",
+         crypto_modern_ml, "crypto_modern: all checks passed"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
         ("object_entry_inline.ml (entry initializer inline)", object_entry_inline_ml, "[OK] object entry inline"),
         ("inline_asm.ml (typed x64 operations and bytes access)", inline_asm_ml, "[OK] inline asm core"),

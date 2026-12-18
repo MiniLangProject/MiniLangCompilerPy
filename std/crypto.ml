@@ -27,6 +27,20 @@ import std.crypto._openssl as cng
 #endif
 #endif
 
+/// Erase a byte range through the platform's wipe primitive. Windows exposes no
+/// dedicated secure-zero export, so the call crosses the kernel32 DLL boundary;
+/// generated MiniLang code cannot elide it. Linux and MinUX use explicit_bzero.
+/// @internal
+#if TARGET_OS == "windows"
+extern function _wipeNative(value as ptr, count as u64) from "kernel32.dll" symbol "RtlZeroMemory" returns ptr
+#else
+#if TARGET_OS == "minux"
+extern function _wipeNative(value as ptr, count as u64) from "libminilang_minux.so" symbol "mlc_explicit_bzero" returns void
+#else
+extern function _wipeNative(value as ptr, count as u64) from "libc.so.6" symbol "explicit_bzero" returns void
+#endif
+#endif
+
 /// Track the crypto err value used by this standard-library module.
 const CRYPTO_ERR = 240
 
@@ -54,6 +68,15 @@ function sha384(input)
   return output
 end function
 
+/// Compute SHA-512 through the platform crypto backend.
+/// @param input Value supplied for `input`.
+function sha512(input)
+  if typeof(input) != "bytes" then return _cryptoError("sha512 expects bytes") end if
+  output = bytes(64, 0)
+  if not cng.hash("SHA512", void, input, output) then return _cryptoError("SHA-512 backend failure") end if
+  return output
+end function
+
 /// Compute HMAC-SHA-256 through the platform crypto backend.
 /// @param key Value supplied for `key`.
 /// @param input Value supplied for `input`.
@@ -71,6 +94,16 @@ function hmacSha384(key, input)
   if typeof(key) != "bytes" or typeof(input) != "bytes" then return _cryptoError("hmacSha384 expects bytes") end if
   output = bytes(48, 0)
   if not cng.hash("SHA384", key, input, output) then return _cryptoError("HMAC-SHA-384 backend failure") end if
+  return output
+end function
+
+/// Compute HMAC-SHA-512 through the platform crypto backend.
+/// @param key Value supplied for `key`.
+/// @param input Value supplied for `input`.
+function hmacSha512(key, input)
+  if typeof(key) != "bytes" or typeof(input) != "bytes" then return _cryptoError("hmacSha512 expects bytes") end if
+  output = bytes(64, 0)
+  if not cng.hash("SHA512", key, input, output) then return _cryptoError("HMAC-SHA-512 backend failure") end if
   return output
 end function
 
@@ -106,6 +139,15 @@ end function
 /// @param length Number of elements or bytes to process.
 function hkdfSha384(inputKeyMaterial, salt, info, length)
   return _hkdf("SHA384", 48, inputKeyMaterial, salt, info, length)
+end function
+
+/// RFC-5869 HKDF-SHA-512 (extract and expand).
+/// @param inputKeyMaterial Value supplied for `inputKeyMaterial`.
+/// @param salt Value supplied for `salt`.
+/// @param info Value supplied for `info`.
+/// @param length Number of elements or bytes to process.
+function hkdfSha512(inputKeyMaterial, salt, info, length)
+  return _hkdf("SHA512", 64, inputKeyMaterial, salt, info, length)
 end function
 
 /// Provide the pbkdf2 operation for this standard-library module.
@@ -154,11 +196,11 @@ function constantTimeEquals(a, b)
   return bytesConstantTimeEquals(a, b)
 end function
 
-/// Best-effort in-place erasure. MiniLang's native fill helper performs the observable write, but callers must still avoid prior copies of key material.
+/// In-place erasure through the platform's native wipe primitive (Windows kernel32!RtlZeroMemory, glibc explicit_bzero, MinUX explicit_bzero). The write happens inside an imported native call, so generated code cannot elide it. Callers must still avoid prior copies of key material.
 /// @param buffer Buffer to process.
 function secureZero(buffer)
   if typeof(buffer) != "bytes" then return false end if
-  if len(buffer) > 0 then fillBytes(buffer, 0, len(buffer), 0) end if
+  if len(buffer) > 0 then _wipeNative(nativeBytesPtr(buffer), len(buffer)) end if
   return true
 end function
 

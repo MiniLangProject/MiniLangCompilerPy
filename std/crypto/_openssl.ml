@@ -32,12 +32,18 @@ extern function _sha256(input as ptr, length as u64, output as ptr) from "libcry
 /// Provide the sha384 operation for this standard-library module.
 /// @internal
 extern function _sha384(input as ptr, length as u64, output as ptr) from "libcrypto.so.3" symbol "SHA384" returns ptr
+/// Provide the sha512 operation for this standard-library module.
+/// @internal
+extern function _sha512(input as ptr, length as u64, output as ptr) from "libcrypto.so.3" symbol "SHA512" returns ptr
 /// Provide the evp sha256 operation for this standard-library module.
 /// @internal
 extern function _evpSha256() from "libcrypto.so.3" symbol "EVP_sha256" returns ptr
 /// Provide the evp sha384 operation for this standard-library module.
 /// @internal
 extern function _evpSha384() from "libcrypto.so.3" symbol "EVP_sha384" returns ptr
+/// Provide the evp sha512 operation for this standard-library module.
+/// @internal
+extern function _evpSha512() from "libcrypto.so.3" symbol "EVP_sha512" returns ptr
 /// Provide the hmac operation for this standard-library module.
 /// @internal
 extern function _hmac(digest as ptr, key as ptr, keyLength as int, input as ptr, inputLength as u64, output as ptr, outputLength as bytes) from "libcrypto.so.3" symbol "HMAC" returns ptr
@@ -146,6 +152,60 @@ extern function _bnFree(value as ptr) from "libcrypto.so.3" symbol "BN_free" ret
 /// Verify an ECDSA signature over a caller-supplied digest.
 /// @internal
 extern function _ecdsaDoVerify(digest as ptr, digestLength as int, signature as ptr, key as ptr) from "libcrypto.so.3" symbol "ECDSA_do_verify" returns i32
+/// Generate a key pair on an EC key.
+/// @internal
+extern function _ecKeyGenerateKey(key as ptr) from "libcrypto.so.3" symbol "EC_KEY_generate_key" returns i32
+/// Return the immutable private scalar of an EC key.
+/// @internal
+extern function _ecKeyGetPrivateKey(key as ptr) from "libcrypto.so.3" symbol "EC_KEY_get0_private_key" returns ptr
+/// Return the immutable public point of an EC key.
+/// @internal
+extern function _ecKeyGetPublicKey(key as ptr) from "libcrypto.so.3" symbol "EC_KEY_get0_public_key" returns ptr
+/// Set the private scalar of an EC key.
+/// @internal
+extern function _ecKeySetPrivateKey(key as ptr, value as ptr) from "libcrypto.so.3" symbol "EC_KEY_set_private_key" returns i32
+/// Encode an EC point as a SEC1 octet string.
+/// @internal
+extern function _ecPointPoint2Oct(group as ptr, point as ptr, form as int, output as ptr, outputLength as u64, context as ptr) from "libcrypto.so.3" symbol "EC_POINT_point2oct" returns u64
+/// Write a big number into a fixed-width big-endian buffer.
+/// @internal
+extern function _bnBn2BinPad(value as ptr, output as ptr, outputLength as int) from "libcrypto.so.3" symbol "BN_bn2binpad" returns i32
+/// Sign a caller-supplied digest with an ECDSA key.
+/// @internal
+extern function _ecdsaDoSign(digest as ptr, digestLength as int, key as ptr) from "libcrypto.so.3" symbol "ECDSA_do_sign" returns ptr
+/// Read the r and s components of an ECDSA signature.
+/// @internal
+extern function _ecdsaSigGet0(signature as ptr, r as ptr, s as ptr) from "libcrypto.so.3" symbol "ECDSA_SIG_get0" returns void
+/// Allocate an RSA key container.
+/// @internal
+extern function _rsaNew() from "libcrypto.so.3" symbol "RSA_new" returns ptr
+/// Release an RSA key container.
+/// @internal
+extern function _rsaFree(value as ptr) from "libcrypto.so.3" symbol "RSA_free" returns void
+/// Transfer the modulus, public exponent and private exponent into an RSA key.
+/// @internal
+extern function _rsaSet0Key(value as ptr, modulus as ptr, exponent as ptr, privateExponent as ptr) from "libcrypto.so.3" symbol "RSA_set0_key" returns i32
+/// Verify a PKCS#1 v1.5 digest-and-signature pair.
+/// @internal
+extern function _rsaVerify(kind as int, digest as ptr, digestLength as u32, signature as ptr, signatureLength as u32, value as ptr) from "libcrypto.so.3" symbol "RSA_verify" returns i32
+/// Verify a PSS-encoded signature over a caller-supplied digest.
+/// @internal
+extern function _rsaVerifyPss(value as ptr, digest as ptr, hash as ptr, mgf1Hash as ptr, encoded as ptr, saltLength as int) from "libcrypto.so.3" symbol "RSA_verify_PKCS1_PSS_mgf1" returns i32
+/// Recover the encoded message from a signature with raw RSA.
+/// @internal
+extern function _rsaPublicDecrypt(length as int, input as ptr, output as ptr, value as ptr, padding as int) from "libcrypto.so.3" symbol "RSA_public_decrypt" returns i32
+/// Allocate a digest context.
+/// @internal
+extern function _mdContextNew() from "libcrypto.so.3" symbol "EVP_MD_CTX_new" returns ptr
+/// Release a digest context.
+/// @internal
+extern function _mdContextFree(context as ptr) from "libcrypto.so.3" symbol "EVP_MD_CTX_free" returns void
+/// Start a one-shot signature verification.
+/// @internal
+extern function _digestVerifyInit(context as ptr, padding as ptr, digest as ptr, engine as ptr, key as ptr) from "libcrypto.so.3" symbol "EVP_DigestVerifyInit" returns i32
+/// Verify a signature over the supplied message.
+/// @internal
+extern function _digestVerify(context as ptr, signature as ptr, signatureLength as u64, data as ptr, dataLength as u64) from "libcrypto.so.3" symbol "EVP_DigestVerify" returns i32
 
 /// Provide the put u64 operation for this standard-library module.
 /// @internal
@@ -163,6 +223,18 @@ function _getU32(buffer)
   return buffer[0] | (buffer[1] << 8) | (buffer[2] << 16) | (buffer[3] << 24)
 end function
 
+/// Read a native pointer from a little-endian buffer.
+/// @internal
+function _getPtr(buffer)
+  value = 0
+  i = 7
+  while i >= 0
+    value = (value << 8) | buffer[i]
+    i = i - 1
+  end while
+  return value
+end function
+
 /// Provide the zero operation for this standard-library module.
 /// @internal
 function _zero(buffer)
@@ -174,6 +246,7 @@ end function
 function _digest(algorithm)
   if algorithm == "SHA256" then return _evpSha256() end if
   if algorithm == "SHA384" then return _evpSha384() end if
+  if algorithm == "SHA512" then return _evpSha512() end if
   return 0
 end function
 
@@ -192,6 +265,7 @@ function hash(algorithm, key, input, output)
   result = 0
   if algorithm == "SHA256" then result = _sha256(nativeBytesPtr(input), len(input), nativeBytesPtr(output)) end if
   if algorithm == "SHA384" then result = _sha384(nativeBytesPtr(input), len(input), nativeBytesPtr(output)) end if
+  if algorithm == "SHA512" then result = _sha512(nativeBytesPtr(input), len(input), nativeBytesPtr(output)) end if
   if result == 0 then _zero(output) end if
   return result != 0
 end function
@@ -369,5 +443,163 @@ function ecdsaP256Verify(publicKey, digest, signature)
   if point != 0 then _ecPointFree(point) end if
   if key != 0 then _ecKeyFree(key) end if
   _zero(encodedPoint)
+  return ok
+end function
+
+/// Generate a P-256 key pair with OpenSSL and export the raw scalar and point.
+/// @internal
+function ecdsaP256GenerateKey(privateKey, publicKey)
+  key = _ecKeyNewByCurveName(NID_X9_62_PRIME256V1)
+  encodedPoint = bytes(65, 0)
+  ok = key != 0 and _ecKeyGenerateKey(key) == 1
+  if ok then
+    privateValue = _ecKeyGetPrivateKey(key)
+    ok = privateValue != 0 and _bnBn2BinPad(privateValue, nativeBytesPtr(privateKey), 32) == 32
+  end if
+  if ok then
+    group = _ecKeyGetGroup(key)
+    point = _ecKeyGetPublicKey(key)
+    written = 0
+    if group != 0 and point != 0 then
+      written = _ecPointPoint2Oct(group, point, 4, nativeBytesPtr(encodedPoint), len(encodedPoint), 0)
+    end if
+    ok = written == 65 and encodedPoint[0] == 4
+  end if
+  if ok then copyBytes(publicKey, 0, encodedPoint, 1, 64) end if
+  if key != 0 then _ecKeyFree(key) end if
+  _zero(encodedPoint)
+  if not ok then
+    _zero(privateKey)
+    _zero(publicKey)
+  end if
+  return ok
+end function
+
+/// Sign a caller-supplied digest with a P-256 private key.
+/// @internal
+function ecdsaP256Sign(privateKey, publicKey, digest, signature)
+  key = _ecKeyNewByCurveName(NID_X9_62_PRIME256V1)
+  encodedPoint = bytes(65, 0)
+  rPointerBytes = bytes(8, 0)
+  sPointerBytes = bytes(8, 0)
+  nativeSignature = 0
+  privateValue = 0
+  point = 0
+  ok = key != 0
+  if ok then
+    privateValue = _bnBin2Bn(nativeBytesPtr(privateKey), 32, 0)
+    ok = privateValue != 0 and _ecKeySetPrivateKey(key, privateValue) == 1
+  end if
+  group = 0
+  if ok then
+    encodedPoint[0] = 4
+    copyBytes(encodedPoint, 1, publicKey, 0, 64)
+    group = _ecKeyGetGroup(key)
+    point = _ecPointNew(group)
+    ok = group != 0 and point != 0
+  end if
+  if ok then ok = _ecPointOct2Point(group, point, nativeBytesPtr(encodedPoint), len(encodedPoint), 0) == 1 end if
+  if ok then ok = _ecKeySetPublicKey(key, point) == 1 end if
+  if ok then
+    nativeSignature = _ecdsaDoSign(nativeBytesPtr(digest), len(digest), key)
+    ok = nativeSignature != 0
+  end if
+  if ok then _ecdsaSigGet0(nativeSignature, nativeBytesPtr(rPointerBytes), nativeBytesPtr(sPointerBytes)) end if
+  rValue = 0
+  sValue = 0
+  if ok then
+    rValue = _getPtr(rPointerBytes)
+    sValue = _getPtr(sPointerBytes)
+    ok = rValue != 0 and sValue != 0
+  end if
+  if ok then
+    ok = _bnBn2BinPad(rValue, nativeBytesPtr(signature), 32) == 32 and _bnBn2BinPad(sValue, nativeBytesPtr(signature) + 32, 32) == 32
+  end if
+
+  if nativeSignature != 0 then _ecdsaSigFree(nativeSignature) end if
+  if point != 0 then _ecPointFree(point) end if
+  if privateValue != 0 then _bnFree(privateValue) end if
+  if key != 0 then _ecKeyFree(key) end if
+  _zero(encodedPoint)
+  _zero(rPointerBytes)
+  _zero(sPointerBytes)
+  if not ok then _zero(signature) end if
+  return ok
+end function
+
+/// Track the evp pkey ed25519 identifier used by this standard-library module.
+/// @internal
+const EVP_PKEY_ED25519 = 1087
+
+/// Map a hash name to an OpenSSL digest NID.
+/// @internal
+function _hashNid(name)
+  if name == "SHA256" then return 672 end if
+  if name == "SHA384" then return 673 end if
+  if name == "SHA512" then return 674 end if
+  return 0
+end function
+
+/// Import a raw RSA public key from big-endian modulus and exponent.
+/// @internal
+function _rsaImportPublic(modulus, exponent)
+  value = _rsaNew()
+  if value == 0 then return 0 end if
+  n = _bnBin2Bn(nativeBytesPtr(modulus), len(modulus), 0)
+  e = _bnBin2Bn(nativeBytesPtr(exponent), len(exponent), 0)
+  if n == 0 or e == 0 or _rsaSet0Key(value, n, e, 0) != 1 then
+    if n != 0 then _bnFree(n) end if
+    if e != 0 then _bnFree(e) end if
+    _rsaFree(value)
+    return 0
+  end if
+  return value
+end function
+
+/// Verify a PKCS#1 v1.5 signature over a caller-supplied digest.
+/// @internal
+function rsaVerifyPkcs1(modulus, exponent, digest, signature, hashName)
+  nid = _hashNid(hashName)
+  if nid == 0 then return false end if
+  value = _rsaImportPublic(modulus, exponent)
+  if value == 0 then return false end if
+  ok = _rsaVerify(nid, nativeBytesPtr(digest), len(digest), nativeBytesPtr(signature), len(signature), value) == 1
+  _rsaFree(value)
+  return ok
+end function
+
+/// Verify a PSS signature over a caller-supplied digest.
+/// @internal
+function rsaVerifyPss(modulus, exponent, digest, signature, hashName, saltLength)
+  digestInfo = _digest(hashName)
+  if digestInfo == 0 then return false end if
+  if len(signature) != len(modulus) then return false end if
+  value = _rsaImportPublic(modulus, exponent)
+  if value == 0 then return false end if
+  // RSA_verify_PKCS1_PSS_mgf1 expects the encoded message, not the raw
+  // signature, so recover it first with a raw modular exponentiation
+  // (RSA_NO_PADDING = 3). This cannot leak secrets: only public key material
+  // and a public signature are involved.
+  encoded = bytes(len(modulus), 0)
+  produced = _rsaPublicDecrypt(len(signature), nativeBytesPtr(signature), nativeBytesPtr(encoded), value, 3)
+  ok = false
+  if produced == len(modulus) then
+    ok = _rsaVerifyPss(value, nativeBytesPtr(digest), digestInfo, digestInfo, nativeBytesPtr(encoded), saltLength) == 1
+  end if
+  _rsaFree(value)
+  return ok
+end function
+
+/// Verify an Ed25519 signature over the raw message through EVP.
+/// @internal
+function ed25519Verify(publicKey, message, signature)
+  key = _newRawPublicKey(EVP_PKEY_ED25519, 0, nativeBytesPtr(publicKey), len(publicKey))
+  if key == 0 then return false end if
+  context = _mdContextNew()
+  ok = context != 0
+  if ok then ok = _digestVerifyInit(context, 0, 0, 0, key) == 1 end if
+  if ok then ok = _digestVerify(context, nativeBytesPtr(signature), len(signature), nativeBytesPtr(message), len(message)) == 1 end if
+  if context != 0 then _mdContextFree(context) end if
+  _keyFree(key)
   return ok
 end function

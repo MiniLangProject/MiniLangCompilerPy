@@ -166,11 +166,17 @@ and still does not close its borrowed TCP socket. A `TcpConnection` wrapper
 can provide that socket through `connection.rawHandle()`; close the stream
 before closing the connection.
 
-## Identifiers and password derivation
+## Identifiers, derivation, and signatures
 
 `std.uuid` creates RFC 4122 version-4 UUIDs with `std.crypto.secureRandom` and
 provides byte/string format, parse and validation helpers. `std.crypto` adds
 PBKDF2-HMAC-SHA-256 and PBKDF2-HMAC-SHA-384 backed by Windows CNG or OpenSSL 3.
+The signature modules stay provider-backed as well: `std.crypto.ecdsa_p256`
+generates P-256 keys and signs/verifies SHA-256 digests, `std.crypto.rsa`
+verifies PKCS#1 v1.5 and PSS signatures over raw modulus/exponent keys, and
+`std.crypto.ed25519` verifies RFC 8032 signatures. Only Ed25519 verification on
+Windows uses a portable MiniLang path, because CNG exposes no Ed25519 provider;
+see [native primitives](NATIVE_PRIMITIVES.md#cryptography).
 
 ## Portable compression
 

@@ -2,6 +2,20 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## Unreleased
+
+- Add SHA-512, HMAC-SHA-512 and HKDF-SHA-512 to `std.crypto`, plus
+  `RtlZeroMemory`/`explicit_bzero`-backed `secureZero`.
+- Add ECDSA P-256 key generation and signing (`std.crypto.ecdsa_p256`
+  `generateKeyPair`, `sign`, `signDigest`, `verifyDigest`) on CNG and OpenSSL.
+- Add `std.crypto.rsa` with PKCS#1 v1.5 and PSS verification over raw big-endian
+  modulus/exponent keys for SHA-256/384/512.
+- Add `std.crypto.ed25519.verify` (RFC 8032): OpenSSL EVP on Linux, portable
+  RFC 8032 verification on Windows because CNG has no Ed25519 provider.
+- MinUX keeps the existing mbedTLS primitives and gains SHA-512 from the rebuilt
+  `native/minux/crypto.c`; P-256 keygen/signing, RSA and Ed25519 report an
+  unsupported target there instead of failing silently.
+
 ## 1.3.32 - 2026-12-16
 
 - Add Windows x64 X.509 inspection, offline validation against a supplied root,
