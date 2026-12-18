@@ -36,7 +36,8 @@ class TestLinuxDynamicImports(unittest.TestCase):
 
         imports = linux_dynamic_imports(cg)
         self.assertEqual({symbol for _, symbol, _ in imports},
-                         {"pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose"})
+                         {"pthread_create", "pthread_join", "dlopen", "dlsym", "dlclose",
+                          "snprintf"})
         first = f"elfiat_{extern_library_label_token('libfirst.so')}_shared"
         second = f"elfiat_{extern_library_label_token('libsecond.so')}_shared"
         self.assertIn(first, cg.data.labels)

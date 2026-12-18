@@ -69,10 +69,10 @@ function main(args)
   check(bin.readF64LE(buffer,0)==-2.5,"readF64LE -2.5")
 
   // Signed zero survives a decode/encode round trip (a -0.0 literal folds to 0).
-  // `str` renders -0.0 as "-0." on Windows and "-0" on Linux, so the sign is
-  // verified through the re-encoded bit pattern rather than the text.
+  // `str` keeps the sign and the trailing dot on every target.
   negativeZero=bin.readF64LE(bits(0,2147483648),0)
   check(negativeZero==0.0,"readF64LE -0.0 is zero")
+  check("" + negativeZero == "-0.","str -0.0")
   check(bin.writeF64LE(buffer,0,negativeZero),"writeF64LE -0.0")
   check(bin.toHex(bin.sub(buffer,0,8))=="0000000000000080","-0.0 bits")
 

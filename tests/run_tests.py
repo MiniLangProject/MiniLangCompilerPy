@@ -614,7 +614,7 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
          ["[OK] Linux extern resolution errors are managed"], []),
         (tests_root / "linux_ffi_concurrent_resolution.ml",
          ["[OK] concurrent Linux extern resolution"], []),
-        (tests_root / "linux_float_format.ml", ["[OK] Linux float rounding carry"], []),
+        (tests_root / "linux_float_format.ml", ["[OK] Linux float formatting matches Windows"], []),
         (tests_root / "mixed_concat_overloads.ml", ["[OK] mixed concat with operator overloads"], []),
         (tests_root / "runtime_codegen.ml", ["RUNTIME CODEGEN [OK]"], []),
         (tests_root / "decode_slice_fusion.ml", ["[OK] decode/slice fusion"], []),

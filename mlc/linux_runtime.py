@@ -17,6 +17,9 @@ _RUNTIME_DYNAMIC_IMPORTS = (
     ('libdl.so.2', 'dlopen', 'elfiat_runtime_dlopen'),
     ('libdl.so.2', 'dlsym', 'elfiat_runtime_dlsym'),
     ('libdl.so.2', 'dlclose', 'elfiat_runtime_dlclose'),
+    # str(double) formats through the C library and then applies the Windows
+    # CRT layout rules in linux__gcvt.
+    ('libc.so.6', 'snprintf', 'elfiat_runtime_snprintf'),
 )
 
 
@@ -595,120 +598,349 @@ def emit_linux_runtime(cg: Any) -> None:
     a.subsd_xmm_xmm('xmm0', 'xmm2')
     a.ret()
 
-    # Compact dependency-free gcvt replacement. MiniLang requests 15
-    # significant digits; six fractional digits cover the runtime's ordinary
-    # decimal form while trailing zeroes are removed deterministically.
+    # linux__gcvt reproduces the Windows CRT contract that MiniLang's
+    # str(double) depends on, so formatted values stay byte-identical across
+    # targets. UCRT decides fixed versus exponential notation from the decimal
+    # point position before rounding (fixed while it stays inside
+    # 0..precision), keeps a trailing dot on integral mantissas, always writes
+    # a three-digit exponent and spells "1.#INF", "1.#QNAN", "1.#SNAN" and
+    # "-1.#IND". It also converts through a 17-digit intermediate and rounds
+    # that string to the requested precision, so values whose 16th..18th digits
+    # are 495..499 round up; both steps are reproduced here. glibc supplies the
+    # correctly rounded digits, everything else is layout.
     a.mark('linux__gcvt')
     for reg in ('rbx', 'r12', 'r13', 'r14', 'r15', 'rsi', 'rdi'):
         a.push_reg(reg)
-    a.mov_r64_r64('r12', 'r8')
-    a.mov_r64_r64('r13', 'r8')
+    # Seven pushes keep the frame 16-byte aligned for the SysV snprintf call;
+    # the frame holds the argument, the working digits and the format string.
+    a.sub_rsp_imm8(64)
+    a.mov_r64_r64('r12', 'r8')               # result buffer
+    a.mov_r32_r32('r13d', 'edx')             # requested significant digits
+    a.movsd_membase_disp_xmm('rsp', 0, 'xmm0')
     a.movq_r64_xmm('rax', 'xmm0')
-    a.mov_r64_r64('r11', 'rax')
-    a.shr_r64_imm8('r11', 63)
-    a.shl_r64_imm8('rax', 1)
-    a.shr_r64_imm8('rax', 1)
-    a.movq_xmm_r64('xmm0', 'rax')
-    a.test_r64_r64('r11', 'r11')
-    a.jcc('e', 'linux_gcvt_abs')
-    a.mov_membase_disp_imm8('r13', 0, 45)
-    a.inc_r64('r13')
-    a.mark('linux_gcvt_abs')
-    a.cvttsd2si_r64_xmm('r14', 'xmm0')
-    a.mov_r64_r64('r15', 'r13')
-    a.test_r64_r64('r14', 'r14')
-    a.jcc('ne', 'linux_gcvt_int_loop')
-    a.mov_membase_disp_imm8('r13', 0, 48)
-    a.inc_r64('r13')
-    a.jmp('linux_gcvt_int_done')
-    a.mark('linux_gcvt_int_loop')
-    a.mov_r64_r64('rax', 'r14')
-    a.cqo()
-    a.mov_r32_imm32('ebx', 10)
-    a.div_r64('rbx')
-    a.add_r32_imm('edx', 48)
-    a.mov_membase_disp_r8('r13', 0, 'dl')
-    a.inc_r64('r13')
-    a.mov_r64_r64('r14', 'rax')
-    a.test_r64_r64('r14', 'r14')
-    a.jcc('ne', 'linux_gcvt_int_loop')
+    a.mov_r64_r64('rbx', 'rax')
+    a.shl_r64_imm8('rbx', 1)
+    a.shr_r64_imm8('rbx', 1)                 # |value| bit pattern
+    a.mov_r64_r64('r10', 'rbx')
+    a.shr_r64_imm8('r10', 52)                # biased exponent
+    a.cmp_r64_imm32('r10', 0x7FF)
+    a.jcc('e', 'linux_gcvt_special')
 
-    # Reverse the integer digits accumulated least-significant first.
-    a.mov_r64_r64('r10', 'r15')
-    a.mov_r64_r64('r11', 'r13')
-    a.dec_r64('r11')
-    a.mark('linux_gcvt_reverse_loop')
-    a.cmp_r64_r64('r10', 'r11')
-    a.jcc('ae', 'linux_gcvt_int_done')
-    a.mov_r8_membase_disp('al', 'r10', 0)
-    a.mov_r8_membase_disp('dl', 'r11', 0)
-    a.mov_membase_disp_r8('r10', 0, 'dl')
-    a.mov_membase_disp_r8('r11', 0, 'al')
+    # Probe with five digits more than requested so both rounding steps have
+    # their discriminator digit; its exponent is the pre-rounding decpt.
+    a.mov_r64_imm64('rax', 0x00000000652A2E25)  # "%.*e"
+    a.mov_membase_disp_r64('rsp', 40, 'rax')
+    a.mov_r64_r64('rcx', 'r13')
+    a.add_r64_imm8('rcx', 5)
+    a.mov_r64_r64('rdi', 'r12')
+    a.mov_r32_imm32('esi', 64)
+    a.lea_r64_membase_disp('rdx', 'rsp', 40)
+    a.mov_r32_imm32('eax', 1)                 # AL: one vector argument
+    a.call_rip_qword('elfiat_runtime_snprintf')
+    a.mov_r64_r64('rsi', 'r12')
+    a.mark('linux_gcvt_find_e')
+    a.movzx_r32_membase_disp('eax', 'rsi', 0)
+    a.cmp_r32_imm('eax', 101)                # 'e'
+    a.jcc('e', 'linux_gcvt_exp_found')
+    a.inc_r64('rsi')
+    a.jmp('linux_gcvt_find_e')
+    a.mark('linux_gcvt_exp_found')
+    a.inc_r64('rsi')                         # exponent sign
+    a.xor_r32_r32('r14d', 'r14d')
+    a.xor_r32_r32('ebx', 'ebx')              # negative-exponent flag
+    a.movzx_r32_membase_disp('eax', 'rsi', 0)
+    a.cmp_r32_imm('eax', 45)                 # '-'
+    a.jcc('ne', 'linux_gcvt_exp_plus')
+    a.mov_r32_imm32('ebx', 1)
+    a.inc_r64('rsi')
+    a.jmp('linux_gcvt_exp_digits')
+    a.mark('linux_gcvt_exp_plus')
+    a.cmp_r32_imm('eax', 43)                 # '+'
+    a.jcc('ne', 'linux_gcvt_exp_digits')
+    a.inc_r64('rsi')
+    a.mark('linux_gcvt_exp_digits')
+    a.movzx_r32_membase_disp('eax', 'rsi', 0)
+    a.test_r32_r32('eax', 'eax')
+    a.jcc('e', 'linux_gcvt_exp_done')
+    a.imul_r64_r64_imm('r14', 'r14', 10)
+    a.sub_r32_imm('eax', 48)
+    a.add_r64_r64('r14', 'rax')
+    a.inc_r64('rsi')
+    a.jmp('linux_gcvt_exp_digits')
+    a.mark('linux_gcvt_exp_done')
+    a.test_r32_r32('ebx', 'ebx')
+    a.jcc('e', 'linux_gcvt_exp_nonnegative')
+    a.neg_r64('r14')
+    a.mark('linux_gcvt_exp_nonnegative')
+    a.inc_r64('r14')                         # decpt before rounding
+    a.xor_r32_r32('r8d', 'r8d')              # carry produced by rounding
+
+    # Copy the first 17 significant digits, skipping the decimal point.
+    a.mov_r64_r64('r10', 'r12')
+    a.movzx_r32_membase_disp('eax', 'r10', 0)
+    a.cmp_r32_imm('eax', 45)                 # '-'
+    a.jcc('ne', 'linux_gcvt_digits_start')
     a.inc_r64('r10')
-    a.dec_r64('r11')
-    a.jmp('linux_gcvt_reverse_loop')
-
-    a.mark('linux_gcvt_int_done')
-    # frac6 = round((abs(value) - integer_part) * 1_000_000)
-    a.cvttsd2si_r64_xmm('r14', 'xmm0')
-    a.cvtsi2sd_xmm_r64('xmm1', 'r14')
-    a.subsd_xmm_xmm('xmm0', 'xmm1')
-    a.mov_r32_imm32('eax', 1000000)
-    a.cvtsi2sd_xmm_r64('xmm1', 'rax')
-    a.mulsd_xmm_xmm('xmm0', 'xmm1')
-    a.roundsd_xmm_xmm_imm8('xmm0', 'xmm0', 0)
-    a.cvttsd2si_r64_xmm('r14', 'xmm0')
-    # Rounding can carry into the integer part. Propagate that carry through
-    # the already formatted digits instead of emitting ':' for 1_000_000.
-    a.cmp_r64_imm32('r14', 1000000)
-    a.jcc('ne', 'linux_gcvt_fraction_ready')
-    a.mov_r64_r64('r10', 'r13')
-    a.mark('linux_gcvt_carry_loop')
-    a.dec_r64('r10')
+    a.mark('linux_gcvt_digits_start')
+    a.lea_r64_membase_disp('r15', 'rsp', 16)  # working digit string
     a.mov_r8_membase_disp('al', 'r10', 0)
-    a.cmp_r8_imm8('al', 57)
-    a.jcc('ne', 'linux_gcvt_carry_increment')
-    a.mov_membase_disp_imm8('r10', 0, 48)
-    a.cmp_r64_r64('r10', 'r15')
-    a.jcc('a', 'linux_gcvt_carry_loop')
-    a.mov_membase_disp_imm8('r15', 0, 49)
-    a.mov_membase_disp_imm8('r13', 0, 48)
-    a.inc_r64('r13')
-    a.jmp('linux_gcvt_terminate')
-    a.mark('linux_gcvt_carry_increment')
-    a.add_r8_imm8('al', 1)
-    a.mov_membase_disp_r8('r10', 0, 'al')
-    a.jmp('linux_gcvt_terminate')
-    a.mark('linux_gcvt_fraction_ready')
+    a.mov_membase_disp_r8('r15', 0, 'al')
+    a.add_r64_imm8('r10', 2)                 # skip the decimal point
+    a.mov_r32_imm32('ebx', 16)
+    a.mark('linux_gcvt_digits_copy')
+    a.mov_r8_membase_disp('al', 'r10', 0)
+    a.mov_membase_disp_r8('r15', 1, 'al')
+    a.inc_r64('r10')
+    a.inc_r64('r15')
+    a.dec_r32('ebx')
+    a.jcc('ne', 'linux_gcvt_digits_copy')
+    a.sub_r64_imm8('r15', 16)                # restore the scratch base
+
+    # UCRT rounds the 17-digit intermediate, then rounds that to the requested
+    # precision using the next digit as the half-up discriminator.
+    a.movzx_r32_membase_disp('eax', 'r10', 0)
+    a.cmp_r32_imm('eax', 53)                 # '5'
+    a.jcc('l', 'linux_gcvt_round17_done')
+    a.mov_r32_imm32('ebx', 16)
+    a.mark('linux_gcvt_round17')
+    a.lea_r64_mem_bis('r11', 'r15', 'rbx', 1)
+    a.movzx_r32_membase_disp('eax', 'r11', 0)
+    a.cmp_r32_imm('eax', 57)                 # '9'
+    a.jcc('ne', 'linux_gcvt_round17_digit')
+    a.mov_membase_disp_imm8('r11', 0, 48)     # '0'
+    a.dec_r32('ebx')
+    a.jcc('ns', 'linux_gcvt_round17')
+    a.mov_membase_disp_imm8('r15', 0, 49)     # '1'
+    a.mov_r32_imm32('ebx', 1)
+    a.mark('linux_gcvt_round17_zero')
+    a.lea_r64_mem_bis('r11', 'r15', 'rbx', 1)
+    a.mov_membase_disp_imm8('r11', 0, 48)
+    a.inc_r32('ebx')
+    a.cmp_r32_imm('ebx', 17)
+    a.jcc('l', 'linux_gcvt_round17_zero')
+    a.inc_r64('r8')
+    a.jmp('linux_gcvt_round17_done')
+    a.mark('linux_gcvt_round17_digit')
+    a.add_r32_imm('eax', 1)
+    a.mov_membase_disp_r8('r11', 0, 'al')
+    a.mark('linux_gcvt_round17_done')
+
+    a.lea_r64_membase_disp('r11', 'r15', 15)
+    a.movzx_r32_membase_disp('eax', 'r11', 0)
+    a.cmp_r32_imm('eax', 53)                 # '5'
+    a.jcc('l', 'linux_gcvt_round_done')
+    a.mov_r32_imm32('ebx', 14)
+    a.mark('linux_gcvt_round')
+    a.lea_r64_mem_bis('r11', 'r15', 'rbx', 1)
+    a.movzx_r32_membase_disp('eax', 'r11', 0)
+    a.cmp_r32_imm('eax', 57)                 # '9'
+    a.jcc('ne', 'linux_gcvt_round_digit')
+    a.mov_membase_disp_imm8('r11', 0, 48)     # '0'
+    a.dec_r32('ebx')
+    a.jcc('ns', 'linux_gcvt_round')
+    a.mov_membase_disp_imm8('r15', 0, 49)     # '1'
+    a.mov_r32_imm32('ebx', 1)
+    a.mark('linux_gcvt_round_zero')
+    a.lea_r64_mem_bis('r11', 'r15', 'rbx', 1)
+    a.mov_membase_disp_imm8('r11', 0, 48)
+    a.inc_r32('ebx')
+    a.cmp_r32_imm('ebx', 15)
+    a.jcc('l', 'linux_gcvt_round_zero')
+    a.inc_r64('r8')
+    a.jmp('linux_gcvt_round_done')
+    a.mark('linux_gcvt_round_digit')
+    a.add_r32_imm('eax', 1)
+    a.mov_membase_disp_r8('r11', 0, 'al')
+    a.mark('linux_gcvt_round_done')
+
+    a.mov_r64_r64('rsi', 'r12')
+    a.mov_r64_membase_disp('rax', 'rsp', 0)
+    a.test_r64_r64('rax', 'rax')
+    a.jcc('ns', 'linux_gcvt_sign_done')
+    a.mov_membase_disp_imm8('rsi', 0, 45)     # '-'
+    a.inc_r64('rsi')
+    a.mark('linux_gcvt_sign_done')
+
+    # Fixed notation keeps the decimal point inside the significant digits.
     a.test_r64_r64('r14', 'r14')
-    a.jcc('e', 'linux_gcvt_terminate')
-    a.mov_membase_disp_imm8('r13', 0, 46)
-    a.inc_r64('r13')
-    a.mov_r32_imm32('r15d', 100000)
-    a.mark('linux_gcvt_frac_loop')
-    a.mov_r64_r64('rax', 'r14')
+    a.jcc('s', 'linux_gcvt_exponential')
+    a.cmp_r64_r64('r14', 'r13')
+    a.jcc('g', 'linux_gcvt_exponential')
+    a.mov_r64_r64('rbx', 'r13')
+    a.sub_r64_r64('rbx', 'r14')              # fractional digits
+    a.mov_r64_r64('r10', 'r14')
+    a.add_r64_r64('r10', 'r8')               # integer digits
+    a.test_r64_r64('r10', 'r10')
+    a.jcc('e', 'linux_gcvt_fixed_zero')
+    a.mov_r64_r64('r11', 'r15')
+    a.mov_r64_r64('rdi', 'r10')
+    a.cmp_r64_imm32('rdi', 15)
+    a.jcc('le', 'linux_gcvt_fixed_int')
+    a.mov_r32_imm32('edi', 15)
+    a.mark('linux_gcvt_fixed_int')
+    a.mov_r8_membase_disp('al', 'r11', 0)
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('r11')
+    a.inc_r64('rsi')
+    a.dec_r64('rdi')
+    a.jcc('ne', 'linux_gcvt_fixed_int')
+    a.cmp_r64_imm32('r10', 15)
+    a.jcc('le', 'linux_gcvt_fixed_int_done')
+    a.mov_membase_disp_imm8('rsi', 0, 48)     # '0' carried past the digits
+    a.inc_r64('rsi')
+    a.jmp('linux_gcvt_fixed_int_done')
+    a.mark('linux_gcvt_fixed_zero')
+    a.mov_membase_disp_imm8('rsi', 0, 48)     # leading '0'
+    a.inc_r64('rsi')
+    a.mark('linux_gcvt_fixed_int_done')
+    a.test_r64_r64('rbx', 'rbx')
+    a.jcc('e', 'linux_gcvt_done')            # no fractional digits
+    a.mov_membase_disp_imm8('rsi', 0, 46)     # '.'
+    a.inc_r64('rsi')
+    a.lea_r64_mem_bis('r11', 'r15', 'r10', 1)
+    a.mov_r64_r64('rdi', 'r13')
+    a.sub_r64_r64('rdi', 'r10')              # significant fractional digits
+    a.test_r64_r64('rdi', 'rdi')
+    a.jcc('e', 'linux_gcvt_fixed_pad')
+    a.mark('linux_gcvt_fixed_frac')
+    a.mov_r8_membase_disp('al', 'r11', 0)
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('r11')
+    a.inc_r64('rsi')
+    a.dec_r64('rdi')
+    a.jcc('ne', 'linux_gcvt_fixed_frac')
+    a.mark('linux_gcvt_fixed_pad')
+    a.mov_r64_r64('rdi', 'rbx')
+    a.add_r64_r64('rdi', 'r10')
+    a.sub_r64_r64('rdi', 'r13')              # zero padding up to precision
+    a.test_r64_r64('rdi', 'rdi')
+    a.jcc('e', 'linux_gcvt_fixed_trim')
+    a.mark('linux_gcvt_fixed_pad_loop')
+    a.mov_membase_disp_imm8('rsi', 0, 48)
+    a.inc_r64('rsi')
+    a.dec_r64('rdi')
+    a.jcc('ne', 'linux_gcvt_fixed_pad_loop')
+    # Trailing zeroes disappear, but the dot itself stays ("1.", "0.").
+    a.mark('linux_gcvt_fixed_trim')
+    a.mov_r64_r64('r11', 'rsi')
+    a.dec_r64('r11')
+    a.mark('linux_gcvt_fixed_trim_loop')
+    a.movzx_r32_membase_disp('eax', 'r11', 0)
+    a.cmp_r32_imm('eax', 48)                 # '0'
+    a.jcc('ne', 'linux_gcvt_fixed_trim_done')
+    a.dec_r64('r11')
+    a.jmp('linux_gcvt_fixed_trim_loop')
+    a.mark('linux_gcvt_fixed_trim_done')
+    a.inc_r64('r11')
+    a.mov_r64_r64('rsi', 'r11')
+    a.jmp('linux_gcvt_done')
+
+    a.mark('linux_gcvt_exponential')
+    # Trim the zero tail in the digit string first; the output buffer still
+    # holds the probe text and must not be scanned for zeroes.
+    a.mov_r32_imm32('ebx', 14)
+    a.mark('linux_gcvt_exp_trim')
+    a.lea_r64_mem_bis('r11', 'r15', 'rbx', 1)
+    a.movzx_r32_membase_disp('eax', 'r11', 0)
+    a.cmp_r32_imm('eax', 48)                 # '0'
+    a.jcc('ne', 'linux_gcvt_exp_trim_done')
+    a.dec_r32('ebx')
+    a.jcc('ns', 'linux_gcvt_exp_trim')
+    a.mark('linux_gcvt_exp_trim_done')
+    a.mov_r8_membase_disp('al', 'r15', 0)
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('rsi')
+    a.mov_membase_disp_imm8('rsi', 0, 46)     # '.'
+    a.inc_r64('rsi')
+    a.mov_r64_r64('rdi', 'rbx')
+    a.test_r64_r64('rdi', 'rdi')
+    a.jcc('e', 'linux_gcvt_exp_digits_done')
+    a.lea_r64_membase_disp('r11', 'r15', 1)
+    a.mark('linux_gcvt_exp_copy')
+    a.mov_r8_membase_disp('al', 'r11', 0)
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('r11')
+    a.inc_r64('rsi')
+    a.dec_r64('rdi')
+    a.jcc('ne', 'linux_gcvt_exp_copy')
+    a.mark('linux_gcvt_exp_digits_done')
+    a.mov_r64_r64('r10', 'r14')
+    a.add_r64_r64('r10', 'r8')
+    a.dec_r64('r10')                         # exponent
+    a.mov_membase_disp_imm8('rsi', 0, 101)    # 'e'
+    a.inc_r64('rsi')
+    a.test_r64_r64('r10', 'r10')
+    a.jcc('ns', 'linux_gcvt_exp_signed')
+    a.mov_membase_disp_imm8('rsi', 0, 45)     # '-'
+    a.inc_r64('rsi')
+    a.neg_r64('r10')
+    a.jmp('linux_gcvt_exp_sign_done')
+    a.mark('linux_gcvt_exp_signed')
+    a.mov_membase_disp_imm8('rsi', 0, 43)     # '+'
+    a.inc_r64('rsi')
+    a.mark('linux_gcvt_exp_sign_done')
+    a.mov_r64_r64('rax', 'r10')
     a.cqo()
-    a.div_r64('r15')
+    a.mov_r32_imm32('ebx', 100)
+    a.div_r64('rbx')
     a.add_r32_imm('eax', 48)
-    a.mov_membase_disp_r8('r13', 0, 'al')
-    a.inc_r64('r13')
-    a.mov_r64_r64('r14', 'rdx')
-    a.mov_r64_r64('rax', 'r15')
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('rsi')
+    a.mov_r64_r64('rax', 'rdx')
     a.cqo()
     a.mov_r32_imm32('ebx', 10)
     a.div_r64('rbx')
-    a.mov_r64_r64('r15', 'rax')
-    a.test_r64_r64('r15', 'r15')
-    a.jcc('ne', 'linux_gcvt_frac_loop')
-    a.mark('linux_gcvt_trim')
-    a.mov_r8_membase_disp('al', 'r13', -1)
-    a.cmp_r8_imm8('al', 48)
-    a.jcc('ne', 'linux_gcvt_terminate')
-    a.dec_r64('r13')
-    a.jmp('linux_gcvt_trim')
-    a.mark('linux_gcvt_terminate')
-    a.mov_membase_disp_imm8('r13', 0, 0)
+    a.add_r32_imm('eax', 48)
+    a.mov_membase_disp_r8('rsi', 0, 'al')
+    a.inc_r64('rsi')
+    a.add_r8_imm8('dl', 48)
+    a.mov_membase_disp_r8('rsi', 0, 'dl')
+    a.inc_r64('rsi')
+    a.jmp('linux_gcvt_done')
+
+    a.mark('linux_gcvt_special')
+    a.mov_r64_r64('r11', 'rbx')
+    a.shl_r64_imm8('r11', 12)
+    a.shr_r64_imm8('r11', 12)                # mantissa bits
+    a.test_r64_r64('r11', 'r11')
+    a.jcc('ne', 'linux_gcvt_not_inf')
+    a.mov_r64_imm64('rdx', 0x0000464E49232E31)  # "1.#INF"
+    a.jmp('linux_gcvt_special_copy')
+    a.mark('linux_gcvt_not_inf')
+    # The x87 "real indefinite" keeps UCRT's historic "-1.#IND" spelling;
+    # every other NaN is a quiet or signalling NaN with the value's sign.
+    a.movq_r64_xmm('r10', 'xmm0')
+    a.mov_r64_imm64('rax', 0xFFF8000000000000)
+    a.cmp_r64_r64('r10', 'rax')
+    a.jcc('e', 'linux_gcvt_indefinite')
+    a.mov_r64_imm64('rdx', 0x004E414E53232E31)  # "1.#SNAN"
+    a.mov_r64_r64('rax', 'r11')
+    a.shr_r64_imm8('rax', 51)
+    a.test_r64_imm32('rax', 1)
+    a.jcc('e', 'linux_gcvt_special_copy')
+    a.mov_r64_imm64('rdx', 0x004E414E51232E31)  # "1.#QNAN"
+    a.jmp('linux_gcvt_special_copy')
+    a.mark('linux_gcvt_indefinite')
+    a.mov_r64_imm64('rdx', 0x00444E49232E312D)  # "-1.#IND"
+    a.mov_r64_r64('rsi', 'r12')
+    a.mov_membase_disp_r64('rsi', 0, 'rdx')
+    a.jmp('linux_gcvt_return')
+    a.mark('linux_gcvt_special_copy')
+    a.mov_r64_r64('rsi', 'r12')
+    a.movq_r64_xmm('r10', 'xmm0')
+    a.test_r64_r64('r10', 'r10')
+    a.jcc('ns', 'linux_gcvt_special_store')
+    a.mov_membase_disp_imm8('rsi', 0, 45)     # '-'
+    a.inc_r64('rsi')
+    a.mark('linux_gcvt_special_store')
+    a.mov_membase_disp_r64('rsi', 0, 'rdx')
+    a.jmp('linux_gcvt_return')
+
+    a.mark('linux_gcvt_done')
+    a.mov_membase_disp_imm8('rsi', 0, 0)
+    a.mark('linux_gcvt_return')
     a.mov_r64_r64('rax', 'r12')
+    a.add_rsp_imm8(64)
     for reg in ('rdi', 'rsi', 'r15', 'r14', 'r13', 'r12', 'rbx'):
         a.pop_reg(reg)
     a.ret()
