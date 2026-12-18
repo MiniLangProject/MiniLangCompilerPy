@@ -1,5 +1,19 @@
 # Compiler parity and self-hosting
 
+## 1.3.36 release verification - 18 December 2026
+
+1.3.36 fixes library metadata decoding. A library that exports functions using
+the `std.bytes` float accessors can be imported by another library or program
+again; binary struct field types stay fixed-width instead of being rewritten to
+`__ml_native_number`. The Python unified suite adds the
+`library imports keep binary struct field layouts` regression, and the existing
+`std library consumer keeps a unique native copy ABI` gate still passes.
+
+The parity corpus is unchanged: the same thirteen programs still build to
+byte-identical images on both backends because the fix only touches library
+metadata decoding. Both compilers report `MiniLang Compiler 1.3.36`.
+
+
 ## 1.3.35 release verification - 18 December 2026
 
 1.3.35 collects the fixes that followed the 1.3.34 package: the Linux x64 double

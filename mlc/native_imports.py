@@ -308,14 +308,22 @@ def declarations(frontend, record, owner):
                 node.is_async = node.is_iterator = False
     mark(statements)
     from .library import _managed_type, _nodes
+    # Mirror the emit side (`library.prepare_program`) exactly: normalize
+    # function contracts, type guards and declared local types only. Binary and
+    # extern struct layouts keep their fixed-width field types; mapping them
+    # would turn an imported ``f32``/``f64`` carrier field into
+    # ``__ml_native_number`` and binary layout validation rejects the module.
     for node in _nodes(statements):
-        for field in ("param_types", "field_types"):
-            value = getattr(node, field, None)
-            if isinstance(value, list):
-                setattr(node, field, [_managed_type(item) for item in value])
-        for field in ("return_type", "declared_type", "type_name"):
-            if hasattr(node, field):
-                setattr(node, field, _managed_type(getattr(node, field)))
+        if isinstance(node, (frontend.FunctionDef, getattr(frontend, "Lambda", frontend.FunctionDef))):
+            param_types = getattr(node, "param_types", None)
+            if isinstance(param_types, list):
+                node.param_types = [_managed_type(ty) for ty in param_types]
+            if hasattr(node, "return_type"):
+                node.return_type = _managed_type(node.return_type)
+        if isinstance(node, (frontend.IsType, frontend.TypeGuard)):
+            node.type_name = _managed_type(node.type_name)
+        if isinstance(node, (frontend.Assign, frontend.ConstDecl)) and hasattr(node, "declared_type"):
+            node.declared_type = _managed_type(node.declared_type)
     # Decoding replaces parser visits. Enable the conservative checks which a
     # source parser would enable when it encounters these declarations.
     frontend._typed_binding_declarations_seen = True

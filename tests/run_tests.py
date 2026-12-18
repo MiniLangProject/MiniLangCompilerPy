@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.35"
+    expected = "MiniLang Compiler 1.3.36"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -761,6 +761,59 @@ def test_std_library_emit(*, name: str, mlc_runner: Path, tests_root: Path) -> T
                                   details=f"{target} library emit produced no artifact",
                                   stdout=compiled.stdout, stderr=compiled.stderr)
     return TestResult(name=name, status="PASS", stdout="".join(outputs))
+
+
+def test_library_import_binary_struct(*, name: str, mlc_runner: Path) -> TestResult:
+    """Library metadata must keep the fixed-width fields of binary structs.
+
+    Regression for 1.3.35: decoding library metadata mapped every
+    ``field_types`` entry through ``_managed_type``, so the imported
+    ``f32``/``f64`` carrier fields of ``std.bytes`` became
+    ``__ml_native_number`` and binary layout validation rejected the module that
+    imported the library. The self-hosted compiler never mapped struct fields.
+    """
+    with tempfile.TemporaryDirectory(prefix="mltests_libstruct_") as td:
+        root = Path(td)
+        producer_dir = root / "producer"
+        consumer_dir = root / "consumer"
+        out_dir = root / "out"
+        for directory in (producer_dir, consumer_dir, out_dir):
+            directory.mkdir()
+        producer = producer_dir / "f32lib.ml"
+        producer.write_text(
+            'package f32lib\n'
+            'import std.bytes as bin\n\n'
+            'function readIt(buffer, offset)\n'
+            '  return bin.readF32LE(buffer, offset)\n'
+            'end function\n',
+            encoding="utf-8")
+        consumer = consumer_dir / "usesf32lib.ml"
+        consumer.write_text(
+            'package demo.usesf32lib\n'
+            'import f32lib\n\n'
+            'function answer()\n'
+            '  return 1\n'
+            'end function\n',
+            encoding="utf-8")
+        library = out_dir / "f32lib.dll"
+        first = compile_native(mlc_runner, producer, library, timeout_s=240,
+                               extra_args=["--emit", "library", "--target", "windows-x64"])
+        if first.returncode != 0 or not library.is_file():
+            return TestResult(name=name, status="FAIL", details="producer library emit failed",
+                              stdout=first.stdout, stderr=first.stderr)
+        consumer_library = out_dir / "usesf32lib.dll"
+        second = compile_native(mlc_runner, consumer, consumer_library, timeout_s=240,
+                                extra_args=["-I", str(out_dir), "--emit", "library",
+                                            "--target", "windows-x64"])
+        if second.returncode != 0:
+            return TestResult(name=name, status="FAIL",
+                              details="consumer library import failed",
+                              stdout=second.stdout, stderr=second.stderr)
+        if not consumer_library.is_file() or consumer_library.stat().st_size == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="consumer library emit produced no artifact",
+                              stdout=second.stdout, stderr=second.stderr)
+    return TestResult(name=name, status="PASS", stdout=first.stdout + second.stdout)
 
 
 def test_compaction_unit_modules(*, name: str, tests_root: Path) -> TestResult:
@@ -4346,7 +4399,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.35", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.36", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4362,6 +4415,9 @@ def main() -> int:
     tests.append(lambda: test_std_library_emit(
         name="std library consumer keeps a unique native copy ABI",
         mlc_runner=mlc_runner, tests_root=tests_root))
+    tests.append(lambda: test_library_import_binary_struct(
+        name="library imports keep binary struct field layouts",
+        mlc_runner=mlc_runner))
     if linux_windows_ffi_error_ml is not None:
         tests.append(lambda: test_compile_expected_fail(
             name="linux-x64 rejects unguarded Windows DLL imports",

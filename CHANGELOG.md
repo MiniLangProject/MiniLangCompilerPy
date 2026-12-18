@@ -4,6 +4,18 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.36 - 2026-12-18
+
+- Keep the fixed-width fields of binary structs when decoding library metadata.
+  1.3.35 normalized every `field_types` entry, so importing a library that used
+  the `std.bytes` float accessors failed with `binary struct
+  std.bytes._CarrierF32: unsupported or optional field type
+  '__ml_native_number'`. Function contracts, type guards and declared local
+  types are normalized again, matching the emit side and the self-hosted
+  compiler.
+- Add the `library imports keep binary struct field layouts` regression to the
+  Python unified suite.
+
 ## 1.3.35 - 2026-12-18
 
 - Format Linux x64 doubles exactly like the Windows CRT. The runtime imports

@@ -3924,7 +3924,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.35",
+    "MINILANG_VERSION": "1.3.36",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

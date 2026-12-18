@@ -8,7 +8,13 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.35.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.36.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.36 repairs `--emit library` chains: a library that exports functions
+using the `std.bytes` float accessors can be imported by another library or
+program again, because binary struct fields keep their fixed-width types when
+library metadata is decoded. See the
+[release notes](RELEASE_NOTES_1.3.36.md).
 
 Version 1.3.35 fixes three regressions: Linux x64 doubles now print exactly
 like the Windows CRT (`1.e+015`, `100.`, `-0.`), `--emit library` builds can
