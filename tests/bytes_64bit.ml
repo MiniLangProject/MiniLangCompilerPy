@@ -127,7 +127,7 @@ function main(args)
   check(try(mem.writeNative(nativeBytesPtr(target),"x")) is error,"writeNative type")
 
   if failures==0 then
-    print "OK bytes 64-bit ("+str(checks)+" checks)"
+    print "[OK] bytes 64-bit ("+str(checks)+" checks)"
     return 0
   end if
   print "FAILURES "+str(failures)+"/"+str(checks)

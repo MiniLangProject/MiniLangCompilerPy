@@ -4649,7 +4649,7 @@ def main() -> int:
         ("crypto_modern.ml (SHA-512, ECDSA signing, RSA and Ed25519 vectors)",
          crypto_modern_ml, "crypto_modern: all checks passed"),
         ("bytes_64bit.ml (64-bit words, IEEE-754 floats and native memory wrappers)",
-         bytes_64bit_ml, "OK bytes 64-bit"),
+         bytes_64bit_ml, "[OK] bytes 64-bit"),
         ("process_spawn.ml (shell capture, exit codes and large output)",
          process_spawn_ml, "OK std.process"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
