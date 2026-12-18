@@ -1,5 +1,82 @@
 # Compiler parity and self-hosting
 
+## 1.3.35 release verification - 18 December 2026
+
+1.3.35 collects the fixes that followed the 1.3.34 package: the Linux x64 double
+formatter, the 1.3.34 library-ABI regression in the Windows `RtlMoveMemory`
+bindings, the self-hosted `async` dead-function-pruning abort, and the last
+backend differences that kept `async` programs from matching. The parity corpus
+grew to thirteen programs:
+
+| Program | Bytes |
+| --- | ---: |
+| `tests/language_suite.ml` | 1,407,488 |
+| `tests/codegen_optimizations.ml` | 463,360 |
+| `tests/crypto_modern.ml` | 2,356,736 |
+| `tests/binary_memory_space.ml` | 2,237,952 |
+| `tests/compression_codecs.ml` | 531,968 |
+| `tests/array_equality.ml` | 246,784 |
+| `tests/checksum_runtime.ml` | 193,536 |
+| `tests/json_runtime.ml` | 2,682,880 |
+| `tests/bytes_64bit.ml` | 2,477,056 |
+| `tests/crypto_stream.ml` | 886,272 |
+| `tests/crypto_keys.ml` | 2,133,504 |
+| `tests/language_async_variadic.ml` | 492,032 |
+| `tests/linear_algebra.ml2` | 1,939,456 |
+
+All thirteen images matched byte for byte:
+
+| Program | SHA-256 |
+| --- | --- |
+| `tests/language_suite.ml` | `d0bc42ae3926f3264f626823d6b200bf6add6474ec6ff4d462badc9cd5150547` |
+| `tests/codegen_optimizations.ml` | `4c7b4bcadc736ce97baa425b57ec43834f787abb899634d425dac8a222bbe2e5` |
+| `tests/crypto_modern.ml` | `acf65d9cfe1835db8739d58a700e2661d65c99fc613e81a028a8e5867a38023a` |
+| `tests/binary_memory_space.ml` | `95a83b0d3aa796e82641e37e5940fa40a70af2321516308d34221301014eae18` |
+| `tests/compression_codecs.ml` | `48e601299fbc8391247a472b748c0472004d1769f0feecd8012e500d85a9a9db` |
+| `tests/array_equality.ml` | `be33c9e594654624ad73aa2a55dc7e3fda9b023c692a19737d44bec6d50dd3a2` |
+| `tests/checksum_runtime.ml` | `e013a80b0917e4627b4b57370cc343da05dc2184a1bc6f3508e551fd59ef24f4` |
+| `tests/json_runtime.ml` | `94d689efcd5be32ee097088f24eee15e07f9baad5c96a62c7cea227e3f835e16` |
+| `tests/bytes_64bit.ml` | `1bb192ca5409d6c59621090d63bea1f395f090c784a806eac5a20f832a4aeaef` |
+| `tests/crypto_stream.ml` | `218002ce009f7b91537387b37fbf367008fabbd40e29031e5b5002e3ac8e66b1` |
+| `tests/crypto_keys.ml` | `456f496b98965e2351d4fc8f54ed7715648017dcd690368f4a6dfa30df8679f8` |
+| `tests/language_async_variadic.ml` | `dccb99fd0a7a1fb2a3c926af2376e5ee2c3019af71217f4792771096fcc87d77` |
+| `tests/linear_algebra.ml2` | `08a9637ddefd2c8fabe5ae1cb4cb61649705a366c63c44e0c01fc59bd8d20486` |
+
+The Python reference suite reports 298 passes and the same six failures as
+1.3.34. The native harness reports 196 passes and three failures
+(`proven_check_elision`, `numeric_typeflow_boxing`,
+`language_packed_array`); `language_extensions`,
+`language_performance_features` and `language_async_variadic` now pass.
+
+The remaining backend differences were internal:
+
+- rewritten nodes (member-call dispatch, `synchronized` acquire/release and
+  `defer` captures) carry a source position but no precomputed line, so the
+  Python backend derives the callsite line from the position exactly like the
+  self-hosted backend;
+- `async` scaffolding (wrapper, entry, forwarding arguments and submit call)
+  keeps the `__ml_generated__` identity in both front ends, so neither emits
+  callsite-line stores for it and the debug metadata no longer stores a
+  synthetic absolute path;
+- `'<receiver>' has no function '<name>'` names the receiver instead of
+  repeating the method name.
+
+Programs that import `std.concurrent.thread_pool`, including
+`tests/language_async_variadic.ml`, therefore build to identical images again.
+
+The Linux formatter fix is covered by the 9,103-case corpus recorded on
+Windows: the runtime `_gcvt` reproduces every result on `linux-x64`, and the
+float and NaN probes build to identical ELF images in both backends.
+`tests/std_library_abi.ml2` (library mode, Windows DLL and Linux shared
+object) plus the 81-package library emit audit fail if a Windows
+`RtlMoveMemory` binding is declared as `returns ptr` again.
+
+`std/**/*.ml` is byte-identical in both repositories (85 files, zero
+differences), including the reviewed linear-algebra additions.
+`docs/api/` is unchanged from 1.3.34; the local MiniDoc is 0.4.7 while the
+published reference came from 0.5.0.
+
+
 ## 1.3.34 release verification - 18 December 2026
 
 Both compilers implement the 1.3.34 standard-library additions: 64-bit word and

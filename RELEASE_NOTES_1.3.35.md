@@ -23,6 +23,20 @@
   synthetic name `__ml_generated__` used by async, iterator and `select` lowering
   made that read fail, which aborted the compile. The pass now bails out
   conservatively for missing sources, exactly like the Python compiler.
+- Both backends emit the same callsite-line stores again. Rewritten nodes
+  (member-call dispatch, `synchronized` acquire/release and `defer` captures)
+  carry a source position but no precomputed line, so the Python backend now
+  derives the callsite line from the node position exactly like the self-hosted
+  backend, and the self-hosted backend no longer attaches source positions to
+  the synthetic acquire/release captures. The
+  `'<receiver>' has no function '<name>'` diagnostic also names the receiver
+  instead of repeating the method name. Scaffolding that the front end creates
+  for `async` (wrapper, entry, forwarding arguments and the submit call) keeps
+  its compiler-generated identity in both front ends, so its debug metadata
+  stores `__ml_generated__` instead of a synthetic absolute path.
+  Programs that import `std.concurrent.thread_pool` - including
+  `tests/language_async_variadic.ml` - therefore build to identical images on
+  both backends again.
 
 ## Standard library
 
