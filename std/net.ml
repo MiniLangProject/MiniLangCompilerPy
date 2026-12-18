@@ -23,6 +23,7 @@ import std.string as strings
 #if TARGET_OS != "minux"
 import std.net._ipv4 as lookup
 #endif
+import std.net._ipv6 as lookup6
 
 /// Track the max portable socket timeout ms value used by this standard-library module.
 const MAX_PORTABLE_SOCKET_TIMEOUT_MS = 2147483647
@@ -45,6 +46,8 @@ end function
 // Design goals:
 // - Minimal, dependency-free TCP/UDP helpers.
 // - IPv4 TCP and UDP with blocking socket operations by default.
+// - IPv6 text parsing/formatting (RFC 5952), generic host resolution and
+//   socket readiness polling on top of the IPv4 helpers below.
 //
 // Notes:
 // - Always call init() once before using sockets (helpers do this for you).
@@ -478,6 +481,87 @@ function ipv4Interfaces()
 #else
   return _netErr("ipv4Interfaces: interface enumeration is unavailable on this target")
 #endif
+end function
+
+// ---------------------------
+// IPv6 and generic resolution
+// ---------------------------
+
+/// Parse IPv6 text into 16 bytes in network order.
+///
+/// Accepts full and compressed forms ("::", "::1", "2001:db8::1"), an
+/// embedded IPv4 tail ("::ffff:192.0.2.1") and an optional zone suffix
+/// ("fe80::1%3"). The zone is validated but not retained: the returned
+/// bytes carry no zone information. Malformed text returns void.
+/// @param text IPv6 address text.
+function parseIPv6(text)
+  return lookup6.parse(text)
+end function
+
+/// Format 16 IPv6 bytes using RFC 5952 rules.
+///
+/// Groups are lowercase without leading zeros, the longest run of zero
+/// groups is compressed once with "::" (a single zero group is never
+/// compressed and equal runs prefer the first one), and IPv4-mapped
+/// addresses render as "::ffff:a.b.c.d". Deprecated IPv4-compatible
+/// addresses keep their hexadecimal group representation. Input that is
+/// not 16 bytes returns void.
+/// @param address 16 IPv6 bytes in network order.
+function formatIPv6(address)
+  return lookup6.format(address)
+end function
+
+/// Resolve a host name or address literal to address texts.
+///
+/// Uses the system resolver with AF_UNSPEC and lists IPv6 texts first,
+/// then IPv4 dotted texts, without duplicates. Invalid input, a resolver
+/// failure or an empty answer returns void. Name resolution may block.
+/// @param host Host name or literal address.
+function resolve(host)
+  if typeof(host) != "string" or host == "" then return end if
+#if TARGET_OS != "minux"
+  if not init() then return end if
+  return lookup6.resolve(host, 0)
+#endif
+  return
+end function
+
+/// Resolve a host name or address literal to IPv6 texts only.
+///
+/// Uses the system resolver with AF_UNSPEC and removes duplicates. A
+/// resolver failure returns void; a successful resolution without any
+/// IPv6 record returns an empty list. Name resolution may block.
+/// @param host Host name or literal address.
+function resolveIPv6(host)
+  if typeof(host) != "string" or host == "" then return end if
+#if TARGET_OS != "minux"
+  if not init() then return end if
+  return lookup6.resolve(host, 1)
+#endif
+  return
+end function
+
+/// Wait until at least one listed socket is ready or the timeout expires.
+///
+/// Uses WSAPoll on Windows and poll(2) on Linux; MinUX reports void.
+/// The result mirrors one entry per input socket as
+/// [socket, readable, writable, failed]: readable reports POLLIN,
+/// writable reports POLLOUT and failed folds POLLERR, POLLHUP and
+/// POLLNVAL into one flag (on Windows the winsock2.h bits
+/// POLLRDNORM/POLLRDBAND, POLLWRNORM and POLLERR/POLLHUP/POLLNVAL map
+/// onto the same semantics). Invalid arguments or a platform error
+/// return void. Sockets are polled for readability and writability only.
+/// @param sockets Array of socket handles.
+/// @param timeoutMilliseconds Maximum wait in milliseconds (0..2147483647); zero checks once.
+function poll(sockets, timeoutMilliseconds)
+  if typeof(sockets) != "array" then return end if
+  if typeof(timeoutMilliseconds) != "int" or timeoutMilliseconds < 0 or timeoutMilliseconds > MAX_PORTABLE_SOCKET_TIMEOUT_MS then return end if
+  i = 0
+  while i < len(sockets)
+    if not _isSockHandle(sockets[i]) then return end if
+    i = i + 1
+  end while
+  return lookup6.poll(sockets, timeoutMilliseconds)
 end function
 
 /// Builds a sockaddr_in (IPv4) for connect/bind.
