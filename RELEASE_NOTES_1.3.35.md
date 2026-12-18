@@ -49,7 +49,8 @@
 - `tests/std_library_abi.ml2` is a new unified-suite gate that emits a library
   for `windows-x64` and `linux-x64` from a consumer importing `std.bytes`,
   `std.memory` and `std.concurrent.shared_value`, so the copy ABI cannot regress
-  unnoticed.
+  unnoticed. `tests/binary_fields.ml` declares its own Windows copy helper with
+  `returns void` for the same reason.
 - `scripts/run_tests.ps1` pins the refreshed self-hosted runtime blob
   (2,429 + 1,074 bytes, 2,639 bytes spliced, 96 labels) and checks that all four
   rip-relative patch sites, including the new `snprintf` thunk, sit on an
