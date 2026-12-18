@@ -7,11 +7,29 @@ import std.bytes as bin
 // The declaration must stay ABI-identical to std.memory._copyNative: both bind
 // RtlMoveMemory, and one native symbol cannot carry two signatures.
 #if TARGET_OS == "windows"
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copy(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
 #else
 #if TARGET_OS == "minux"
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copy(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copy(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
 #endif
 #endif

@@ -310,6 +310,6 @@ function main(args)
     print "FAIL std.json (" + str(failures) + " of " + str(checks) + " checks failed)"
     return 1
   end if
-  print "OK std.json"
+  print "[OK] std.json (all " + str(checks) + " checks passed)"
   return 0
 end function

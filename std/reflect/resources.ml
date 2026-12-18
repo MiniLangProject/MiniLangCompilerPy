@@ -1,3 +1,4 @@
+// Copyright 2026 Nils Kopal. Licensed under the Apache License, Version 2.0.
 //! Read portable embedded resources from an executable or library as data.
 package std.reflect.resources
 
@@ -13,15 +14,23 @@ const MAX_COUNT = 4096
 const MAX_BYTES = 268435456
 const MAX_DIRECTORY = 1093632
 
+/// One embedded resource entry as recorded in the image directory.
 struct ResourceInfo
+  /// Resource name as stored in the directory.
   name as string
+  /// Resource payload size in bytes.
   size as int
 end struct
 
+/// @internal
+/// Build the standard malformed-directory error value.
 function _invalid()
   return error(1663, "Malformed MiniLang resource directory")
 end function
 
+/// Report whether a name may be used for an embedded resource.
+/// Names are limited to letters, digits, dot, underscore, dash and slash.
+/// @param name Candidate resource name.
 function validName(name)
   if typeof(name) != "string" then return false end if
   raw = bytes(name)
@@ -34,6 +43,7 @@ function validName(name)
 end function
 
 /// The native module footer remains at EOF so existing imports still work.
+/// @internal
 function _contentEnd(file, length)
   if length < image.FOOTER_SIZE then return length end if
   tail = bytes(image.FOOTER_SIZE, 0)
@@ -46,6 +56,8 @@ function _contentEnd(file, length)
   return length - len(tail) - count
 end function
 
+/// @internal
+/// Parse and validate the resource directory stored at the image end.
 function _directory(file)
   endOffset = _contentEnd(file, fileio.size(file))
   if endOffset < FOOTER_SIZE then return [0, []] end if
@@ -87,6 +99,8 @@ function _directory(file)
   return [directoryOffset - payload, entries.toArray()]
 end function
 
+/// @internal
+/// Run reader on an opened file and close it on every path.
 function _withFile(path, reader)
   file = fileio.openRead(path)
   result = try(reader(file))
@@ -96,6 +110,8 @@ function _withFile(path, reader)
   return result
 end function
 
+/// @internal
+/// Convert directory entries into ResourceInfo records.
 function _list(file)
   table = _directory(file)
   entries = table[1]
@@ -109,11 +125,14 @@ function _list(file)
 end function
 
 /// Enumerate names and sizes without loading or initializing the image.
+/// @param path File to inspect; empty means the running executable.
 function list(path = "")
   if path == "" then path = process.executablePath() end if
   return _withFile(path, _list)
 end function
 
+/// @internal
+/// Copy the payload of one named entry into a fresh byte array.
 function _read(file, name)
   table = _directory(file)
   for each entry in table[1]
@@ -126,12 +145,16 @@ function _read(file, name)
 end function
 
 /// Return an owned byte array. An empty path means the running executable.
+/// @param path File to read; empty means the running executable.
+/// @param name Resource name to extract.
 function readBytes(path, name)
   if path == "" then path = process.executablePath() end if
   return _withFile(path, function(file) => _read(file, name))
 end function
 
 /// Decode a resource as strict UTF-8.
+/// @param path File to read; empty means the running executable.
+/// @param name Resource name to decode.
 function readText(path, name)
   raw = readBytes(path, name)
   if not image.valid_utf8(raw, 0, len(raw)) then return error(1663, "Resource is not UTF-8 " + name) end if

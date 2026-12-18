@@ -8,19 +8,19 @@ Static metrics are calculated from target-specific preprocessed MiniLang files i
 
 | Metric | Value |
 | --- | ---: |
-| Blank lines | 3578 |
-| Clone groups | 161 |
-| Cognitive complexity | 3654 (maximum per function: 116) |
-| Comment lines | 4750 |
-| Cyclomatic complexity | 4097 (average: 3.65, maximum: 34) |
-| Documentation coverage | 98.11% (2128 of 2169 documentation items) |
-| Duplicated lines | 1014 (8.57%) |
-| Files | 56 |
-| Functions | 1123 |
-| Maintainability index | 8.03 / 100 |
-| Physical lines | 20154 |
-| Source lines | 11829 |
-| Statements | 8352 |
+| Blank lines | 4943 |
+| Clone groups | 245 |
+| Cognitive complexity | 6714 (maximum per function: 277) |
+| Comment lines | 7018 |
+| Cyclomatic complexity | 6646 (average: 4.11, maximum: 113) |
+| Documentation coverage | 93.62% (2849 of 3043 documentation items) |
+| Duplicated lines | 1483 (7.64%) |
+| Files | 82 |
+| Functions | 1617 |
+| Maintainability index | 7.14 / 100 |
+| Physical lines | 31374 |
+| Source lines | 19422 |
+| Statements | 14200 |
 
 ## Documentation coverage
 
@@ -28,29 +28,30 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 | Category | Documented | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| API declarations | 855 | 855 | 100% |
-| Constants | 136 | 136 | 100% |
+| API declarations | 1103 | 1114 | 99.01% |
+| Constants | 150 | 204 | 73.53% |
 | Enum variants | 22 | 62 | 35.48% |
-| Fields | 218 | 219 | 99.54% |
-| Globals | 1 | 1 | 100% |
-| Overall | 2128 | 2169 | 98.11% |
-| Parameters | 896 | 896 | 100% |
+| Fields | 279 | 359 | 77.72% |
+| Globals | 2 | 4 | 50% |
+| Overall | 2849 | 3043 | 93.62% |
+| Parameters | 1293 | 1300 | 99.46% |
 
 ## Halstead metrics
 
 | Distinct operators | Distinct operands | Total operators | Total operands | Vocabulary | Length | Volume | Difficulty | Effort | Estimated defects |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 60 | 3539 | 49238 | 34201 | 3599 | 83439 | 985696.65 | 289.92 | 285774040.63 | 328.57 |
+| 65 | 5715 | 85476 | 61250 | 5780 | 146726 | 1833613.37 | 348.32 | 638676572.07 | 611.2 |
 
 ## Files
 
 | File | SLOC | Functions | Cyclomatic total / avg / max | Cognitive total / max | Duplication | Halstead volume | MI |
 | --- | ---: | ---: | --- | --- | --- | ---: | ---: |
 | [`std/_linux_fs.ml`](File-std-linux-fs-ml-2121665983.md) | 304 | 24 | 125 / 5.21 / 32 | 129 / 46 | 9 (2.96%) | 19837.37 | 0 |
+| [`std/_native_memory.ml`](File-std-native-memory-ml-2143220010.md) | 21 | 5 | 6 / 1.2 / 2 | 1 / 1 | 0 (0%) | 1041.63 | 49.22 |
 | [`std/array.ml`](File-std-array-ml-1258125823.md) | 300 | 23 | 92 / 4 / 10 | 74 / 9 | 27 (9%) | 9359.66 | 5.78 |
 | [`std/assert.ml`](File-std-assert-ml-1772521196.md) | 92 | 8 | 17 / 2.13 / 3 | 9 / 2 | 0 (0%) | 1751.75 | 32.16 |
 | [`std/audio.ml`](File-std-audio-ml-1379868758.md) | 250 | 27 | 105 / 3.89 / 15 | 78 / 14 | 22 (8.8%) | 12906.72 | 4.78 |
-| [`std/bytes.ml`](File-std-bytes-ml-1351945333.md) | 537 | 38 | 155 / 4.08 / 13 | 121 / 16 | 221 (41.15%) | 19611.72 | 0 |
+| [`std/bytes.ml`](File-std-bytes-ml-1351945333.md) | 826 | 64 | 235 / 3.67 / 13 | 176 / 16 | 313 (37.89%) | 33153.04 | 0 |
 | [`std/checksum/crc32.ml`](File-std-checksum-crc32-ml-1964480723.md) | 23 | 5 | 12 / 2.4 / 3 | 7 / 2 | 0 (0%) | 974.56 | 47.75 |
 | [`std/checksum/crc32c.ml`](File-std-checksum-crc32c-ml-144026660.md) | 23 | 5 | 12 / 2.4 / 3 | 7 / 2 | 0 (0%) | 974.56 | 47.75 |
 | [`std/compress.ml`](File-std-compress-ml-2059288806.md) | 104 | 7 | 42 / 6 / 14 | 45 / 20 | 0 (0%) | 5507.31 | 24.16 |
@@ -59,20 +60,26 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std/concurrent/cancellation.ml`](File-std-concurrent-cancellation-ml-1392694543.md) | 86 | 19 | 31 / 1.63 / 4 | 12 / 3 | 0 (0%) | 2987.09 | 29.3 |
 | [`std/concurrent/channel.ml`](File-std-concurrent-channel-ml-2137315633.md) | 179 | 25 | 73 / 2.92 / 12 | 58 / 16 | 0 (0%) | 9353.51 | 13.23 |
 | [`std/concurrent/shared_value.ml`](File-std-concurrent-shared-value-ml-2112657235.md) | 133 | 15 | 49 / 3.27 / 9 | 37 / 11 | 15 (11.28%) | 6847.37 | 20.22 |
-| [`std/concurrent/task.ml`](File-std-concurrent-task-ml-139288457.md) | 133 | 18 | 55 / 3.06 / 17 | 43 / 20 | 0 (0%) | 6616.22 | 19.52 |
-| [`std/concurrent/thread_pool.ml`](File-std-concurrent-thread-pool-ml-72857761.md) | 404 | 46 | 129 / 2.8 / 9 | 100 / 11 | 40 (9.9%) | 18488.27 | 0 |
+| [`std/concurrent/task.ml`](File-std-concurrent-task-ml-139288457.md) | 133 | 18 | 57 / 3.17 / 19 | 45 / 22 | 0 (0%) | 6731.66 | 19.2 |
+| [`std/concurrent/thread_pool.ml`](File-std-concurrent-thread-pool-ml-72857761.md) | 470 | 49 | 138 / 2.82 / 9 | 109 / 11 | 40 (8.51%) | 21074.56 | 0 |
 | [`std/console.ml`](File-std-console-ml-1875579671.md) | 101 | 9 | 44 / 4.89 / 24 | 36 / 24 | 0 (0%) | 7093.64 | 23.4 |
 | [`std/core.ml`](File-std-core-ml-750389783.md) | 82 | 16 | 28 / 1.75 / 4 | 12 / 3 | 29 (35.37%) | 1907.85 | 31.52 |
 | [`std/cpu.ml`](File-std-cpu-ml-1561418518.md) | 19 | 3 | 3 / 1 / 1 | 0 / 0 | 0 (0%) | 372.23 | 53.7 |
-| [`std/crypto.ml`](File-std-crypto-ml-1263151193.md) | 98 | 16 | 59 / 3.69 / 10 | 43 / 9 | 0 (0%) | 6101.03 | 22.12 |
-| [`std/crypto/_cng.ml`](File-std-crypto-cng-ml-1099901917.md) | 330 | 16 | 80 / 5 / 13 | 69 / 14 | 32 (9.7%) | 22981.95 | 3.76 |
-| [`std/crypto/_minux.ml`](File-std-crypto-minux-ml-1620157096.md) | 42 | 9 | 13 / 1.44 / 3 | 4 / 2 | 0 (0%) | 4060.28 | 37.57 |
-| [`std/crypto/_openssl.ml`](File-std-crypto-openssl-ml-882852629.md) | 228 | 12 | 77 / 6.42 / 21 | 83 / 32 | 0 (0%) | 19690.73 | 8.14 |
+| [`std/crypto.ml`](File-std-crypto-ml-1263151193.md) | 114 | 19 | 67 / 3.53 / 10 | 48 / 9 | 0 (0%) | 7456.93 | 19 |
+| [`std/crypto/_cng.ml`](File-std-crypto-cng-ml-1099901917.md) | 464 | 23 | 107 / 4.65 / 13 | 90 / 14 | 50 (10.78%) | 32508.65 | 0 |
+| [`std/crypto/_ed25519_soft.ml`](File-std-crypto-ed25519-soft-ml-160008625.md) | 256 | 19 | 63 / 3.32 / 11 | 47 / 10 | 0 (0%) | 23514.22 | 8.38 |
+| [`std/crypto/_minux.ml`](File-std-crypto-minux-ml-1620157096.md) | 58 | 13 | 18 / 1.38 / 4 | 5 / 3 | 0 (0%) | 4896.52 | 33.27 |
+| [`std/crypto/_openssl.ml`](File-std-crypto-openssl-ml-882852629.md) | 388 | 20 | 127 / 6.35 / 21 | 128 / 32 | 36 (9.28%) | 33393.1 | 0 |
+| [`std/crypto/aes_ctr.ml`](File-std-crypto-aes-ctr-ml-141421861.md) | 137 | 12 | 47 / 3.92 / 8 | 41 / 8 | 9 (6.57%) | 8045.41 | 19.72 |
 | [`std/crypto/aes_gcm.ml`](File-std-crypto-aes-gcm-ml-264581731.md) | 48 | 6 | 26 / 4.33 / 10 | 20 / 9 | 0 (0%) | 2739.36 | 35.76 |
-| [`std/crypto/ecdsa_p256.ml`](File-std-crypto-ecdsa-p256-ml-1815373426.md) | 14 | 1 | 7 / 7 / 7 | 6 / 6 | 0 (0%) | 660.68 | 54.31 |
-| [`std/ds/concurrent_hashmap.ml`](File-std-ds-concurrent-hashmap-ml-1798836270.md) | 333 | 25 | 97 / 3.88 / 11 | 88 / 17 | 88 (26.43%) | 14628.15 | 2.76 |
+| [`std/crypto/chacha20poly1305.ml`](File-std-crypto-chacha20poly1305-ml-677389779.md) | 275 | 12 | 39 / 3.25 / 7 | 31 / 7 | 24 (8.73%) | 19481.57 | 11.51 |
+| [`std/crypto/ecdsa_p256.ml`](File-std-crypto-ecdsa-p256-ml-1815373426.md) | 66 | 8 | 32 / 4 / 7 | 25 / 6 | 0 (0%) | 3171.34 | 31.49 |
+| [`std/crypto/ed25519.ml`](File-std-crypto-ed25519-ml-2142286831.md) | 63 | 8 | 25 / 3.13 / 6 | 17 / 5 | 15 (23.81%) | 2550.58 | 33.53 |
+| [`std/crypto/rsa.ml`](File-std-crypto-rsa-ml-163118302.md) | 333 | 28 | 129 / 4.61 / 13 | 134 / 18 | 0 (0%) | 21229.6 | 0 |
+| [`std/crypto/x509.ml`](File-std-crypto-x509-ml-1892319682.md) | 229 | 15 | 63 / 4.2 / 13 | 49 / 13 | 0 (0%) | 17296 | 10.37 |
+| [`std/ds/concurrent_hashmap.ml`](File-std-ds-concurrent-hashmap-ml-1798836270.md) | 333 | 26 | 98 / 3.77 / 11 | 86 / 17 | 76 (22.82%) | 14541.29 | 2.65 |
 | [`std/ds/concurrent_list.ml`](File-std-ds-concurrent-list-ml-291130726.md) | 229 | 25 | 82 / 3.28 / 7 | 57 / 6 | 38 (16.59%) | 9370.4 | 9.68 |
-| [`std/ds/hashmap.ml`](File-std-ds-hashmap-ml-1269372918.md) | 249 | 21 | 70 / 3.33 / 12 | 65 / 22 | 29 (11.65%) | 9347.39 | 10.51 |
+| [`std/ds/hashmap.ml`](File-std-ds-hashmap-ml-1269372918.md) | 250 | 21 | 71 / 3.38 / 12 | 66 / 22 | 29 (11.6%) | 9573.76 | 10.27 |
 | [`std/ds/list.ml`](File-std-ds-list-ml-2070188142.md) | 216 | 22 | 61 / 2.77 / 8 | 42 / 8 | 41 (18.98%) | 6999.78 | 13.95 |
 | [`std/ds/packed_array.ml`](File-std-ds-packed-array-ml-1828875008.md) | 21 | 4 | 6 / 1.5 / 3 | 2 / 2 | 0 (0%) | 705.43 | 50.41 |
 | [`std/ds/queue.ml`](File-std-ds-queue-ml-1555253413.md) | 105 | 12 | 28 / 2.33 / 4 | 19 / 5 | 22 (20.95%) | 3720.09 | 27.14 |
@@ -83,17 +90,36 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std/fmt.ml`](File-std-fmt-ml-2123112301.md) | 155 | 6 | 49 / 8.17 / 25 | 63 / 44 | 39 (25.16%) | 5643.77 | 19.36 |
 | [`std/fs.ml`](File-std-fs-ml-1285967051.md) | 560 | 26 | 129 / 4.96 / 13 | 125 / 18 | 32 (5.71%) | 25763.05 | 0 |
 | [`std/io/file.ml`](File-std-io-file-ml-2074692665.md) | 358 | 55 | 163 / 2.96 / 11 | 116 / 13 | 9 (2.51%) | 26206.75 | 0 |
+| [`std/json.ml`](File-std-json-ml-1048898616.md) | 1090 | 31 | 330 / 10.65 / 55 | 575 / 121 | 30 (2.75%) | 56321.27 | 0 |
 | [`std/math.ml`](File-std-math-ml-790065500.md) | 425 | 50 | 120 / 2.4 / 9 | 77 / 10 | 29 (6.82%) | 16831.11 | 0 |
-| [`std/net.ml`](File-std-net-ml-1989130045.md) | 606 | 67 | 203 / 3.03 / 10 | 140 / 12 | 12 (1.98%) | 36589.36 | 0 |
+| [`std/math/_bigint_montgomery.ml`](File-std-math-bigint-montgomery-ml-641303389.md) | 151 | 2 | 24 / 12 / 23 | 22 / 22 | 51 (33.77%) | 5584.38 | 23 |
+| [`std/math/bigint.ml`](File-std-math-bigint-ml-521902704.md) | 495 | 40 | 157 / 3.93 / 12 | 155 / 27 | 0 (0%) | 31588.56 | 0 |
+| [`std/math/ec.ml`](File-std-math-ec-ml-1208508325.md) | 377 | 31 | 115 / 3.71 / 16 | 104 / 28 | 0 (0%) | 35482.78 | 0 |
+| [`std/math/ec/_binary.ml`](File-std-math-ec-binary-ml-459129392.md) | 203 | 15 | 54 / 3.6 / 10 | 58 / 11 | 0 (0%) | 9992.83 | 14.4 |
+| [`std/math/ec/_parameters.ml`](File-std-math-ec-parameters-ml-524344567.md) | 86 | 1 | 1 / 1 / 1 | 0 / 0 | 0 (0%) | 14778.68 | 28.47 |
+| [`std/math/ec/_prime.ml`](File-std-math-ec-prime-ml-405918986.md) | 94 | 2 | 19 / 9.5 / 11 | 17 / 10 | 60 (63.83%) | 3653.05 | 29.46 |
+| [`std/math/ec/curves.ml`](File-std-math-ec-curves-ml-349752178.md) | 77 | 5 | 25 / 5 / 11 | 24 / 10 | 0 (0%) | 4079.24 | 30.2 |
+| [`std/math/ec/field.ml`](File-std-math-ec-field-ml-268487580.md) | 266 | 20 | 99 / 4.95 / 10 | 102 / 16 | 0 (0%) | 18331.38 | 3.94 |
+| [`std/memory.ml`](File-std-memory-ml-1319876651.md) | 1028 | 53 | 453 / 8.55 / 113 | 784 / 277 | 146 (14.2%) | 84822.19 | 0 |
+| [`std/net.ml`](File-std-net-ml-1989130045.md) | 789 | 95 | 292 / 3.07 / 10 | 209 / 14 | 12 (1.52%) | 51677.87 | 0 |
+| [`std/net/_ipv4.ml`](File-std-net-ipv4-ml-1749966118.md) | 53 | 2 | 15 / 7.5 / 11 | 17 / 14 | 0 (0%) | 3182.71 | 35.84 |
+| [`std/net/_ipv6.ml`](File-std-net-ipv6-ml-415296604.md) | 253 | 9 | 103 / 11.44 / 36 | 147 / 62 | 0 (0%) | 13995.51 | 4.69 |
 | [`std/path.ml`](File-std-path-ml-701536411.md) | 77 | 12 | 53 / 4.42 / 14 | 41 / 13 | 0 (0%) | 4599.11 | 26.07 |
 | [`std/platform.ml`](File-std-platform-ml-201801091.md) | 28 | 9 | 9 / 1 / 1 | 0 / 0 | 0 (0%) | 357.23 | 49.35 |
-| [`std/process.ml`](File-std-process-ml-507069519.md) | 42 | 6 | 19 / 3.17 / 7 | 13 / 6 | 0 (0%) | 2210.57 | 38.62 |
+| [`std/process.ml`](File-std-process-ml-507069519.md) | 109 | 13 | 46 / 3.54 / 9 | 38 / 9 | 0 (0%) | 6275.67 | 22.78 |
 | [`std/random.ml`](File-std-random-ml-66683891.md) | 96 | 12 | 27 / 2.25 / 4 | 18 / 5 | 0 (0%) | 3585.36 | 28.24 |
+| [`std/reflect/_module_image.ml`](File-std-reflect-module-image-ml-1666129083.md) | 202 | 12 | 114 / 9.5 / 26 | 140 / 37 | 0 (0%) | 13410.21 | 5.48 |
+| [`std/reflect/_native_image.ml`](File-std-reflect-native-image-ml-864162326.md) | 105 | 14 | 38 / 2.71 / 7 | 25 / 7 | 0 (0%) | 5192.59 | 24.78 |
+| [`std/reflect/deployment.ml`](File-std-reflect-deployment-ml-1341101037.md) | 70 | 5 | 18 / 3.6 / 7 | 16 / 7 | 0 (0%) | 3565.33 | 32.46 |
+| [`std/reflect/discovery.ml`](File-std-reflect-discovery-ml-1404010636.md) | 302 | 16 | 126 / 7.88 / 41 | 162 / 56 | 0 (0%) | 19152.33 | 0 |
+| [`std/reflect/resources.ml`](File-std-reflect-resources-ml-1952886713.md) | 121 | 10 | 57 / 5.7 / 21 | 54 / 24 | 0 (0%) | 7721.87 | 19.68 |
+| [`std/reflect/runtime.ml`](File-std-reflect-runtime-ml-2059947850.md) | 82 | 10 | 25 / 2.5 / 7 | 17 / 6 | 0 (0%) | 3939.55 | 29.71 |
+| [`std/reflect/shared.ml`](File-std-reflect-shared-ml-169824507.md) | 209 | 20 | 68 / 3.4 / 16 | 64 / 25 | 0 (0%) | 10945.6 | 11.96 |
 | [`std/result.ml`](File-std-result-ml-986518417.md) | 88 | 17 | 26 / 1.53 / 2 | 9 / 1 | 0 (0%) | 1976.31 | 31.01 |
-| [`std/sort.ml`](File-std-sort-ml-1000391650.md) | 255 | 13 | 69 / 5.31 / 21 | 110 / 46 | 20 (7.84%) | 9047.81 | 10.52 |
+| [`std/sort.ml`](File-std-sort-ml-1000391650.md) | 282 | 16 | 81 / 5.06 / 22 | 117 / 47 | 20 (7.09%) | 10957.65 | 7.37 |
 | [`std/string.ml`](File-std-string-ml-1276545685.md) | 231 | 25 | 66 / 2.64 / 11 | 49 / 15 | 48 (20.78%) | 7814.55 | 12.3 |
 | [`std/string_builder.ml`](File-std-string-builder-ml-412876577.md) | 125 | 11 | 34 / 3.09 / 10 | 23 / 9 | 21 (16.8%) | 3425.41 | 24.93 |
-| [`std/test.ml`](File-std-test-ml-828131286.md) | 529 | 45 | 221 / 4.91 / 32 | 352 / 116 | 12 (2.27%) | 36322.78 | 0 |
+| [`std/test.ml`](File-std-test-ml-828131286.md) | 533 | 45 | 221 / 4.91 / 32 | 352 / 116 | 12 (2.25%) | 36780.95 | 0 |
 | [`std/threading.ml`](File-std-threading-ml-508437988.md) | 176 | 41 | 80 / 1.95 / 8 | 39 / 7 | 39 (22.16%) | 7850.03 | 12.98 |
 | [`std/time.ml`](File-std-time-ml-975894601.md) | 619 | 53 | 203 / 3.83 / 17 | 159 / 19 | 0 (0%) | 32686.86 | 0 |
 | [`std/tls.ml`](File-std-tls-ml-2076630303.md) | 165 | 24 | 79 / 3.29 / 14 | 61 / 15 | 0 (0%) | 9145.77 | 13.27 |
@@ -177,22 +203,42 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.bytes.fromHexOrError`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-fromhexorerror-function-fromhexorerror-s-std-bytes-ml-2035014311) | `std/bytes.ml:364` | 10 | 6 | 3 | 2 | 1 | 209.59 | 61.53 |
 | [`std.bytes.indexOf`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-indexof-function-indexof-hay-needle-start-std-bytes-ml-154105993) | `std/bytes.ml:311` | 12 | 7 | 4 | 3 | 1 | 216.64 | 59.57 |
 | [`std.bytes.lastIndexOf`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-lastindexof-function-lastindexof-hay-needle-std-bytes-ml-26887577) | `std/bytes.ml:327` | 9 | 5 | 3 | 2 | 1 | 148.46 | 63.58 |
-| [`std.bytes.readU16BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu16be-function-readu16be-b-off-std-bytes-ml-388570013) | `std/bytes.ml:553` | 15 | 10 | 4 | 3 | 1 | 368.02 | 55.84 |
-| [`std.bytes.readU16LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu16le-function-readu16le-b-off-std-bytes-ml-827175377) | `std/bytes.ml:534` | 15 | 10 | 4 | 3 | 1 | 368.02 | 55.84 |
-| [`std.bytes.readU32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu32be-function-readu32be-b-off-std-bytes-ml-157086745) | `std/bytes.ml:649` | 17 | 12 | 4 | 3 | 1 | 553.18 | 53.42 |
-| [`std.bytes.readU32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu32le-function-readu32le-b-off-std-bytes-ml-1814407613) | `std/bytes.ml:628` | 17 | 12 | 4 | 3 | 1 | 553.18 | 53.42 |
-| [`std.bytes.readU8`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu8-function-readu8-b-off-std-bytes-ml-1101136119) | `std/bytes.ml:465` | 13 | 8 | 4 | 3 | 1 | 253.32 | 58.33 |
+| [`std.bytes.readF32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readf32be-function-readf32be-b-off-std-bytes-ml-152115359) | `std/bytes.ml:971` | 15 | 10 | 4 | 3 | 1 | 384.59 | 55.71 |
+| [`std.bytes.readF32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readf32le-function-readf32le-b-off-std-bytes-ml-330561459) | `std/bytes.ml:953` | 14 | 9 | 4 | 3 | 1 | 342.35 | 56.71 |
+| [`std.bytes.readF64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readf64be-function-readf64be-b-off-std-bytes-ml-4550293) | `std/bytes.ml:1009` | 15 | 10 | 4 | 3 | 1 | 384.59 | 55.71 |
+| [`std.bytes.readF64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readf64le-function-readf64le-b-off-std-bytes-ml-413677381) | `std/bytes.ml:991` | 14 | 9 | 4 | 3 | 1 | 342.35 | 56.71 |
+| [`std.bytes.readI64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readi64be-function-readi64be-b-off-std-bytes-ml-1392030531) | `std/bytes.ml:825` | 3 | 1 | 1 | 0 | 0 | 65.73 | 76.73 |
+| [`std.bytes.readI64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readi64le-function-readi64le-b-off-std-bytes-ml-648651995) | `std/bytes.ml:818` | 3 | 1 | 1 | 0 | 0 | 65.73 | 76.73 |
+| [`std.bytes.readU16BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu16be-function-readu16be-b-off-std-bytes-ml-388570013) | `std/bytes.ml:560` | 15 | 10 | 4 | 3 | 1 | 368.02 | 55.84 |
+| [`std.bytes.readU16LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu16le-function-readu16le-b-off-std-bytes-ml-827175377) | `std/bytes.ml:541` | 15 | 10 | 4 | 3 | 1 | 368.02 | 55.84 |
+| [`std.bytes.readU32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu32be-function-readu32be-b-off-std-bytes-ml-157086745) | `std/bytes.ml:656` | 17 | 12 | 4 | 3 | 1 | 553.18 | 53.42 |
+| [`std.bytes.readU32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu32le-function-readu32le-b-off-std-bytes-ml-1814407613) | `std/bytes.ml:635` | 17 | 12 | 4 | 3 | 1 | 553.18 | 53.42 |
+| [`std.bytes.readU64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu64be-function-readu64be-b-off-std-bytes-ml-2076270939) | `std/bytes.ml:734` | 3 | 1 | 1 | 0 | 0 | 65.73 | 76.73 |
+| [`std.bytes.readU64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu64le-function-readu64le-b-off-std-bytes-ml-1593793643) | `std/bytes.ml:727` | 3 | 1 | 1 | 0 | 0 | 65.73 | 76.73 |
+| [`std.bytes.readU64Parts`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu64parts-function-readu64parts-b-off-std-bytes-ml-677021859) | `std/bytes.ml:678` | 11 | 7 | 3 | 2 | 1 | 245.27 | 60.15 |
+| [`std.bytes.readU64PartsBE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu64partsbe-function-readu64partsbe-b-off-std-bytes-ml-1112980435) | `std/bytes.ml:694` | 11 | 7 | 3 | 2 | 1 | 245.27 | 60.15 |
+| [`std.bytes.readU8`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-readu8-function-readu8-b-off-std-bytes-ml-1101136119) | `std/bytes.ml:472` | 13 | 8 | 4 | 3 | 1 | 253.32 | 58.33 |
 | [`std.bytes.startsWith`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-startswith-function-startswith-b-prefix-std-bytes-ml-913248740) | `std/bytes.ml:232` | 9 | 5 | 3 | 2 | 1 | 160 | 63.35 |
 | [`std.bytes.sub`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-sub-function-sub-b-offset-length-std-bytes-ml-46179299) | `std/bytes.ml:77` | 12 | 7 | 4 | 3 | 1 | 216.64 | 59.57 |
 | [`std.bytes.subOrError`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-suborerror-function-suborerror-b-offset-length-std-bytes-ml-710702291) | `std/bytes.ml:95` | 30 | 20 | 10 | 9 | 1 | 754.81 | 46.28 |
 | [`std.bytes.toHex`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-tohex-function-tohex-b-std-bytes-ml-835666772) | `std/bytes.ml:352` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.bytes.writeU16BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu16be-function-writeu16be-b-off-value-std-bytes-ml-1415343010) | `std/bytes.ml:509` | 21 | 14 | 7 | 6 | 1 | 523.19 | 51.18 |
-| [`std.bytes.writeU16LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu16le-function-writeu16le-b-off-value-std-bytes-ml-623641502) | `std/bytes.ml:483` | 21 | 14 | 7 | 6 | 1 | 523.19 | 51.18 |
-| [`std.bytes.writeU32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu32be-function-writeu32be-b-off-value-std-bytes-ml-560161774) | `std/bytes.ml:601` | 23 | 16 | 7 | 6 | 1 | 687.1 | 49.49 |
-| [`std.bytes.writeU32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu32le-function-writeu32le-b-off-value-std-bytes-ml-720189578) | `std/bytes.ml:573` | 23 | 16 | 7 | 6 | 1 | 687.1 | 49.49 |
-| [`std.bytes.writeU8`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu8-function-writeu8-b-off-value-std-bytes-ml-1748622230) | `std/bytes.ml:441` | 20 | 13 | 7 | 6 | 1 | 435.97 | 52.2 |
-| [`std.bytes.xor`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-xor-function-xor-a-b-std-bytes-ml-2027129921) | `std/bytes.ml:670` | 32 | 15 | 6 | 5 | 1 | 1065.39 | 45.16 |
-| [`std.bytes.xorInPlace`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-xorinplace-function-xorinplace-a-b-std-bytes-ml-1831427983) | `std/bytes.ml:709` | 31 | 14 | 6 | 5 | 1 | 1002.39 | 45.65 |
+| [`std.bytes.writeF32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writef32be-function-writef32be-b-off-value-std-bytes-ml-1357732686) | `std/bytes.ml:1053` | 19 | 13 | 5 | 4 | 1 | 515.24 | 52.44 |
+| [`std.bytes.writeF32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writef32le-function-writef32le-b-off-value-std-bytes-ml-648840358) | `std/bytes.ml:1030` | 18 | 12 | 5 | 4 | 1 | 446.53 | 53.39 |
+| [`std.bytes.writeF64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writef64be-function-writef64be-b-off-value-std-bytes-ml-1374522374) | `std/bytes.ml:1101` | 19 | 13 | 5 | 4 | 1 | 515.24 | 52.44 |
+| [`std.bytes.writeF64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writef64le-function-writef64le-b-off-value-std-bytes-ml-435777982) | `std/bytes.ml:1078` | 18 | 12 | 5 | 4 | 1 | 446.53 | 53.39 |
+| [`std.bytes.writeI64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writei64be-function-writei64be-b-off-value-std-bytes-ml-1655328366) | `std/bytes.ml:873` | 3 | 1 | 1 | 0 | 0 | 69.19 | 76.57 |
+| [`std.bytes.writeI64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writei64le-function-writei64le-b-off-value-std-bytes-ml-978544050) | `std/bytes.ml:865` | 3 | 1 | 1 | 0 | 0 | 69.19 | 76.57 |
+| [`std.bytes.writeU16BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu16be-function-writeu16be-b-off-value-std-bytes-ml-1415343010) | `std/bytes.ml:516` | 21 | 14 | 7 | 6 | 1 | 523.19 | 51.18 |
+| [`std.bytes.writeU16LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu16le-function-writeu16le-b-off-value-std-bytes-ml-623641502) | `std/bytes.ml:490` | 21 | 14 | 7 | 6 | 1 | 523.19 | 51.18 |
+| [`std.bytes.writeU32BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu32be-function-writeu32be-b-off-value-std-bytes-ml-560161774) | `std/bytes.ml:608` | 23 | 16 | 7 | 6 | 1 | 687.1 | 49.49 |
+| [`std.bytes.writeU32LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu32le-function-writeu32le-b-off-value-std-bytes-ml-720189578) | `std/bytes.ml:580` | 23 | 16 | 7 | 6 | 1 | 687.1 | 49.49 |
+| [`std.bytes.writeU64BE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu64be-function-writeu64be-b-off-value-std-bytes-ml-268467430) | `std/bytes.ml:806` | 7 | 4 | 2 | 1 | 1 | 203.56 | 65.13 |
+| [`std.bytes.writeU64LE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu64le-function-writeu64le-b-off-value-std-bytes-ml-63629626) | `std/bytes.ml:794` | 7 | 4 | 2 | 1 | 1 | 203.56 | 65.13 |
+| [`std.bytes.writeU64Parts`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu64parts-function-writeu64parts-b-off-low-high-std-bytes-ml-160663561) | `std/bytes.ml:765` | 9 | 5 | 3 | 2 | 1 | 199.65 | 62.67 |
+| [`std.bytes.writeU64PartsBE`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu64partsbe-function-writeu64partsbe-b-off-low-high-std-bytes-ml-1459551155) | `std/bytes.ml:780` | 9 | 5 | 3 | 2 | 1 | 199.65 | 62.67 |
+| [`std.bytes.writeU8`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-writeu8-function-writeu8-b-off-value-std-bytes-ml-1748622230) | `std/bytes.ml:448` | 20 | 13 | 7 | 6 | 1 | 435.97 | 52.2 |
+| [`std.bytes.xor`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-xor-function-xor-a-b-std-bytes-ml-2027129921) | `std/bytes.ml:1124` | 32 | 15 | 6 | 5 | 1 | 1065.39 | 45.16 |
+| [`std.bytes.xorInPlace`](File-std-bytes-ml-1351945333.md#function-function-std-bytes-xorinplace-function-xorinplace-a-b-std-bytes-ml-1831427983) | `std/bytes.ml:1163` | 31 | 14 | 6 | 5 | 1 | 1002.39 | 45.65 |
 | [`std.checksum.crc32.compute`](File-std-checksum-crc32-ml-1964480723.md#function-function-std-checksum-crc32-compute-function-compute-buffer-std-checksum-crc32-ml-1928954823) | `std/checksum/crc32.ml:28` | 4 | 3 | 2 | 1 | 1 | 128 | 71.84 |
 | [`std.checksum.crc32.computeRange`](File-std-checksum-crc32-ml-1964480723.md#function-function-std-checksum-crc32-computerange-function-computerange-buffer-offset-length-std-checksum-crc32-ml-443299340) | `std/checksum/crc32.ml:37` | 4 | 3 | 2 | 1 | 1 | 134.89 | 71.68 |
 | [`std.checksum.crc32.update`](File-std-checksum-crc32-ml-1964480723.md#function-function-std-checksum-crc32-update-function-update-previous-buffer-offset-length-std-checksum-crc32-ml-1170152687) | `std/checksum/crc32.ml:47` | 4 | 3 | 2 | 1 | 1 | 143.06 | 71.5 |
@@ -284,44 +330,44 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.concurrent.task.runCancellable`](File-std-concurrent-task-ml-139288457.md#function-function-std-concurrent-task-runcancellable-function-runcancellable-pool-callback-data-std-concurrent-task-ml-86407698) | `std/concurrent/task.ml:128` | 10 | 7 | 2 | 1 | 1 | 378.33 | 59.87 |
 | [`std.concurrent.task.whenAll`](File-std-concurrent-task-ml-139288457.md#function-function-std-concurrent-task-whenall-function-whenall-futures-std-concurrent-task-ml-504238549) | `std/concurrent/task.ml:141` | 13 | 13 | 5 | 6 | 2 | 520.95 | 56 |
 | [`std.concurrent.task.whenAny`](File-std-concurrent-task-ml-139288457.md#function-function-std-concurrent-task-whenany-function-whenany-futures-std-concurrent-task-ml-1373291439) | `std/concurrent/task.ml:197` | 3 | 1 | 1 | 0 | 0 | 51.89 | 77.45 |
-| [`std.concurrent.task.whenAnyFor`](File-std-concurrent-task-ml-139288457.md#function-function-std-concurrent-task-whenanyfor-function-whenanyfor-futures-milliseconds-std-concurrent-task-ml-1029684509) | `std/concurrent/task.ml:158` | 35 | 36 | 17 | 20 | 2 | 1764.55 | 41.3 |
-| [`std.concurrent.thread_pool.ThreadPool.AwaitTermination`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-awaittermination-function-awaittermination-std-concurrent-thread-pool-ml-6637564) | `std/concurrent/thread_pool.ml:549` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.AwaitTerminationFor`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-awaitterminationfor-function-awaitterminationfor-milliseconds-std-concurrent-thread-pool-ml-1960742116) | `std/concurrent/thread_pool.ml:552` | 1 | 1 | 1 | 0 | 0 | 46.51 | 88.19 |
-| [`std.concurrent.thread_pool.ThreadPool.close`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-close-function-close-std-concurrent-thread-pool-ml-1182797580) | `std/concurrent/thread_pool.ml:517` | 16 | 17 | 6 | 6 | 2 | 600.13 | 53.47 |
-| [`std.concurrent.thread_pool.ThreadPool.Dispose`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-dispose-function-dispose-std-concurrent-thread-pool-ml-1118298946) | `std/concurrent/thread_pool.ml:554` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.isShutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-isshutdown-function-isshutdown-std-concurrent-thread-pool-ml-811388460) | `std/concurrent/thread_pool.ml:439` | 6 | 5 | 2 | 1 | 1 | 145.95 | 67.6 |
-| [`std.concurrent.thread_pool.ThreadPool.IsShutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-isshutdown-function-isshutdown-std-concurrent-thread-pool-ml-1713408876) | `std/concurrent/thread_pool.ml:543` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.join`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-join-function-join-std-concurrent-thread-pool-ml-1493137732) | `std/concurrent/thread_pool.ml:487` | 12 | 12 | 5 | 5 | 2 | 402.37 | 57.55 |
-| [`std.concurrent.thread_pool.ThreadPool.joinFor`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-joinfor-function-joinfor-milliseconds-std-concurrent-thread-pool-ml-663703616) | `std/concurrent/thread_pool.ml:502` | 13 | 14 | 8 | 8 | 2 | 541.78 | 55.48 |
-| [`std.concurrent.thread_pool.ThreadPool.new`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#static_method-static-method-std-concurrent-thread-pool-threadpool-new-static-function-new-workercount-std-concurrent-thread-pool-ml-1759983018) | `std/concurrent/thread_pool.ml:337` | 3 | 1 | 1 | 0 | 0 | 62.91 | 76.86 |
-| [`std.concurrent.thread_pool.ThreadPool.pendingCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-pendingcount-function-pendingcount-std-concurrent-thread-pool-ml-78633876) | `std/concurrent/thread_pool.ml:426` | 6 | 5 | 2 | 1 | 1 | 141.78 | 67.69 |
-| [`std.concurrent.thread_pool.ThreadPool.PendingCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-pendingcount-function-pendingcount-std-concurrent-thread-pool-ml-1884661524) | `std/concurrent/thread_pool.ml:539` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.shutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdown-function-shutdown-std-concurrent-thread-pool-ml-586367372) | `std/concurrent/thread_pool.ml:447` | 12 | 10 | 4 | 3 | 1 | 347.83 | 58.13 |
-| [`std.concurrent.thread_pool.ThreadPool.Shutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdown-function-shutdown-std-concurrent-thread-pool-ml-648357004) | `std/concurrent/thread_pool.ml:545` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.ShutdownNow`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdownnow-function-shutdownnow-std-concurrent-thread-pool-ml-1083023640) | `std/concurrent/thread_pool.ml:547` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPool.stop`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-stop-function-stop-std-concurrent-thread-pool-ml-1402724008) | `std/concurrent/thread_pool.ml:461` | 24 | 22 | 6 | 6 | 2 | 856.15 | 48.55 |
-| [`std.concurrent.thread_pool.ThreadPool.submit`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-submit-function-submit-callback-data-std-concurrent-thread-pool-ml-704351741) | `std/concurrent/thread_pool.ml:393` | 31 | 26 | 8 | 7 | 1 | 1013.76 | 45.34 |
-| [`std.concurrent.thread_pool.ThreadPool.Submit`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-submit-function-submit-callback-data-std-concurrent-thread-pool-ml-1887013117) | `std/concurrent/thread_pool.ml:537` | 1 | 1 | 1 | 0 | 0 | 64.53 | 87.19 |
-| [`std.concurrent.thread_pool.ThreadPool.withQueueCapacity`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#static_method-static-method-std-concurrent-thread-pool-threadpool-withqueuecapacity-static-function-withqueuecapacity-workercount-queuecapacity-std-concurrent-thread-pool-ml-10704545) | `std/concurrent/thread_pool.ml:344` | 43 | 23 | 9 | 11 | 3 | 1381.86 | 41.17 |
-| [`std.concurrent.thread_pool.ThreadPool.workerCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-workercount-function-workercount-std-concurrent-thread-pool-ml-724788614) | `std/concurrent/thread_pool.ml:434` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
-| [`std.concurrent.thread_pool.ThreadPool.WorkerCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-workercount-function-workercount-std-concurrent-thread-pool-ml-609593798) | `std/concurrent/thread_pool.ml:541` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.cancel`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-cancel-function-cancel-std-concurrent-thread-pool-ml-1078125767) | `std/concurrent/thread_pool.ml:144` | 13 | 11 | 4 | 3 | 1 | 337.6 | 57.46 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.Cancel`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-cancel-function-cancel-std-concurrent-thread-pool-ml-1381498503) | `std/concurrent/thread_pool.ml:221` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.close`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-close-function-close-std-concurrent-thread-pool-ml-957207643) | `std/concurrent/thread_pool.ml:199` | 17 | 15 | 4 | 3 | 1 | 584.2 | 53.25 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.Dispose`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-dispose-function-dispose-std-concurrent-thread-pool-ml-689250869) | `std/concurrent/thread_pool.ml:236` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.getResult`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getresult-function-getresult-std-concurrent-thread-pool-ml-1087002137) | `std/concurrent/thread_pool.ml:180` | 6 | 5 | 2 | 1 | 1 | 134.89 | 67.84 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.GetResult`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getresult-function-getresult-std-concurrent-thread-pool-ml-1209365721) | `std/concurrent/thread_pool.ml:230` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.getStatus`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getstatus-function-getstatus-std-concurrent-thread-pool-ml-223169015) | `std/concurrent/thread_pool.ml:172` | 6 | 5 | 2 | 1 | 1 | 141.78 | 67.69 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.GetStatus`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getstatus-function-getstatus-std-concurrent-thread-pool-ml-1285725111) | `std/concurrent/thread_pool.ml:228` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.isCancelled`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-iscancelled-function-iscancelled-std-concurrent-thread-pool-ml-502201925) | `std/concurrent/thread_pool.ml:194` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.IsCancelled`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-iscancelled-function-iscancelled-std-concurrent-thread-pool-ml-1595104197) | `std/concurrent/thread_pool.ml:234` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.isDone`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-isdone-function-isdone-std-concurrent-thread-pool-ml-1101974527) | `std/concurrent/thread_pool.ml:188` | 4 | 2 | 1 | 0 | 0 | 100 | 72.73 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.IsDone`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-isdone-function-isdone-std-concurrent-thread-pool-ml-666330559) | `std/concurrent/thread_pool.ml:232` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.new`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#static_method-static-method-std-concurrent-thread-pool-threadpooljob-new-static-function-new-callback-data-std-concurrent-thread-pool-ml-1751013359) | `std/concurrent/thread_pool.ml:55` | 14 | 3 | 1 | 0 | 0 | 233.83 | 58.28 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.wait`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-wait-function-wait-std-concurrent-thread-pool-ml-60910587) | `std/concurrent/thread_pool.ml:159` | 4 | 3 | 2 | 1 | 1 | 85.11 | 73.08 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.Wait`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-wait-function-wait-std-concurrent-thread-pool-ml-1518778939) | `std/concurrent/thread_pool.ml:223` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.waitFor`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-waitfor-function-waitfor-milliseconds-std-concurrent-thread-pool-ml-378084097) | `std/concurrent/thread_pool.ml:166` | 4 | 3 | 2 | 1 | 1 | 95.18 | 72.74 |
-| [`std.concurrent.thread_pool.ThreadPoolJob.WaitFor`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-waitfor-function-waitfor-milliseconds-std-concurrent-thread-pool-ml-1383667777) | `std/concurrent/thread_pool.ml:226` | 1 | 1 | 1 | 0 | 0 | 46.51 | 88.19 |
+| [`std.concurrent.task.whenAnyFor`](File-std-concurrent-task-ml-139288457.md#function-function-std-concurrent-task-whenanyfor-function-whenanyfor-futures-milliseconds-std-concurrent-task-ml-1029684509) | `std/concurrent/task.ml:158` | 35 | 36 | 19 | 22 | 2 | 1861.67 | 40.87 |
+| [`std.concurrent.thread_pool.ThreadPool.AwaitTermination`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-awaittermination-function-awaittermination-std-concurrent-thread-pool-ml-6637564) | `std/concurrent/thread_pool.ml:629` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.AwaitTerminationFor`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-awaitterminationfor-function-awaitterminationfor-milliseconds-std-concurrent-thread-pool-ml-1960742116) | `std/concurrent/thread_pool.ml:632` | 1 | 1 | 1 | 0 | 0 | 46.51 | 88.19 |
+| [`std.concurrent.thread_pool.ThreadPool.close`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-close-function-close-std-concurrent-thread-pool-ml-1182797580) | `std/concurrent/thread_pool.ml:597` | 16 | 17 | 6 | 6 | 2 | 600.13 | 53.47 |
+| [`std.concurrent.thread_pool.ThreadPool.Dispose`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-dispose-function-dispose-std-concurrent-thread-pool-ml-1118298946) | `std/concurrent/thread_pool.ml:634` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.isShutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-isshutdown-function-isshutdown-std-concurrent-thread-pool-ml-811388460) | `std/concurrent/thread_pool.ml:519` | 6 | 5 | 2 | 1 | 1 | 145.95 | 67.6 |
+| [`std.concurrent.thread_pool.ThreadPool.IsShutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-isshutdown-function-isshutdown-std-concurrent-thread-pool-ml-1713408876) | `std/concurrent/thread_pool.ml:623` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.join`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-join-function-join-std-concurrent-thread-pool-ml-1493137732) | `std/concurrent/thread_pool.ml:567` | 12 | 12 | 5 | 5 | 2 | 402.37 | 57.55 |
+| [`std.concurrent.thread_pool.ThreadPool.joinFor`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-joinfor-function-joinfor-milliseconds-std-concurrent-thread-pool-ml-663703616) | `std/concurrent/thread_pool.ml:582` | 13 | 14 | 8 | 8 | 2 | 541.78 | 55.48 |
+| [`std.concurrent.thread_pool.ThreadPool.new`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#static_method-static-method-std-concurrent-thread-pool-threadpool-new-static-function-new-workercount-std-concurrent-thread-pool-ml-1759983018) | `std/concurrent/thread_pool.ml:417` | 3 | 1 | 1 | 0 | 0 | 62.91 | 76.86 |
+| [`std.concurrent.thread_pool.ThreadPool.pendingCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-pendingcount-function-pendingcount-std-concurrent-thread-pool-ml-78633876) | `std/concurrent/thread_pool.ml:506` | 6 | 5 | 2 | 1 | 1 | 141.78 | 67.69 |
+| [`std.concurrent.thread_pool.ThreadPool.PendingCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-pendingcount-function-pendingcount-std-concurrent-thread-pool-ml-1884661524) | `std/concurrent/thread_pool.ml:619` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.shutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdown-function-shutdown-std-concurrent-thread-pool-ml-586367372) | `std/concurrent/thread_pool.ml:527` | 12 | 10 | 4 | 3 | 1 | 347.83 | 58.13 |
+| [`std.concurrent.thread_pool.ThreadPool.Shutdown`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdown-function-shutdown-std-concurrent-thread-pool-ml-648357004) | `std/concurrent/thread_pool.ml:625` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.ShutdownNow`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-shutdownnow-function-shutdownnow-std-concurrent-thread-pool-ml-1083023640) | `std/concurrent/thread_pool.ml:627` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPool.stop`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-stop-function-stop-std-concurrent-thread-pool-ml-1402724008) | `std/concurrent/thread_pool.ml:541` | 24 | 22 | 6 | 6 | 2 | 856.15 | 48.55 |
+| [`std.concurrent.thread_pool.ThreadPool.submit`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-submit-function-submit-callback-data-std-concurrent-thread-pool-ml-704351741) | `std/concurrent/thread_pool.ml:473` | 31 | 26 | 8 | 7 | 1 | 1013.76 | 45.34 |
+| [`std.concurrent.thread_pool.ThreadPool.Submit`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-submit-function-submit-callback-data-std-concurrent-thread-pool-ml-1887013117) | `std/concurrent/thread_pool.ml:617` | 1 | 1 | 1 | 0 | 0 | 64.53 | 87.19 |
+| [`std.concurrent.thread_pool.ThreadPool.withQueueCapacity`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#static_method-static-method-std-concurrent-thread-pool-threadpool-withqueuecapacity-static-function-withqueuecapacity-workercount-queuecapacity-std-concurrent-thread-pool-ml-10704545) | `std/concurrent/thread_pool.ml:424` | 43 | 23 | 9 | 11 | 3 | 1381.86 | 41.17 |
+| [`std.concurrent.thread_pool.ThreadPool.workerCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-workercount-function-workercount-std-concurrent-thread-pool-ml-724788614) | `std/concurrent/thread_pool.ml:514` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
+| [`std.concurrent.thread_pool.ThreadPool.WorkerCount`](Type-std-concurrent-thread-pool-threadpool-1892282200.md#method-method-std-concurrent-thread-pool-threadpool-workercount-function-workercount-std-concurrent-thread-pool-ml-609593798) | `std/concurrent/thread_pool.ml:621` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.cancel`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-cancel-function-cancel-std-concurrent-thread-pool-ml-1078125767) | `std/concurrent/thread_pool.ml:226` | 13 | 11 | 4 | 3 | 1 | 337.6 | 57.46 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.Cancel`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-cancel-function-cancel-std-concurrent-thread-pool-ml-1381498503) | `std/concurrent/thread_pool.ml:301` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.close`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-close-function-close-std-concurrent-thread-pool-ml-957207643) | `std/concurrent/thread_pool.ml:281` | 18 | 15 | 4 | 3 | 1 | 595 | 52.65 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.Dispose`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-dispose-function-dispose-std-concurrent-thread-pool-ml-689250869) | `std/concurrent/thread_pool.ml:316` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.getResult`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getresult-function-getresult-std-concurrent-thread-pool-ml-1087002137) | `std/concurrent/thread_pool.ml:262` | 6 | 5 | 2 | 1 | 1 | 134.89 | 67.84 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.GetResult`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getresult-function-getresult-std-concurrent-thread-pool-ml-1209365721) | `std/concurrent/thread_pool.ml:310` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.getStatus`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getstatus-function-getstatus-std-concurrent-thread-pool-ml-223169015) | `std/concurrent/thread_pool.ml:254` | 6 | 5 | 2 | 1 | 1 | 141.78 | 67.69 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.GetStatus`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-getstatus-function-getstatus-std-concurrent-thread-pool-ml-1285725111) | `std/concurrent/thread_pool.ml:308` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.isCancelled`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-iscancelled-function-iscancelled-std-concurrent-thread-pool-ml-502201925) | `std/concurrent/thread_pool.ml:276` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.IsCancelled`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-iscancelled-function-iscancelled-std-concurrent-thread-pool-ml-1595104197) | `std/concurrent/thread_pool.ml:314` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.isDone`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-isdone-function-isdone-std-concurrent-thread-pool-ml-1101974527) | `std/concurrent/thread_pool.ml:270` | 4 | 2 | 1 | 0 | 0 | 100 | 72.73 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.IsDone`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-isdone-function-isdone-std-concurrent-thread-pool-ml-666330559) | `std/concurrent/thread_pool.ml:312` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.new`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#static_method-static-method-std-concurrent-thread-pool-threadpooljob-new-static-function-new-callback-data-std-concurrent-thread-pool-ml-1751013359) | `std/concurrent/thread_pool.ml:88` | 14 | 3 | 1 | 0 | 0 | 222.97 | 58.42 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.wait`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-wait-function-wait-std-concurrent-thread-pool-ml-60910587) | `std/concurrent/thread_pool.ml:241` | 4 | 3 | 2 | 1 | 1 | 85.11 | 73.08 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.Wait`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-wait-function-wait-std-concurrent-thread-pool-ml-1518778939) | `std/concurrent/thread_pool.ml:303` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.waitFor`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-waitfor-function-waitfor-milliseconds-std-concurrent-thread-pool-ml-378084097) | `std/concurrent/thread_pool.ml:248` | 4 | 3 | 2 | 1 | 1 | 95.18 | 72.74 |
+| [`std.concurrent.thread_pool.ThreadPoolJob.WaitFor`](Type-std-concurrent-thread-pool-threadpooljob-859238811.md#method-method-std-concurrent-thread-pool-threadpooljob-waitfor-function-waitfor-milliseconds-std-concurrent-thread-pool-ml-1383667777) | `std/concurrent/thread_pool.ml:306` | 1 | 1 | 1 | 0 | 0 | 46.51 | 88.19 |
 | [`std.console.disableQuickEdit`](File-std-console-ml-1875579671.md#function-function-std-console-disablequickedit-function-disablequickedit-std-console-ml-1305818672) | `std/console.ml:129` | 10 | 11 | 6 | 5 | 1 | 442.8 | 58.85 |
 | [`std.console.isInteractive`](File-std-console-ml-1875579671.md#function-function-std-console-isinteractive-function-isinteractive-std-console-ml-470243024) | `std/console.ml:117` | 6 | 5 | 3 | 2 | 1 | 185.47 | 66.74 |
 | [`std.console.readPassword`](File-std-console-ml-1875579671.md#function-function-std-console-readpassword-function-readpassword-prompt-std-console-ml-1668045086) | `std/console.ml:211` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
@@ -347,41 +393,77 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.cpu.activeFeatures`](File-std-cpu-ml-1561418518.md#function-function-std-cpu-activefeatures-function-activefeatures-std-cpu-ml-774821314) | `std/cpu.ml:46` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
 | [`std.cpu.features`](File-std-cpu-ml-1561418518.md#function-function-std-cpu-features-function-features-std-cpu-ml-440708594) | `std/cpu.ml:41` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
 | [`std.cpu.setDispatchMaskForTesting`](File-std-cpu-ml-1561418518.md#function-function-std-cpu-setdispatchmaskfortesting-function-setdispatchmaskfortesting-mask-std-cpu-ml-816780596) | `std/cpu.ml:52` | 3 | 1 | 1 | 0 | 0 | 36 | 78.56 |
+| [`std.crypto.aes_ctr.open`](File-std-crypto-aes-ctr-ml-141421861.md#function-function-std-crypto-aes-ctr-open-function-open-key-counter-ciphertext-std-crypto-aes-ctr-ml-163321008) | `std/crypto/aes_ctr.ml:305` | 12 | 11 | 6 | 6 | 2 | 480.74 | 56.87 |
+| [`std.crypto.aes_ctr.seal`](File-std-crypto-aes-ctr-ml-141421861.md#function-function-std-crypto-aes-ctr-seal-function-seal-key-counter-plaintext-std-crypto-aes-ctr-ml-466513663) | `std/crypto/aes_ctr.ml:288` | 12 | 11 | 6 | 6 | 2 | 480.74 | 56.87 |
 | [`std.crypto.aes_gcm.decrypt`](File-std-crypto-aes-gcm-ml-264581731.md#function-function-std-crypto-aes-gcm-decrypt-function-decrypt-key-nonce-ciphertext-tag-aad-std-crypto-aes-gcm-ml-485061609) | `std/crypto/aes_gcm.ml:111` | 4 | 3 | 3 | 2 | 1 | 248.8 | 69.69 |
 | [`std.crypto.aes_gcm.encrypt`](File-std-crypto-aes-gcm-ml-264581731.md#function-function-std-crypto-aes-gcm-encrypt-function-encrypt-key-nonce-plaintext-aad-taglength-std-crypto-aes-gcm-ml-125820132) | `std/crypto/aes_gcm.ml:98` | 6 | 5 | 2 | 1 | 1 | 329.03 | 65.13 |
 | [`std.crypto.aes_gcm.open`](File-std-crypto-aes-gcm-ml-264581731.md#function-function-std-crypto-aes-gcm-open-function-open-key-nonce-sealed-aad-taglength-std-crypto-aes-gcm-ml-1220352403) | `std/crypto/aes_gcm.ml:81` | 10 | 6 | 5 | 4 | 1 | 468.05 | 58.82 |
 | [`std.crypto.aes_gcm.seal`](File-std-crypto-aes-gcm-ml-264581731.md#function-function-std-crypto-aes-gcm-seal-function-seal-key-nonce-plaintext-aad-taglength-std-crypto-aes-gcm-ml-1614549846) | `std/crypto/aes_gcm.ml:63` | 11 | 8 | 5 | 4 | 1 | 531.36 | 57.53 |
-| [`std.crypto.constantTimeEquals`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-constanttimeequals-function-constanttimeequals-a-b-std-crypto-ml-1925949949) | `std/crypto.ml:152` | 4 | 3 | 3 | 2 | 1 | 143.06 | 71.37 |
-| [`std.crypto.ecdsa_p256.verify`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-verify-function-verify-publickey-message-signature-std-crypto-ecdsa-p256-ml-1397114268) | `std/crypto/ecdsa_p256.ml:41` | 10 | 12 | 7 | 6 | 1 | 495.6 | 58.37 |
-| [`std.crypto.hkdfSha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hkdfsha256-function-hkdfsha256-inputkeymaterial-salt-info-length-std-crypto-ml-1740727018) | `std/crypto.ml:98` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
-| [`std.crypto.hkdfSha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hkdfsha384-function-hkdfsha384-inputkeymaterial-salt-info-length-std-crypto-ml-1751700406) | `std/crypto.ml:107` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
-| [`std.crypto.hmacSha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hmacsha256-function-hmacsha256-key-input-std-crypto-ml-689688099) | `std/crypto.ml:60` | 6 | 6 | 4 | 3 | 1 | 302.86 | 65.11 |
-| [`std.crypto.hmacSha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hmacsha384-function-hmacsha384-key-input-std-crypto-ml-1206696471) | `std/crypto.ml:70` | 6 | 6 | 4 | 3 | 1 | 302.86 | 65.11 |
-| [`std.crypto.pbkdf2Sha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-pbkdf2sha256-function-pbkdf2sha256-password-salt-iterations-length-std-crypto-ml-1283186663) | `std/crypto.ml:127` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
-| [`std.crypto.pbkdf2Sha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-pbkdf2sha384-function-pbkdf2sha384-password-salt-iterations-length-std-crypto-ml-2002863367) | `std/crypto.ml:136` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
-| [`std.crypto.secureRandom`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-securerandom-function-securerandom-length-std-crypto-ml-287450256) | `std/crypto.ml:142` | 6 | 6 | 5 | 4 | 1 | 269.21 | 65.34 |
-| [`std.crypto.secureZero`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-securezero-function-securezero-buffer-std-crypto-ml-1706379390) | `std/crypto.ml:159` | 5 | 5 | 3 | 2 | 1 | 186.91 | 68.44 |
-| [`std.crypto.sha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-sha256-function-sha256-input-std-crypto-ml-2117608982) | `std/crypto.ml:41` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
-| [`std.crypto.sha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-sha384-function-sha384-input-std-crypto-ml-534054486) | `std/crypto.ml:50` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
-| [`std.crypto.x25519`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-x25519-function-x25519-privatekey-peerpublickey-std-crypto-ml-1569573420) | `std/crypto.ml:177` | 14 | 14 | 7 | 6 | 1 | 590.19 | 54.65 |
-| [`std.crypto.x25519PublicKey`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-x25519publickey-function-x25519publickey-privatekey-std-crypto-ml-664480438) | `std/crypto.ml:167` | 6 | 6 | 4 | 3 | 1 | 271.03 | 65.45 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.clear`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-clear-function-clear-std-ds-concurrent-hashmap-ml-1301294917) | `std/ds/concurrent_hashmap.ml:333` | 14 | 12 | 3 | 2 | 1 | 399.54 | 56.38 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.close`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-close-function-close-std-ds-concurrent-hashmap-ml-869858615) | `std/ds/concurrent_hashmap.ml:412` | 13 | 12 | 3 | 2 | 1 | 374.97 | 57.27 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.count`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-count-function-count-std-ds-concurrent-hashmap-ml-2095071105) | `std/ds/concurrent_hashmap.ml:150` | 7 | 7 | 3 | 2 | 1 | 191.16 | 65.19 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.delete`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-delete-function-delete-key-std-ds-concurrent-hashmap-ml-886823762) | `std/ds/concurrent_hashmap.ml:328` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.entriesArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-entriesarray-function-entriesarray-std-ds-concurrent-hashmap-ml-1527597983) | `std/ds/concurrent_hashmap.ml:391` | 19 | 15 | 5 | 5 | 2 | 574.48 | 52.11 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.get`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-get-function-get-key-std-ds-concurrent-hashmap-ml-113965598) | `std/ds/concurrent_hashmap.ml:228` | 15 | 12 | 5 | 4 | 1 | 465 | 54.99 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.getOr`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-getor-function-getor-key-fallback-std-ds-concurrent-hashmap-ml-1939592210) | `std/ds/concurrent_hashmap.ml:247` | 15 | 12 | 5 | 4 | 1 | 494.35 | 54.81 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.has`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-has-function-has-key-std-ds-concurrent-hashmap-ml-169138350) | `std/ds/concurrent_hashmap.ml:216` | 9 | 7 | 4 | 3 | 1 | 331.71 | 61 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.increment`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-increment-function-increment-key-delta-std-ds-concurrent-hashmap-ml-1786891598) | `std/ds/concurrent_hashmap.ml:266` | 37 | 32 | 11 | 14 | 2 | 1573.32 | 41.93 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.isClosed`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-isclosed-function-isclosed-std-ds-concurrent-hashmap-ml-1082109163) | `std/ds/concurrent_hashmap.ml:169` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.isEmpty`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-isempty-function-isempty-std-ds-concurrent-hashmap-ml-1917850989) | `std/ds/concurrent_hashmap.ml:164` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.keysArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-keysarray-function-keysarray-std-ds-concurrent-hashmap-ml-664401893) | `std/ds/concurrent_hashmap.ml:349` | 19 | 15 | 5 | 5 | 2 | 510 | 52.47 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.len`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-len-function-len-std-ds-concurrent-hashmap-ml-1950357417) | `std/ds/concurrent_hashmap.ml:159` | 3 | 1 | 1 | 0 | 0 | 38.04 | 78.39 |
+| [`std.crypto.chacha20poly1305.open`](File-std-crypto-chacha20poly1305-ml-677389779.md#function-function-std-crypto-chacha20poly1305-open-function-open-key-nonce-aad-ciphertext-std-crypto-chacha20poly1305-ml-1505326203) | `std/crypto/chacha20poly1305.ml:346` | 21 | 22 | 7 | 6 | 1 | 1286.97 | 48.44 |
+| [`std.crypto.chacha20poly1305.seal`](File-std-crypto-chacha20poly1305-ml-677389779.md#function-function-std-crypto-chacha20poly1305-seal-function-seal-key-nonce-aad-plaintext-std-crypto-chacha20poly1305-ml-714669808) | `std/crypto/chacha20poly1305.ml:325` | 13 | 14 | 4 | 3 | 1 | 813.94 | 54.78 |
+| [`std.crypto.constantTimeEquals`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-constanttimeequals-function-constanttimeequals-a-b-std-crypto-ml-1925949949) | `std/crypto.ml:194` | 4 | 3 | 3 | 2 | 1 | 143.06 | 71.37 |
+| [`std.crypto.ecdsa_p256.generateKeyPair`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-generatekeypair-function-generatekeypair-std-crypto-ecdsa-p256-ml-1537756245) | `std/crypto/ecdsa_p256.ml:71` | 10 | 7 | 2 | 1 | 1 | 273.99 | 60.85 |
+| [`std.crypto.ecdsa_p256.sign`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-sign-function-sign-privatekey-publickey-message-std-crypto-ecdsa-p256-ml-978232432) | `std/crypto/ecdsa_p256.ml:112` | 8 | 8 | 3 | 2 | 1 | 304.31 | 62.51 |
+| [`std.crypto.ecdsa_p256.signDigest`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-signdigest-function-signdigest-privatekey-publickey-digest-std-crypto-ecdsa-p256-ml-844750761) | `std/crypto/ecdsa_p256.ml:92` | 11 | 11 | 6 | 5 | 1 | 528.32 | 57.41 |
+| [`std.crypto.ecdsa_p256.supportedSigning`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-supportedsigning-function-supportedsigning-std-crypto-ecdsa-p256-ml-1412518925) | `std/crypto/ecdsa_p256.ml:62` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`std.crypto.ecdsa_p256.verify`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-verify-function-verify-publickey-message-signature-std-crypto-ecdsa-p256-ml-1397114268) | `std/crypto/ecdsa_p256.ml:138` | 10 | 12 | 7 | 6 | 1 | 495.6 | 58.37 |
+| [`std.crypto.ecdsa_p256.verifyDigest`](File-std-crypto-ecdsa-p256-ml-1815373426.md#function-function-std-crypto-ecdsa-p256-verifydigest-function-verifydigest-publickey-digest-signature-std-crypto-ecdsa-p256-ml-2141623655) | `std/crypto/ecdsa_p256.ml:125` | 6 | 7 | 7 | 6 | 1 | 357.36 | 64.21 |
+| [`std.crypto.ed25519.keyPair`](File-std-crypto-ed25519-ml-2142286831.md#function-function-std-crypto-ed25519-keypair-function-keypair-std-crypto-ed25519-ml-701694129) | `std/crypto/ed25519.ml:142` | 10 | 8 | 3 | 2 | 1 | 254.19 | 60.94 |
+| [`std.crypto.ed25519.publicKeyFromSeed`](File-std-crypto-ed25519-ml-2142286831.md#function-function-std-crypto-ed25519-publickeyfromseed-function-publickeyfromseed-seed-std-crypto-ed25519-ml-1802960778) | `std/crypto/ed25519.ml:159` | 6 | 6 | 4 | 3 | 1 | 244.27 | 65.77 |
+| [`std.crypto.ed25519.sign`](File-std-crypto-ed25519-ml-2142286831.md#function-function-std-crypto-ed25519-sign-function-sign-privatekey-message-std-crypto-ed25519-ml-1932174512) | `std/crypto/ed25519.ml:192` | 11 | 11 | 6 | 5 | 1 | 456.65 | 57.85 |
+| [`std.crypto.ed25519.supported`](File-std-crypto-ed25519-ml-2142286831.md#function-function-std-crypto-ed25519-supported-function-supported-std-crypto-ed25519-ml-835023263) | `std/crypto/ed25519.ml:114` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`std.crypto.ed25519.verify`](File-std-crypto-ed25519-ml-2142286831.md#function-function-std-crypto-ed25519-verify-function-verify-publickey-message-signature-std-crypto-ed25519-ml-465689330) | `std/crypto/ed25519.ml:128` | 6 | 7 | 6 | 5 | 1 | 325.7 | 64.62 |
+| [`std.crypto.hkdfSha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hkdfsha256-function-hkdfsha256-inputkeymaterial-salt-info-length-std-crypto-ml-1740727018) | `std/crypto.ml:131` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
+| [`std.crypto.hkdfSha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hkdfsha384-function-hkdfsha384-inputkeymaterial-salt-info-length-std-crypto-ml-1751700406) | `std/crypto.ml:140` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
+| [`std.crypto.hkdfSha512`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hkdfsha512-function-hkdfsha512-inputkeymaterial-salt-info-length-std-crypto-ml-19725810) | `std/crypto.ml:149` | 3 | 1 | 1 | 0 | 0 | 106.61 | 75.26 |
+| [`std.crypto.hmacSha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hmacsha256-function-hmacsha256-key-input-std-crypto-ml-689688099) | `std/crypto.ml:83` | 6 | 6 | 4 | 3 | 1 | 302.86 | 65.11 |
+| [`std.crypto.hmacSha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hmacsha384-function-hmacsha384-key-input-std-crypto-ml-1206696471) | `std/crypto.ml:93` | 6 | 6 | 4 | 3 | 1 | 302.86 | 65.11 |
+| [`std.crypto.hmacSha512`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-hmacsha512-function-hmacsha512-key-input-std-crypto-ml-857924283) | `std/crypto.ml:103` | 6 | 6 | 4 | 3 | 1 | 302.86 | 65.11 |
+| [`std.crypto.pbkdf2Sha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-pbkdf2sha256-function-pbkdf2sha256-password-salt-iterations-length-std-crypto-ml-1283186663) | `std/crypto.ml:169` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
+| [`std.crypto.pbkdf2Sha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-pbkdf2sha384-function-pbkdf2sha384-password-salt-iterations-length-std-crypto-ml-2002863367) | `std/crypto.ml:178` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
+| [`std.crypto.rsa.generateKeyPair`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-generatekeypair-function-generatekeypair-bits-2048-std-crypto-rsa-ml-1075229944) | `std/crypto/rsa.ml:330` | 35 | 28 | 11 | 18 | 4 | 1673.64 | 42.27 |
+| [`std.crypto.rsa.signPkcs1`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-signpkcs1-function-signpkcs1-modulus-exponent-d-message-hashname-sha256-std-crypto-rsa-ml-1996604155) | `std/crypto/rsa.ml:477` | 9 | 10 | 4 | 3 | 1 | 448.95 | 60.08 |
+| [`std.crypto.rsa.signPkcs1Digest`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-signpkcs1digest-function-signpkcs1digest-modulus-exponent-d-digest-hashname-sha256-std-crypto-rsa-ml-830621546) | `std/crypto/rsa.ml:406` | 21 | 19 | 8 | 7 | 1 | 1254.39 | 48.39 |
+| [`std.crypto.rsa.signPss`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-signpss-function-signpss-modulus-exponent-d-message-hashname-sha256-saltlength-32-std-crypto-rsa-ml-1376244413) | `std/crypto/rsa.ml:494` | 9 | 10 | 4 | 3 | 1 | 487.28 | 59.83 |
+| [`std.crypto.rsa.signPssDigest`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-signpssdigest-function-signpssdigest-modulus-exponent-d-digest-hashname-sha256-saltlength-32-std-crypto-rsa-ml-1592453306) | `std/crypto/rsa.ml:435` | 35 | 35 | 13 | 12 | 1 | 2371.37 | 40.94 |
+| [`std.crypto.rsa.supported`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-supported-function-supported-std-crypto-rsa-ml-1345644307) | `std/crypto/rsa.ml:64` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`std.crypto.rsa.verifyPkcs1`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-verifypkcs1-function-verifypkcs1-modulus-exponent-message-signature-hashname-sha256-std-crypto-rsa-ml-1784801003) | `std/crypto/rsa.ml:126` | 9 | 10 | 4 | 3 | 1 | 448.95 | 60.08 |
+| [`std.crypto.rsa.verifyPkcs1Digest`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-verifypkcs1digest-function-verifypkcs1digest-modulus-exponent-digest-signature-hashname-sha256-std-crypto-rsa-ml-1089600604) | `std/crypto/rsa.ml:115` | 4 | 3 | 2 | 1 | 1 | 227.43 | 70.1 |
+| [`std.crypto.rsa.verifyPss`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-verifypss-function-verifypss-modulus-exponent-message-signature-hashname-sha256-saltlength-32-std-crypto-rsa-ml-2141169861) | `std/crypto/rsa.ml:160` | 9 | 10 | 4 | 3 | 1 | 487.28 | 59.83 |
+| [`std.crypto.rsa.verifyPssDigest`](File-std-crypto-rsa-ml-163118302.md#function-function-std-crypto-rsa-verifypssdigest-function-verifypssdigest-modulus-exponent-digest-signature-hashname-sha256-saltlength-32-std-crypto-rsa-ml-1521329644) | `std/crypto/rsa.ml:143` | 5 | 5 | 4 | 3 | 1 | 358.2 | 66.33 |
+| [`std.crypto.secureRandom`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-securerandom-function-securerandom-length-std-crypto-ml-287450256) | `std/crypto.ml:184` | 6 | 6 | 5 | 4 | 1 | 269.21 | 65.34 |
+| [`std.crypto.secureZero`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-securezero-function-securezero-buffer-std-crypto-ml-1706379390) | `std/crypto.ml:201` | 5 | 5 | 3 | 2 | 1 | 185.84 | 68.46 |
+| [`std.crypto.sha256`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-sha256-function-sha256-input-std-crypto-ml-2117608982) | `std/crypto.ml:55` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
+| [`std.crypto.sha384`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-sha384-function-sha384-input-std-crypto-ml-534054486) | `std/crypto.ml:64` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
+| [`std.crypto.sha512`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-sha512-function-sha512-input-std-crypto-ml-2039205918) | `std/crypto.ml:73` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
+| [`std.crypto.x25519`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-x25519-function-x25519-privatekey-peerpublickey-std-crypto-ml-1569573420) | `std/crypto.ml:219` | 14 | 14 | 7 | 6 | 1 | 590.19 | 54.65 |
+| [`std.crypto.x25519PublicKey`](File-std-crypto-ml-1263151193.md#function-function-std-crypto-x25519publickey-function-x25519publickey-privatekey-std-crypto-ml-664480438) | `std/crypto.ml:209` | 6 | 6 | 4 | 3 | 1 | 271.03 | 65.45 |
+| [`std.crypto.x509.inspect`](File-std-crypto-x509-ml-1892319682.md#function-function-std-crypto-x509-inspect-function-inspect-der-std-crypto-x509-ml-269079556) | `std/crypto/x509.ml:258` | 8 | 7 | 2 | 1 | 1 | 276.9 | 62.93 |
+| [`std.crypto.x509.RsaIdentity.certificateDer`](Type-std-crypto-x509-rsaidentity-1441921667.md#method-method-std-crypto-x509-rsaidentity-certificateder-synchronized-function-certificateder-std-crypto-x509-ml-1988677520) | `std/crypto/x509.ml:400` | 4 | 3 | 2 | 1 | 1 | 127.44 | 71.86 |
+| [`std.crypto.x509.RsaIdentity.close`](Type-std-crypto-x509-rsaidentity-1441921667.md#method-method-std-crypto-x509-rsaidentity-close-synchronized-function-close-std-crypto-x509-ml-1703397008) | `std/crypto/x509.ml:430` | 9 | 10 | 5 | 4 | 1 | 352.84 | 60.67 |
+| [`std.crypto.x509.RsaIdentity.importPkcs12`](Type-std-crypto-x509-rsaidentity-1441921667.md#static_method-static-method-std-crypto-x509-rsaidentity-importpkcs12-static-function-importpkcs12-pfx-password-std-crypto-x509-ml-1134253396) | `std/crypto/x509.ml:357` | 35 | 32 | 13 | 13 | 2 | 1851.04 | 41.69 |
+| [`std.crypto.x509.RsaIdentity.signPkcs1Sha256`](Type-std-crypto-x509-rsaidentity-1441921667.md#method-method-std-crypto-x509-rsaidentity-signpkcs1sha256-synchronized-function-signpkcs1sha256-message-std-crypto-x509-ml-2143735503) | `std/crypto/x509.ml:409` | 15 | 13 | 6 | 5 | 1 | 889.73 | 52.89 |
+| [`std.crypto.x509.TrustAnchor.close`](Type-std-crypto-x509-trustanchor-692838480.md#method-method-std-crypto-x509-trustanchor-close-synchronized-function-close-std-crypto-x509-ml-1781983857) | `std/crypto/x509.ml:336` | 6 | 6 | 3 | 2 | 1 | 204.33 | 66.44 |
+| [`std.crypto.x509.TrustAnchor.open`](Type-std-crypto-x509-trustanchor-692838480.md#static_method-static-method-std-crypto-x509-trustanchor-open-static-function-open-rootder-std-crypto-x509-ml-503937757) | `std/crypto/x509.ml:279` | 24 | 22 | 5 | 4 | 1 | 1004.61 | 48.2 |
+| [`std.crypto.x509.TrustAnchor.verifies`](Type-std-crypto-x509-trustanchor-692838480.md#method-method-std-crypto-x509-trustanchor-verifies-synchronized-function-verifies-der-std-crypto-x509-ml-1863303266) | `std/crypto/x509.ml:313` | 16 | 15 | 4 | 3 | 1 | 623.68 | 53.62 |
+| [`std.crypto.x509.verifyPkcs1Sha256`](File-std-crypto-x509-ml-1892319682.md#function-function-std-crypto-x509-verifypkcs1sha256-function-verifypkcs1sha256-der-message-signature-std-crypto-x509-ml-345163311) | `std/crypto/x509.ml:448` | 17 | 19 | 7 | 6 | 1 | 930.28 | 51.43 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.clear`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-clear-function-clear-std-ds-concurrent-hashmap-ml-1301294917) | `std/ds/concurrent_hashmap.ml:337` | 14 | 12 | 3 | 2 | 1 | 399.54 | 56.38 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.close`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-close-function-close-std-ds-concurrent-hashmap-ml-869858615) | `std/ds/concurrent_hashmap.ml:416` | 13 | 12 | 3 | 2 | 1 | 374.97 | 57.27 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.count`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-count-function-count-std-ds-concurrent-hashmap-ml-2095071105) | `std/ds/concurrent_hashmap.ml:165` | 7 | 7 | 3 | 2 | 1 | 191.16 | 65.19 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.delete`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-delete-function-delete-key-std-ds-concurrent-hashmap-ml-886823762) | `std/ds/concurrent_hashmap.ml:332` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.entriesArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-entriesarray-function-entriesarray-std-ds-concurrent-hashmap-ml-1527597983) | `std/ds/concurrent_hashmap.ml:395` | 19 | 15 | 5 | 5 | 2 | 574.48 | 52.11 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.get`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-get-function-get-key-std-ds-concurrent-hashmap-ml-113965598) | `std/ds/concurrent_hashmap.ml:237` | 15 | 12 | 5 | 4 | 1 | 465 | 54.99 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.getOr`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-getor-function-getor-key-fallback-std-ds-concurrent-hashmap-ml-1939592210) | `std/ds/concurrent_hashmap.ml:256` | 15 | 12 | 5 | 4 | 1 | 494.35 | 54.81 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.has`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-has-function-has-key-std-ds-concurrent-hashmap-ml-169138350) | `std/ds/concurrent_hashmap.ml:225` | 9 | 7 | 4 | 3 | 1 | 331.71 | 61 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.increment`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-increment-function-increment-key-delta-std-ds-concurrent-hashmap-ml-1786891598) | `std/ds/concurrent_hashmap.ml:275` | 32 | 29 | 10 | 11 | 2 | 1241.16 | 44.16 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.isClosed`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-isclosed-function-isclosed-std-ds-concurrent-hashmap-ml-1082109163) | `std/ds/concurrent_hashmap.ml:184` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.isEmpty`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-isempty-function-isempty-std-ds-concurrent-hashmap-ml-1917850989) | `std/ds/concurrent_hashmap.ml:179` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.keysArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-keysarray-function-keysarray-std-ds-concurrent-hashmap-ml-664401893) | `std/ds/concurrent_hashmap.ml:353` | 19 | 15 | 5 | 5 | 2 | 510 | 52.47 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.len`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-len-function-len-std-ds-concurrent-hashmap-ml-1950357417) | `std/ds/concurrent_hashmap.ml:174` | 3 | 1 | 1 | 0 | 0 | 38.04 | 78.39 |
 | [`std.ds.concurrent_hashmap.ThreadSafeHashMap.new`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#static_method-static-method-std-ds-concurrent-hashmap-threadsafehashmap-new-static-function-new-std-ds-concurrent-hashmap-ml-2047700696) | `std/ds/concurrent_hashmap.ml:110` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.remove`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-remove-function-remove-key-std-ds-concurrent-hashmap-ml-1236541502) | `std/ds/concurrent_hashmap.ml:306` | 19 | 16 | 5 | 4 | 1 | 682.23 | 51.59 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.set`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-set-function-set-key-value-std-ds-concurrent-hashmap-ml-2134634419) | `std/ds/concurrent_hashmap.ml:176` | 37 | 30 | 11 | 11 | 2 | 1619.64 | 41.84 |
-| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.valuesArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-valuesarray-function-valuesarray-std-ds-concurrent-hashmap-ml-1895275761) | `std/ds/concurrent_hashmap.ml:370` | 19 | 15 | 5 | 5 | 2 | 510 | 52.47 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.remove`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-remove-function-remove-key-std-ds-concurrent-hashmap-ml-1236541502) | `std/ds/concurrent_hashmap.ml:310` | 19 | 16 | 5 | 4 | 1 | 682.23 | 51.59 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.set`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-set-function-set-key-value-std-ds-concurrent-hashmap-ml-2134634419) | `std/ds/concurrent_hashmap.ml:191` | 31 | 26 | 9 | 9 | 2 | 1137.78 | 44.86 |
+| [`std.ds.concurrent_hashmap.ThreadSafeHashMap.valuesArray`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#method-method-std-ds-concurrent-hashmap-threadsafehashmap-valuesarray-function-valuesarray-std-ds-concurrent-hashmap-ml-1895275761) | `std/ds/concurrent_hashmap.ml:374` | 19 | 15 | 5 | 5 | 2 | 510 | 52.47 |
 | [`std.ds.concurrent_hashmap.ThreadSafeHashMap.withCapacity`](Type-std-ds-concurrent-hashmap-threadsafehashmap-551487914.md#static_method-static-method-std-ds-concurrent-hashmap-threadsafehashmap-withcapacity-static-function-withcapacity-minimumbuckets-std-ds-concurrent-hashmap-ml-1092752747) | `std/ds/concurrent_hashmap.ml:116` | 8 | 5 | 3 | 2 | 1 | 356.7 | 62.03 |
 | [`std.ds.concurrent_list.ThreadSafeList.add`](Type-std-ds-concurrent-list-threadsafelist-78742376.md#method-method-std-ds-concurrent-list-threadsafelist-add-function-add-value-std-ds-concurrent-list-ml-1193809212) | `std/ds/concurrent_list.ml:123` | 12 | 10 | 3 | 2 | 1 | 352.53 | 58.22 |
 | [`std.ds.concurrent_list.ThreadSafeList.addAll`](Type-std-ds-concurrent-list-threadsafelist-78742376.md#method-method-std-ds-concurrent-list-threadsafelist-addall-function-addall-values-std-ds-concurrent-list-ml-1924274557) | `std/ds/concurrent_list.ml:144` | 14 | 14 | 5 | 4 | 1 | 545 | 55.17 |
@@ -407,17 +489,17 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.ds.concurrent_list.ThreadSafeList.withCapacity`](Type-std-ds-concurrent-list-threadsafelist-78742376.md#static_method-static-method-std-ds-concurrent-list-threadsafelist-withcapacity-static-function-withcapacity-minimumcapacity-std-ds-concurrent-list-ml-2053089166) | `std/ds/concurrent_list.ml:52` | 8 | 5 | 3 | 2 | 1 | 297.25 | 62.58 |
 | [`std.ds.hashmap.HashMap.clear`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-clear-function-clear-std-ds-hashmap-ml-1700032960) | `std/ds/hashmap.ml:190` | 7 | 5 | 1 | 0 | 0 | 212.55 | 65.13 |
 | [`std.ds.hashmap.HashMap.count`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-count-function-count-std-ds-hashmap-ml-806853896) | `std/ds/hashmap.ml:180` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
-| [`std.ds.hashmap.HashMap.delete`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-delete-function-delete-key-std-ds-hashmap-ml-1951284107) | `std/ds/hashmap.ml:328` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.ds.hashmap.HashMap.entriesArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-entriesarray-function-entriesarray-std-ds-hashmap-ml-1475560178) | `std/ds/hashmap.ml:359` | 11 | 7 | 3 | 3 | 2 | 351.75 | 59.05 |
-| [`std.ds.hashmap.HashMap.get`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-get-function-get-key-std-ds-hashmap-ml-1962985435) | `std/ds/hashmap.ml:283` | 11 | 7 | 5 | 4 | 1 | 317.07 | 59.1 |
-| [`std.ds.hashmap.HashMap.getOr`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-getor-function-getor-key-fallback-std-ds-hashmap-ml-923925195) | `std/ds/hashmap.ml:298` | 7 | 4 | 2 | 1 | 1 | 131.69 | 66.45 |
-| [`std.ds.hashmap.HashMap.has`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-has-function-has-key-std-ds-hashmap-ml-1870741851) | `std/ds/hashmap.ml:272` | 8 | 5 | 4 | 3 | 1 | 259.6 | 62.86 |
+| [`std.ds.hashmap.HashMap.delete`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-delete-function-delete-key-std-ds-hashmap-ml-1951284107) | `std/ds/hashmap.ml:330` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.ds.hashmap.HashMap.entriesArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-entriesarray-function-entriesarray-std-ds-hashmap-ml-1475560178) | `std/ds/hashmap.ml:361` | 11 | 7 | 3 | 3 | 2 | 351.75 | 59.05 |
+| [`std.ds.hashmap.HashMap.get`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-get-function-get-key-std-ds-hashmap-ml-1962985435) | `std/ds/hashmap.ml:285` | 11 | 7 | 5 | 4 | 1 | 317.07 | 59.1 |
+| [`std.ds.hashmap.HashMap.getOr`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-getor-function-getor-key-fallback-std-ds-hashmap-ml-923925195) | `std/ds/hashmap.ml:300` | 7 | 4 | 2 | 1 | 1 | 131.69 | 66.45 |
+| [`std.ds.hashmap.HashMap.has`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-has-function-has-key-std-ds-hashmap-ml-1870741851) | `std/ds/hashmap.ml:274` | 8 | 5 | 4 | 3 | 1 | 259.6 | 62.86 |
 | [`std.ds.hashmap.HashMap.isEmpty`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-isempty-function-isempty-std-ds-hashmap-ml-364699036) | `std/ds/hashmap.ml:185` | 3 | 1 | 1 | 0 | 0 | 41.51 | 78.13 |
-| [`std.ds.hashmap.HashMap.keysArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-keysarray-function-keysarray-std-ds-hashmap-ml-1663031904) | `std/ds/hashmap.ml:333` | 11 | 7 | 3 | 3 | 2 | 293.25 | 59.6 |
+| [`std.ds.hashmap.HashMap.keysArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-keysarray-function-keysarray-std-ds-hashmap-ml-1663031904) | `std/ds/hashmap.ml:335` | 11 | 7 | 3 | 3 | 2 | 293.25 | 59.6 |
 | [`std.ds.hashmap.HashMap.new`](Type-std-ds-hashmap-hashmap-1326830721.md#static_method-static-method-std-ds-hashmap-hashmap-new-static-function-new-std-ds-hashmap-ml-111281271) | `std/ds/hashmap.ml:165` | 3 | 1 | 1 | 0 | 0 | 48.43 | 77.66 |
-| [`std.ds.hashmap.HashMap.remove`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-remove-function-remove-key-std-ds-hashmap-ml-1942441951) | `std/ds/hashmap.ml:308` | 16 | 12 | 5 | 4 | 1 | 540.54 | 53.93 |
-| [`std.ds.hashmap.HashMap.set`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-set-function-set-key-value-std-ds-hashmap-ml-1174901958) | `std/ds/hashmap.ml:235` | 30 | 24 | 11 | 11 | 2 | 1320.13 | 44.45 |
-| [`std.ds.hashmap.HashMap.valuesArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-valuesarray-function-valuesarray-std-ds-hashmap-ml-1708150460) | `std/ds/hashmap.ml:346` | 11 | 7 | 3 | 3 | 2 | 293.25 | 59.6 |
+| [`std.ds.hashmap.HashMap.remove`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-remove-function-remove-key-std-ds-hashmap-ml-1942441951) | `std/ds/hashmap.ml:310` | 16 | 12 | 5 | 4 | 1 | 540.54 | 53.93 |
+| [`std.ds.hashmap.HashMap.set`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-set-function-set-key-value-std-ds-hashmap-ml-1174901958) | `std/ds/hashmap.ml:235` | 31 | 25 | 12 | 12 | 2 | 1478.69 | 43.66 |
+| [`std.ds.hashmap.HashMap.valuesArray`](Type-std-ds-hashmap-hashmap-1326830721.md#method-method-std-ds-hashmap-hashmap-valuesarray-function-valuesarray-std-ds-hashmap-ml-1708150460) | `std/ds/hashmap.ml:348` | 11 | 7 | 3 | 3 | 2 | 293.25 | 59.6 |
 | [`std.ds.hashmap.HashMap.withCapacity`](Type-std-ds-hashmap-hashmap-1326830721.md#static_method-static-method-std-ds-hashmap-hashmap-withcapacity-static-function-withcapacity-mincap-std-ds-hashmap-ml-1784250823) | `std/ds/hashmap.ml:171` | 7 | 5 | 1 | 0 | 0 | 221.01 | 65.01 |
 | [`std.ds.list.List.add`](Type-std-ds-list-list-472810057.md#method-method-std-ds-list-list-add-function-add-value-std-ds-list-ml-436826465) | `std/ds/list.ml:141` | 7 | 4 | 2 | 1 | 1 | 206.44 | 65.09 |
 | [`std.ds.list.List.addAll`](Type-std-ds-list-list-472810057.md#method-method-std-ds-list-list-addall-function-addall-values-std-ds-list-ml-274680188) | `std/ds/list.ml:157` | 16 | 11 | 4 | 3 | 1 | 378.92 | 55.14 |
@@ -549,11 +631,38 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.io.file.truncate`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-truncate-function-truncate-file-newsize-std-io-file-ml-718471930) | `std/io/file.ml:667` | 7 | 8 | 7 | 6 | 1 | 456.51 | 62 |
 | [`std.io.file.unlock`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-unlock-function-unlock-file-std-io-file-ml-810506305) | `std/io/file.ml:729` | 9 | 10 | 4 | 3 | 1 | 377.83 | 60.6 |
 | [`std.io.file.writeAt`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-writeat-function-writeat-file-fileoffset-source-sourceoffset-count-std-io-file-ml-307314880) | `std/io/file.ml:604` | 19 | 24 | 11 | 13 | 2 | 1225.79 | 49 |
+| [`std.json.escape`](File-std-json-ml-1048898616.md#function-function-std-json-escape-function-escape-text-std-json-ml-800878101) | `std/json.ml:1266` | 65 | 42 | 19 | 45 | 4 | 1967.92 | 34.83 |
+| [`std.json.get`](File-std-json-ml-1048898616.md#function-function-std-json-get-function-get-value-path-std-json-ml-381339258) | `std/json.ml:1154` | 104 | 73 | 32 | 81 | 5 | 2531.39 | 27.87 |
+| [`std.json.parse`](File-std-json-ml-1048898616.md#function-function-std-json-parse-function-parse-text-std-json-ml-932169975) | `std/json.ml:1087` | 12 | 8 | 3 | 2 | 1 | 370 | 58.07 |
+| [`std.json.stringify`](File-std-json-ml-1048898616.md#function-function-std-json-stringify-function-stringify-value-std-json-ml-1933583421) | `std/json.ml:1120` | 5 | 3 | 1 | 0 | 0 | 141.78 | 69.55 |
+| [`std.json.stringifyPretty`](File-std-json-ml-1048898616.md#function-function-std-json-stringifypretty-function-stringifypretty-value-indent-as-int-void-std-json-ml-174975030) | `std/json.ml:1133` | 12 | 8 | 3 | 3 | 2 | 322.02 | 58.5 |
+| [`std.json.tryParse`](File-std-json-ml-1048898616.md#function-function-std-json-tryparse-function-tryparse-text-std-json-ml-1655809381) | `std/json.ml:1102` | 10 | 6 | 3 | 2 | 1 | 166.8 | 62.22 |
+| [`std.json.typeName`](File-std-json-ml-1048898616.md#function-function-std-json-typename-function-typename-value-std-json-ml-1873812483) | `std/json.ml:1338` | 21 | 11 | 9 | 9 | 2 | 393.5 | 51.78 |
 | [`std.math.abs`](File-std-math-ml-790065500.md#function-function-std-math-abs-function-abs-x-std-math-ml-573377840) | `std/math.ml:64` | 9 | 5 | 3 | 2 | 1 | 134.89 | 63.87 |
 | [`std.math.acos`](File-std-math-ml-790065500.md#function-function-std-math-acos-function-acos-x-std-math-ml-1386598144) | `std/math.ml:626` | 4 | 2 | 1 | 0 | 0 | 195.4 | 70.69 |
 | [`std.math.asin`](File-std-math-ml-790065500.md#function-function-std-math-asin-function-asin-x-std-math-ml-224541764) | `std/math.ml:619` | 4 | 2 | 1 | 0 | 0 | 195.4 | 70.69 |
 | [`std.math.atan`](File-std-math-ml-790065500.md#function-function-std-math-atan-function-atan-x-std-math-ml-2132826072) | `std/math.ml:439` | 17 | 13 | 3 | 2 | 1 | 555 | 53.54 |
 | [`std.math.atan2`](File-std-math-ml-790065500.md#function-function-std-math-atan2-function-atan2-y-x-std-math-ml-1842524175) | `std/math.ml:464` | 19 | 12 | 6 | 6 | 2 | 499.96 | 52.4 |
+| [`std.math.bigint.add`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-add-function-add-left-as-bigint-right-as-bigint-std-math-bigint-ml-1323246010) | `std/math/bigint.ml:376` | 6 | 6 | 3 | 2 | 1 | 450.45 | 64.04 |
+| [`std.math.bigint.bitLength`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-bitlength-function-bitlength-value-as-bigint-std-math-bigint-ml-1658759427) | `std/math/bigint.ml:356` | 3 | 1 | 1 | 0 | 0 | 57.36 | 77.14 |
+| [`std.math.bigint.compare`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-compare-function-compare-left-as-bigint-right-as-bigint-std-math-bigint-ml-1429861098) | `std/math/bigint.ml:363` | 9 | 8 | 4 | 4 | 2 | 267.57 | 61.65 |
+| [`std.math.bigint.divRem`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-divrem-function-divrem-left-as-bigint-right-as-bigint-std-math-bigint-ml-1996949676) | `std/math/bigint.ml:400` | 4 | 2 | 1 | 0 | 0 | 248.8 | 69.96 |
+| [`std.math.bigint.fromDecimal`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-fromdecimal-function-fromdecimal-text-as-string-std-math-bigint-ml-565970637) | `std/math/bigint.ml:222` | 25 | 22 | 10 | 11 | 2 | 1071.12 | 46.95 |
+| [`std.math.bigint.fromInt`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-fromint-function-fromint-value-as-int-std-math-bigint-ml-937367161) | `std/math/bigint.ml:210` | 8 | 8 | 3 | 2 | 1 | 323.85 | 62.32 |
+| [`std.math.bigint.fromSignedBytesLE`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-fromsignedbytesle-function-fromsignedbytesle-input-as-bytes-std-math-bigint-ml-849010690) | `std/math/bigint.ml:302` | 3 | 1 | 1 | 0 | 0 | 144.95 | 74.32 |
+| [`std.math.bigint.fromUnsignedBytesLE`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-fromunsignedbytesle-function-fromunsignedbytesle-input-as-bytes-std-math-bigint-ml-200422588) | `std/math/bigint.ml:296` | 3 | 1 | 1 | 0 | 0 | 57.36 | 77.14 |
+| [`std.math.bigint.gcd`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-gcd-function-gcd-left-as-bigint-right-as-bigint-std-math-bigint-ml-283413028) | `std/math/bigint.ml:424` | 10 | 7 | 2 | 1 | 1 | 266.27 | 60.93 |
+| [`std.math.bigint.mod`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-mod-function-mod-value-as-bigint-modulus-as-bigint-std-math-bigint-ml-1493699165) | `std/math/bigint.ml:416` | 4 | 3 | 3 | 2 | 1 | 235.02 | 69.86 |
+| [`std.math.bigint.modInverse`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-modinverse-function-modinverse-value-as-bigint-modulus-as-bigint-std-math-bigint-ml-140003125) | `std/math/bigint.ml:438` | 16 | 14 | 3 | 2 | 1 | 608.76 | 53.83 |
+| [`std.math.bigint.modPow`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-modpow-function-modpow-value-as-bigint-exponent-as-bigint-modulus-as-bigint-cancelled-void-state-void-std-math-bigint-ml-1451034859) | `std/math/bigint.ml:657` | 3 | 1 | 1 | 0 | 0 | 170.97 | 73.82 |
+| [`std.math.bigint.modPowWithContext`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-modpowwithcontext-function-modpowwithcontext-value-as-bigint-exponent-as-bigint-context-as-modulus-cancelled-void-state-void-std-math-bigint-ml-813750041) | `std/math/bigint.ml:637` | 13 | 18 | 8 | 7 | 1 | 1201.07 | 53.06 |
+| [`std.math.bigint.multiply`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-multiply-function-multiply-left-as-bigint-right-as-bigint-std-math-bigint-ml-1603270864) | `std/math/bigint.ml:393` | 3 | 1 | 1 | 0 | 0 | 143.06 | 74.36 |
+| [`std.math.bigint.multiplyMod`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-multiplymod-function-multiplymod-left-as-bigint-right-as-bigint-context-as-modulus-std-math-bigint-ml-1864476244) | `std/math/bigint.ml:501` | 13 | 14 | 5 | 4 | 1 | 1212.78 | 53.44 |
+| [`std.math.bigint.prepareModulus`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-preparemodulus-function-preparemodulus-modulus-as-bigint-std-math-bigint-ml-1694341737) | `std/math/bigint.ml:479` | 15 | 14 | 6 | 5 | 1 | 911.65 | 52.81 |
+| [`std.math.bigint.subtract`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-subtract-function-subtract-left-as-bigint-right-as-bigint-std-math-bigint-ml-575780432) | `std/math/bigint.ml:386` | 3 | 1 | 1 | 0 | 0 | 122.62 | 74.83 |
+| [`std.math.bigint.toDecimal`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-todecimal-function-todecimal-value-as-bigint-std-math-bigint-ml-786286137) | `std/math/bigint.ml:250` | 14 | 14 | 5 | 5 | 2 | 570.82 | 55.02 |
+| [`std.math.bigint.toSignedBytesLE`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-tosignedbytesle-function-tosignedbytesle-value-as-bigint-std-math-bigint-ml-2116606199) | `std/math/bigint.ml:337` | 16 | 13 | 7 | 9 | 2 | 693.35 | 52.9 |
+| [`std.math.bigint.toUnsignedBytesLE`](File-std-math-bigint-ml-521902704.md#function-function-std-math-bigint-tounsignedbytesle-function-tounsignedbytesle-value-as-bigint-std-math-bigint-ml-1791671573) | `std/math/bigint.ml:330` | 4 | 3 | 2 | 1 | 1 | 138.3 | 71.61 |
 | [`std.math.ceil`](File-std-math-ml-790065500.md#function-function-std-math-ceil-function-ceil-x-std-math-ml-1435593484) | `std/math.ml:145` | 10 | 6 | 3 | 2 | 1 | 181.52 | 61.97 |
 | [`std.math.ceilInt`](File-std-math-ml-790065500.md#function-function-std-math-ceilint-function-ceilint-x-std-math-ml-2126782320) | `std/math.ml:213` | 7 | 4 | 2 | 1 | 1 | 160.54 | 65.85 |
 | [`std.math.clamp`](File-std-math-ml-790065500.md#function-function-std-math-clamp-function-clamp-x-lo-hi-std-math-ml-473254544) | `std/math.ml:93` | 9 | 5 | 3 | 2 | 1 | 118.03 | 64.27 |
@@ -561,6 +670,38 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.math.cosh`](File-std-math-ml-790065500.md#function-function-std-math-cosh-function-cosh-x-std-math-ml-981216312) | `std/math.ml:641` | 5 | 3 | 1 | 0 | 0 | 127.44 | 69.88 |
 | [`std.math.degToRad`](File-std-math-ml-790065500.md#function-function-std-math-degtorad-function-degtorad-deg-std-math-ml-600428704) | `std/math.ml:253` | 3 | 1 | 1 | 0 | 0 | 79.95 | 76.13 |
 | [`std.math.e`](File-std-math-ml-790065500.md#function-function-std-math-e-function-e-std-math-ml-1291905090) | `std/math.ml:496` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`std.math.ec._parameters.rows`](File-std-math-ec-parameters-ml-524344567.md#function-function-std-math-ec-parameters-rows-function-rows-std-math-ec-parameters-ml-759554266) | `std/math/ec/_parameters.ml:11` | 85 | 1 | 1 | 0 | 0 | 14679.36 | 28.6 |
+| [`std.math.ec.add`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-add-function-add-left-right-std-math-ec-ml-710431092) | `std/math/ec.ml:409` | 4 | 3 | 2 | 1 | 1 | 161.42 | 71.14 |
+| [`std.math.ec.coordinates`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-coordinates-function-coordinates-point-std-math-ec-ml-2076175955) | `std/math/ec.ml:241` | 19 | 21 | 9 | 9 | 2 | 1734.4 | 48.21 |
+| [`std.math.ec.curves.fromHexInteger`](File-std-math-ec-curves-ml-349752178.md#function-function-std-math-ec-curves-fromhexinteger-function-fromhexinteger-text-std-math-ec-curves-ml-2003376515) | `std/math/ec/curves.ml:24` | 11 | 11 | 5 | 4 | 1 | 701 | 56.68 |
+| [`std.math.ec.curves.get`](File-std-math-ec-curves-ml-349752178.md#function-function-std-math-ec-curves-get-function-get-name-std-math-ec-curves-ml-661135615) | `std/math/ec/curves.ml:91` | 8 | 6 | 3 | 3 | 2 | 343.02 | 62.14 |
+| [`std.math.ec.curves.names`](File-std-math-ec-curves-ml-349752178.md#function-function-std-math-ec-curves-names-function-names-std-math-ec-curves-ml-1366436434) | `std/math/ec/curves.ml:37` | 8 | 5 | 2 | 1 | 1 | 230.7 | 63.48 |
+| [`std.math.ec.double`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-double-function-double-point-std-math-ec-ml-1124006369) | `std/math/ec.ml:322` | 25 | 29 | 9 | 8 | 1 | 2707.88 | 44.26 |
+| [`std.math.ec.equal`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-equal-function-equal-left-right-std-math-ec-ml-443181674) | `std/math/ec.ml:424` | 6 | 6 | 4 | 3 | 1 | 374.06 | 64.47 |
+| [`std.math.ec.field.add`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-add-function-add-field-left-right-std-math-ec-field-ml-605945403) | `std/math/ec/field.ml:168` | 10 | 10 | 5 | 5 | 2 | 471.22 | 58.8 |
+| [`std.math.ec.field.binaryField`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-binaryfield-function-binaryfield-polynomial-std-math-ec-field-ml-372942944) | `std/math/ec/field.ml:72` | 10 | 9 | 2 | 1 | 1 | 731.56 | 57.86 |
+| [`std.math.ec.field.constant`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-constant-function-constant-field-value-std-math-ec-field-ml-1926870997) | `std/math/ec/field.ml:86` | 12 | 9 | 4 | 4 | 2 | 412.93 | 57.6 |
+| [`std.math.ec.field.coordinates`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-coordinates-function-coordinates-field-value-std-math-ec-field-ml-1689547775) | `std/math/ec/field.ml:127` | 10 | 10 | 5 | 4 | 1 | 526.15 | 58.46 |
+| [`std.math.ec.field.element`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-element-function-element-field-value-std-math-ec-field-ml-1318767401) | `std/math/ec/field.ml:103` | 20 | 22 | 9 | 11 | 2 | 1117.48 | 49.07 |
+| [`std.math.ec.field.extension`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-extension-function-extension-base-coefficients-std-math-ec-field-ml-1285436505) | `std/math/ec/field.ml:323` | 31 | 26 | 10 | 10 | 2 | 1629.49 | 43.63 |
+| [`std.math.ec.field.inverse`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-inverse-function-inverse-field-value-std-math-ec-field-ml-1562045525) | `std/math/ec/field.ml:273` | 7 | 9 | 5 | 4 | 1 | 559.93 | 61.65 |
+| [`std.math.ec.field.multiply`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-multiply-function-multiply-field-left-right-std-math-ec-field-ml-163117381) | `std/math/ec/field.ml:224` | 11 | 10 | 4 | 3 | 1 | 559.62 | 57.5 |
+| [`std.math.ec.field.power`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-power-function-power-field-value-exponent-std-math-ec-field-ml-2060784488) | `std/math/ec/field.ml:255` | 14 | 15 | 6 | 6 | 2 | 618.39 | 54.65 |
+| [`std.math.ec.field.prime`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-prime-function-prime-modulus-std-math-ec-field-ml-1763739543) | `std/math/ec/field.ml:51` | 18 | 19 | 9 | 12 | 3 | 1231.29 | 49.77 |
+| [`std.math.ec.field.square`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-square-function-square-field-value-std-math-ec-field-ml-1591803841) | `std/math/ec/field.ml:239` | 11 | 10 | 4 | 3 | 1 | 520 | 57.73 |
+| [`std.math.ec.field.subtract`](File-std-math-ec-field-ml-268487580.md#function-function-std-math-ec-field-subtract-function-subtract-field-left-right-std-math-ec-field-ml-776054637) | `std/math/ec/field.ml:183` | 10 | 10 | 5 | 5 | 2 | 470.65 | 58.8 |
+| [`std.math.ec.identity`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-identity-function-identity-curve-std-math-ec-ml-855323152) | `std/math/ec.ml:143` | 3 | 1 | 1 | 0 | 0 | 111.01 | 75.14 |
+| [`std.math.ec.isIdentity`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-isidentity-function-isidentity-point-std-math-ec-ml-1666891525) | `std/math/ec.ml:149` | 3 | 1 | 1 | 0 | 0 | 70.31 | 76.52 |
+| [`std.math.ec.montgomery`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-montgomery-function-montgomery-field-a-b-1-std-math-ec-ml-1618330912) | `std/math/ec.ml:119` | 3 | 1 | 1 | 0 | 0 | 191.82 | 73.47 |
+| [`std.math.ec.multiply`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-multiply-function-multiply-point-scalar-cancelled-void-state-void-std-math-ec-ml-960659043) | `std/math/ec.ml:463` | 47 | 42 | 16 | 28 | 3 | 2034 | 38.21 |
+| [`std.math.ec.negate`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-negate-function-negate-point-std-math-ec-ml-1132469637) | `std/math/ec.ml:272` | 6 | 5 | 2 | 1 | 1 | 316.65 | 65.25 |
+| [`std.math.ec.point`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-point-function-point-curve-x-y-std-math-ec-ml-2102141063) | `std/math/ec.ml:189` | 18 | 20 | 8 | 9 | 2 | 1242.95 | 49.87 |
+| [`std.math.ec.shortWeierstrass`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-shortweierstrass-function-shortweierstrass-field-a-b-std-math-ec-ml-1290551956) | `std/math/ec.ml:89` | 4 | 1 | 1 | 0 | 0 | 256 | 69.87 |
+| [`std.math.ec.subtract`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-subtract-function-subtract-left-right-std-math-ec-ml-540949022) | `std/math/ec.ml:417` | 3 | 1 | 1 | 0 | 0 | 65.73 | 76.73 |
+| [`std.math.ec.twistedEdwards`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-twistededwards-function-twistededwards-field-a-d-std-math-ec-ml-696179278) | `std/math/ec.ml:127` | 13 | 10 | 5 | 4 | 1 | 838.72 | 54.56 |
+| [`std.math.ec.weierstrass`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-weierstrass-function-weierstrass-field-a1-a2-a3-a4-a6-std-math-ec-ml-2135211108) | `std/math/ec.ml:80` | 4 | 1 | 1 | 0 | 0 | 361.07 | 68.82 |
+| [`std.math.ec.weierstrassCoordinates`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-weierstrasscoordinates-function-weierstrasscoordinates-point-std-math-ec-ml-682759893) | `std/math/ec.ml:231` | 6 | 5 | 2 | 1 | 1 | 250.77 | 65.96 |
+| [`std.math.ec.weierstrassPoint`](File-std-math-ec-ml-1208508325.md#function-function-std-math-ec-weierstrasspoint-function-weierstrasspoint-curve-x-y-std-math-ec-ml-944011047) | `std/math/ec.ml:172` | 3 | 1 | 1 | 0 | 0 | 148.46 | 74.25 |
 | [`std.math.exp`](File-std-math-ml-790065500.md#function-function-std-math-exp-function-exp-x-std-math-ml-847392178) | `std/math.ml:524` | 3 | 1 | 1 | 0 | 0 | 36 | 78.56 |
 | [`std.math.expm1`](File-std-math-ml-790065500.md#function-function-std-math-expm1-function-expm1-x-std-math-ml-671119542) | `std/math.ml:530` | 9 | 6 | 2 | 1 | 1 | 280.54 | 61.77 |
 | [`std.math.floor`](File-std-math-ml-790065500.md#function-function-std-math-floor-function-floor-x-std-math-ml-1858376096) | `std/math.ml:125` | 13 | 8 | 4 | 3 | 1 | 220.89 | 58.75 |
@@ -598,58 +739,124 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.math.toIntExact`](File-std-math-ml-790065500.md#function-function-std-math-tointexact-function-tointexact-x-std-math-ml-2107190060) | `std/math.ml:184` | 16 | 10 | 5 | 4 | 1 | 399.41 | 54.85 |
 | [`std.math.trunc`](File-std-math-ml-790065500.md#function-function-std-math-trunc-function-trunc-x-std-math-ml-1042085096) | `std/math.ml:158` | 9 | 5 | 3 | 2 | 1 | 212.55 | 62.48 |
 | [`std.math.truncInt`](File-std-math-ml-790065500.md#function-function-std-math-truncint-function-truncint-x-std-math-ml-53018684) | `std/math.ml:223` | 7 | 4 | 2 | 1 | 1 | 160.54 | 65.85 |
-| [`std.net.cleanup`](File-std-net-ml-1989130045.md#function-function-std-net-cleanup-synchronized-function-cleanup-std-net-ml-1900488416) | `std/net.ml:361` | 11 | 7 | 3 | 2 | 1 | 145.95 | 61.73 |
-| [`std.net.close`](File-std-net-ml-1989130045.md#function-function-std-net-close-function-close-sock-std-net-ml-2027943708) | `std/net.ml:879` | 7 | 4 | 2 | 1 | 1 | 114.45 | 66.88 |
-| [`std.net.init`](File-std-net-ml-1989130045.md#function-function-std-net-init-synchronized-function-init-std-net-ml-1993957128) | `std/net.ml:336` | 13 | 9 | 3 | 2 | 1 | 221.65 | 58.87 |
-| [`std.net.lastError`](File-std-net-ml-1989130045.md#function-function-std-net-lasterror-function-lasterror-std-net-ml-1066354328) | `std/net.ml:381` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
-| [`std.net.setKeepAlive`](File-std-net-ml-1989130045.md#function-function-std-net-setkeepalive-function-setkeepalive-sock-enabled-std-net-ml-1531381615) | `std/net.ml:577` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
-| [`std.net.setNoDelay`](File-std-net-ml-1989130045.md#function-function-std-net-setnodelay-function-setnodelay-sock-enabled-std-net-ml-976341439) | `std/net.ml:584` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
-| [`std.net.setReceiveTimeout`](File-std-net-ml-1989130045.md#function-function-std-net-setreceivetimeout-function-setreceivetimeout-sock-milliseconds-std-net-ml-2114040622) | `std/net.ml:611` | 3 | 1 | 1 | 0 | 0 | 71.7 | 76.47 |
-| [`std.net.setReuseAddress`](File-std-net-ml-1989130045.md#function-function-std-net-setreuseaddress-function-setreuseaddress-sock-enabled-std-net-ml-620588191) | `std/net.ml:526` | 7 | 5 | 3 | 3 | 2 | 248.8 | 64.39 |
-| [`std.net.setSendTimeout`](File-std-net-ml-1989130045.md#function-function-std-net-setsendtimeout-function-setsendtimeout-sock-milliseconds-std-net-ml-739144534) | `std/net.ml:618` | 3 | 1 | 1 | 0 | 0 | 71.7 | 76.47 |
-| [`std.net.tcpAccept`](File-std-net-ml-1989130045.md#function-function-std-net-tcpaccept-function-tcpaccept-serversocket-std-net-ml-1658993728) | `std/net.ml:728` | 10 | 6 | 3 | 2 | 1 | 233.83 | 61.2 |
-| [`std.net.tcpAcceptPeer`](File-std-net-ml-1989130045.md#function-function-std-net-tcpacceptpeer-function-tcpacceptpeer-serversocket-std-net-ml-324030640) | `std/net.ml:744` | 18 | 14 | 3 | 2 | 1 | 572.02 | 52.91 |
-| [`std.net.tcpConnect`](File-std-net-ml-1989130045.md#function-function-std-net-tcpconnect-function-tcpconnect-host-port-std-net-ml-1793379633) | `std/net.ml:629` | 24 | 17 | 6 | 5 | 1 | 735.91 | 49.01 |
-| [`std.net.TcpConnection.close`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-close-function-close-std-net-ml-687259312) | `std/net.ml:1094` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
-| [`std.net.TcpConnection.connect`](Type-std-net-tcpconnection-1977985074.md#static_method-static-method-std-net-tcpconnection-connect-static-function-connect-host-port-std-net-ml-1609802726) | `std/net.ml:1022` | 5 | 4 | 2 | 1 | 1 | 201.74 | 68.35 |
-| [`std.net.TcpConnection.isClosed`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-isclosed-function-isclosed-std-net-ml-76686828) | `std/net.ml:1103` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
-| [`std.net.TcpConnection.rawHandle`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-rawhandle-function-rawhandle-std-net-ml-728838824) | `std/net.ml:1030` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
-| [`std.net.TcpConnection.receive`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-receive-function-receive-maxbytes-std-net-ml-379140399) | `std/net.ml:1044` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
-| [`std.net.TcpConnection.receiveInto`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-receiveinto-function-receiveinto-destination-destinationoffset-count-std-net-ml-1783320186) | `std/net.ml:1053` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
-| [`std.net.TcpConnection.sendAll`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-sendall-function-sendall-data-std-net-ml-640793894) | `std/net.ml:1037` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
-| [`std.net.TcpConnection.setKeepAlive`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setkeepalive-function-setkeepalive-enabled-std-net-ml-376425303) | `std/net.ml:1081` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
-| [`std.net.TcpConnection.setNoDelay`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setnodelay-function-setnodelay-enabled-std-net-ml-962907511) | `std/net.ml:1074` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
-| [`std.net.TcpConnection.setReceiveTimeout`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setreceivetimeout-function-setreceivetimeout-milliseconds-std-net-ml-141272550) | `std/net.ml:1060` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
-| [`std.net.TcpConnection.setSendTimeout`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setsendtimeout-function-setsendtimeout-milliseconds-std-net-ml-978638174) | `std/net.ml:1067` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
-| [`std.net.TcpConnection.shutdown`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-shutdown-function-shutdown-how-std-net-ml-120922612) | `std/net.ml:1088` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
-| [`std.net.tcpListen`](File-std-net-ml-1989130045.md#function-function-std-net-tcplisten-function-tcplisten-port-backlog-std-net-ml-2129811236) | `std/net.ml:661` | 31 | 25 | 8 | 7 | 1 | 1038.47 | 45.27 |
-| [`std.net.tcpListenAddress`](File-std-net-ml-1989130045.md#function-function-std-net-tcplistenaddress-function-tcplistenaddress-host-port-backlog-std-net-ml-1591213138) | `std/net.ml:702` | 23 | 26 | 9 | 8 | 1 | 1156.73 | 47.64 |
-| [`std.net.TcpListener.accept`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-accept-function-accept-std-net-ml-1420514100) | `std/net.ml:1141` | 6 | 6 | 3 | 2 | 1 | 244.42 | 65.9 |
-| [`std.net.TcpListener.acceptPeer`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-acceptpeer-function-acceptpeer-std-net-ml-1895220488) | `std/net.ml:1149` | 6 | 6 | 3 | 2 | 1 | 331.93 | 64.97 |
-| [`std.net.TcpListener.close`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-close-function-close-std-net-ml-111048440) | `std/net.ml:1157` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
-| [`std.net.TcpListener.isClosed`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-isclosed-function-isclosed-std-net-ml-1652573844) | `std/net.ml:1166` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
-| [`std.net.TcpListener.listen`](Type-std-net-tcplistener-75137386.md#static_method-static-method-std-net-tcplistener-listen-static-function-listen-port-backlog-std-net-ml-307585415) | `std/net.ml:1118` | 5 | 4 | 2 | 1 | 1 | 201.74 | 68.35 |
-| [`std.net.TcpListener.listenAddress`](Type-std-net-tcplistener-75137386.md#static_method-static-method-std-net-tcplistener-listenaddress-static-function-listenaddress-host-port-backlog-std-net-ml-383965123) | `std/net.ml:1128` | 5 | 4 | 2 | 1 | 1 | 222.91 | 68.04 |
-| [`std.net.TcpListener.rawHandle`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-rawhandle-function-rawhandle-std-net-ml-1151365744) | `std/net.ml:1135` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
-| [`std.net.tcpRecv`](File-std-net-ml-1989130045.md#function-function-std-net-tcprecv-function-tcprecv-sock-maxbytes-std-net-ml-76662791) | `std/net.ml:834` | 22 | 17 | 8 | 7 | 1 | 661.75 | 49.89 |
-| [`std.net.tcpRecvInto`](File-std-net-ml-1989130045.md#function-function-std-net-tcprecvinto-function-tcprecvinto-sock-destination-destinationoffset-count-std-net-ml-1543896470) | `std/net.ml:811` | 9 | 11 | 5 | 4 | 1 | 489.31 | 59.68 |
-| [`std.net.tcpSendAll`](File-std-net-ml-1989130045.md#function-function-std-net-tcpsendall-function-tcpsendall-sock-data-std-net-ml-931993120) | `std/net.ml:771` | 27 | 21 | 10 | 12 | 2 | 824.37 | 47.01 |
-| [`std.net.tcpShutdown`](File-std-net-ml-1989130045.md#function-function-std-net-tcpshutdown-function-tcpshutdown-sock-how-std-net-ml-386614342) | `std/net.ml:865` | 10 | 6 | 3 | 2 | 1 | 203.56 | 61.62 |
-| [`std.net.udpBind`](File-std-net-ml-1989130045.md#function-function-std-net-udpbind-function-udpbind-sock-port-std-net-ml-259267451) | `std/net.ml:908` | 16 | 12 | 5 | 4 | 1 | 492.41 | 54.21 |
-| [`std.net.udpOpen`](File-std-net-ml-1989130045.md#function-function-std-net-udpopen-function-udpopen-std-net-ml-167881978) | `std/net.ml:892` | 10 | 6 | 3 | 2 | 1 | 232.19 | 61.22 |
-| [`std.net.udpRecvFrom`](File-std-net-ml-1989130045.md#function-function-std-net-udprecvfrom-function-udprecvfrom-sock-maxbytes-std-net-ml-226021939) | `std/net.ml:985` | 21 | 19 | 7 | 6 | 1 | 905.86 | 49.51 |
-| [`std.net.udpRecvFromInto`](File-std-net-ml-1989130045.md#function-function-std-net-udprecvfrominto-function-udprecvfrominto-sock-destination-destinationoffset-count-std-net-ml-2017068466) | `std/net.ml:969` | 12 | 14 | 5 | 4 | 1 | 765.1 | 55.59 |
-| [`std.net.udpSendTo`](File-std-net-ml-1989130045.md#function-function-std-net-udpsendto-function-udpsendto-sock-host-port-data-std-net-ml-2003989505) | `std/net.ml:933` | 24 | 16 | 7 | 6 | 1 | 771.1 | 48.74 |
-| [`std.net.UdpSocket.bind`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-bind-function-bind-port-std-net-ml-16149974) | `std/net.ml:1187` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
-| [`std.net.UdpSocket.close`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-close-function-close-std-net-ml-573356093) | `std/net.ml:1238` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
-| [`std.net.UdpSocket.isClosed`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-isclosed-function-isclosed-std-net-ml-913489813) | `std/net.ml:1247` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
-| [`std.net.UdpSocket.open`](Type-std-net-udpsocket-848686759.md#static_method-static-method-std-net-udpsocket-open-static-function-open-std-net-ml-1892000052) | `std/net.ml:1179` | 5 | 4 | 2 | 1 | 1 | 169.46 | 68.88 |
-| [`std.net.UdpSocket.rawHandle`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-rawhandle-function-rawhandle-std-net-ml-786980077) | `std/net.ml:1232` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
-| [`std.net.UdpSocket.receiveFrom`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-receivefrom-function-receivefrom-maxbytes-std-net-ml-1219401990) | `std/net.ml:1217` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
-| [`std.net.UdpSocket.receiveFromInto`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-receivefrominto-function-receivefrominto-destination-destinationoffset-count-std-net-ml-1258266449) | `std/net.ml:1226` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
-| [`std.net.UdpSocket.sendTo`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-sendto-function-sendto-host-port-data-std-net-ml-1361609212) | `std/net.ml:1210` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
-| [`std.net.UdpSocket.setReceiveTimeout`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setreceivetimeout-function-setreceivetimeout-milliseconds-std-net-ml-1810795555) | `std/net.ml:1194` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
-| [`std.net.UdpSocket.setSendTimeout`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setsendtimeout-function-setsendtimeout-milliseconds-std-net-ml-708661663) | `std/net.ml:1201` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.memory.add`](File-std-memory-ml-1319876651.md#function-function-std-memory-add-synchronized-function-add-space-name-value-std-memory-ml-748761042) | `std/memory.ml:683` | 20 | 21 | 9 | 8 | 1 | 1122.2 | 49.05 |
+| [`std.memory.addBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-addblob-synchronized-function-addblob-space-name-data-std-memory-ml-493251025) | `std/memory.ml:731` | 10 | 13 | 7 | 6 | 1 | 586.68 | 57.86 |
+| [`std.memory.addBytes`](File-std-memory-ml-1319876651.md#function-function-std-memory-addbytes-function-addbytes-space-name-data-std-memory-ml-720785901) | `std/memory.ml:721` | 4 | 3 | 2 | 1 | 1 | 157.17 | 71.22 |
+| [`std.memory.asset`](File-std-memory-ml-1319876651.md#function-function-std-memory-asset-synchronized-function-asset-space-name-std-memory-ml-1156157725) | `std/memory.ml:355` | 4 | 3 | 3 | 2 | 1 | 146.95 | 71.29 |
+| [`std.memory.Blob.len`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-len-function-len-std-memory-ml-1703873344) | `std/memory.ml:167` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.memory.Blob.nativePtr`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-nativeptr-function-nativeptr-std-memory-ml-1807817136) | `std/memory.ml:187` | 4 | 3 | 2 | 1 | 1 | 79.95 | 73.27 |
+| [`std.memory.Blob.read`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-read-function-read-offset-count-std-memory-ml-220286094) | `std/memory.ml:175` | 3 | 1 | 1 | 0 | 0 | 83.76 | 75.99 |
+| [`std.memory.Blob.toBytes`](Type-std-memory-blob-1179798916.md#method-method-std-memory-blob-tobytes-function-tobytes-std-memory-ml-1633885254) | `std/memory.ml:181` | 3 | 1 | 1 | 0 | 0 | 60.94 | 76.96 |
+| [`std.memory.close`](File-std-memory-ml-1319876651.md#function-function-std-memory-close-synchronized-function-close-space-std-memory-ml-229977188) | `std/memory.ml:871` | 20 | 20 | 7 | 9 | 3 | 818.29 | 50.28 |
+| [`std.memory.create`](File-std-memory-ml-1319876651.md#function-function-std-memory-create-synchronized-function-create-name-std-memory-ml-2029822673) | `std/memory.ml:323` | 3 | 1 | 1 | 0 | 0 | 51.89 | 77.45 |
+| [`std.memory.createWithCapacity`](File-std-memory-ml-1319876651.md#function-function-std-memory-createwithcapacity-synchronized-function-createwithcapacity-name-minimumbytes-std-memory-ml-763986568) | `std/memory.ml:331` | 11 | 13 | 8 | 7 | 1 | 926.43 | 55.43 |
+| [`std.memory.fromFile`](File-std-memory-ml-1319876651.md#function-function-std-memory-fromfile-function-fromfile-path-std-memory-ml-591469877) | `std/memory.ml:960` | 64 | 100 | 31 | 53 | 4 | 5037.78 | 30.51 |
+| [`std.memory.fromGraphFile`](File-std-memory-ml-1319876651.md#function-function-std-memory-fromgraphfile-function-fromgraphfile-path-std-memory-ml-309384309) | `std/memory.ml:1231` | 205 | 287 | 113 | 277 | 7 | 18153.34 | 4.55 |
+| [`std.memory.get`](File-std-memory-ml-1319876651.md#function-function-std-memory-get-synchronized-function-get-name-std-memory-ml-1303123301) | `std/memory.ml:346` | 4 | 3 | 2 | 1 | 1 | 87.57 | 73 |
+| [`std.memory.has`](File-std-memory-ml-1319876651.md#function-function-std-memory-has-synchronized-function-has-space-name-std-memory-ml-575930893) | `std/memory.ml:364` | 4 | 3 | 3 | 2 | 1 | 151.27 | 71.2 |
+| [`std.memory.load`](File-std-memory-ml-1319876651.md#function-function-std-memory-load-function-load-space-name-loader-std-memory-ml-1152452952) | `std/memory.ml:709` | 6 | 6 | 3 | 2 | 1 | 261.34 | 65.7 |
+| [`std.memory.loadBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-loadblob-synchronized-function-loadblob-space-name-path-std-memory-ml-1949882434) | `std/memory.ml:772` | 33 | 40 | 16 | 15 | 1 | 2100.17 | 41.46 |
+| [`std.memory.loadBytes`](File-std-memory-ml-1319876651.md#function-function-std-memory-loadbytes-synchronized-function-loadbytes-space-name-path-std-memory-ml-1862634004) | `std/memory.ml:811` | 40 | 47 | 15 | 14 | 1 | 2724.74 | 38.98 |
+| [`std.memory.readBlob`](File-std-memory-ml-1319876651.md#function-function-std-memory-readblob-synchronized-function-readblob-blob-offset-count-std-memory-ml-270380377) | `std/memory.ml:389` | 9 | 8 | 9 | 8 | 1 | 548.01 | 58.8 |
+| [`std.memory.readNative`](File-std-memory-ml-1319876651.md#function-function-std-memory-readnative-function-readnative-address-count-std-memory-ml-96207989) | `std/memory.ml:1442` | 16 | 10 | 8 | 7 | 1 | 475.97 | 53.91 |
+| [`std.memory.remove`](File-std-memory-ml-1319876651.md#function-function-std-memory-remove-synchronized-function-remove-space-name-std-memory-ml-1263367389) | `std/memory.ml:373` | 10 | 10 | 8 | 10 | 3 | 522.16 | 58.08 |
+| [`std.memory.save`](File-std-memory-ml-1319876651.md#function-function-std-memory-save-synchronized-function-save-space-path-std-memory-ml-1774864087) | `std/memory.ml:896` | 60 | 74 | 25 | 45 | 4 | 4215.63 | 32.47 |
+| [`std.memory.saveGraph`](File-std-memory-ml-1319876651.md#function-function-std-memory-savegraph-synchronized-function-savegraph-space-path-std-memory-ml-154317825) | `std/memory.ml:1051` | 176 | 178 | 65 | 185 | 6 | 10919.44 | 14 |
+| [`std.memory.seal`](File-std-memory-ml-1319876651.md#function-function-std-memory-seal-synchronized-function-seal-space-std-memory-ml-1690103094) | `std/memory.ml:855` | 12 | 11 | 7 | 9 | 3 | 552.2 | 56.32 |
+| [`std.memory.Space.add`](Type-std-memory-space-607530231.md#method-method-std-memory-space-add-function-add-name-value-std-memory-ml-1996728331) | `std/memory.ml:248` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.addBlob`](Type-std-memory-space-607530231.md#method-method-std-memory-space-addblob-function-addblob-name-data-std-memory-ml-201204944) | `std/memory.ml:240` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.addBytes`](Type-std-memory-space-607530231.md#method-method-std-memory-space-addbytes-function-addbytes-name-data-std-memory-ml-1560390420) | `std/memory.ml:232` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.close`](Type-std-memory-space-607530231.md#method-method-std-memory-space-close-function-close-std-memory-ml-1100048585) | `std/memory.ml:312` | 3 | 1 | 1 | 0 | 0 | 49.83 | 77.57 |
+| [`std.memory.Space.fromFile`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-fromfile-static-function-fromfile-path-std-memory-ml-1981776637) | `std/memory.ml:224` | 3 | 1 | 1 | 0 | 0 | 58.81 | 77.07 |
+| [`std.memory.Space.get`](Type-std-memory-space-607530231.md#method-method-std-memory-space-get-function-get-name-std-memory-ml-91154356) | `std/memory.ml:279` | 3 | 1 | 1 | 0 | 0 | 66.61 | 76.69 |
+| [`std.memory.Space.has`](Type-std-memory-space-607530231.md#method-method-std-memory-space-has-function-has-name-std-memory-ml-1657117820) | `std/memory.ml:286` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.load`](Type-std-memory-space-607530231.md#method-method-std-memory-space-load-function-load-name-loader-std-memory-ml-363442121) | `std/memory.ml:256` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.loadBlob`](Type-std-memory-space-607530231.md#method-method-std-memory-space-loadblob-function-loadblob-name-path-std-memory-ml-157352441) | `std/memory.ml:272` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.loadBytes`](Type-std-memory-space-607530231.md#method-method-std-memory-space-loadbytes-function-loadbytes-name-path-std-memory-ml-583536599) | `std/memory.ml:264` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.memory.Space.new`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-new-static-function-new-name-std-memory-ml-1369826829) | `std/memory.ml:209` | 3 | 1 | 1 | 0 | 0 | 60.94 | 76.96 |
+| [`std.memory.Space.remove`](Type-std-memory-space-607530231.md#method-method-std-memory-space-remove-function-remove-name-std-memory-ml-76889912) | `std/memory.ml:293` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.save`](Type-std-memory-space-607530231.md#method-method-std-memory-space-save-function-save-path-std-memory-ml-1818119336) | `std/memory.ml:306` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.memory.Space.seal`](Type-std-memory-space-607530231.md#method-method-std-memory-space-seal-function-seal-std-memory-ml-932699377) | `std/memory.ml:299` | 3 | 1 | 1 | 0 | 0 | 49.83 | 77.57 |
+| [`std.memory.Space.withCapacity`](Type-std-memory-space-607530231.md#static_method-static-method-std-memory-space-withcapacity-static-function-withcapacity-name-minimumbytes-std-memory-ml-215438552) | `std/memory.ml:217` | 3 | 1 | 1 | 0 | 0 | 79.95 | 76.13 |
+| [`std.memory.writeNative`](File-std-memory-ml-1319876651.md#function-function-std-memory-writenative-function-writenative-address-value-std-memory-ml-1379750175) | `std/memory.ml:1464` | 13 | 8 | 6 | 5 | 1 | 383.78 | 56.8 |
+| [`std.net.cleanup`](File-std-net-ml-1989130045.md#function-function-std-net-cleanup-synchronized-function-cleanup-std-net-ml-1900488416) | `std/net.ml:397` | 11 | 7 | 3 | 2 | 1 | 145.95 | 61.73 |
+| [`std.net.close`](File-std-net-ml-1989130045.md#function-function-std-net-close-function-close-sock-std-net-ml-2027943708) | `std/net.ml:1076` | 7 | 4 | 2 | 1 | 1 | 114.45 | 66.88 |
+| [`std.net.formatIPv4`](File-std-net-ml-1989130045.md#function-function-std-net-formatipv4-function-formatipv4-address-std-net-ml-446846538) | `std/net.ml:466` | 4 | 3 | 3 | 2 | 1 | 255.41 | 69.61 |
+| [`std.net.formatIPv6`](File-std-net-ml-1989130045.md#function-function-std-net-formatipv6-function-formatipv6-address-std-net-ml-1287711430) | `std/net.ml:537` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.net.init`](File-std-net-ml-1989130045.md#function-function-std-net-init-synchronized-function-init-std-net-ml-1993957128) | `std/net.ml:372` | 13 | 9 | 3 | 2 | 1 | 221.65 | 58.87 |
+| [`std.net.ipv4Interfaces`](File-std-net-ml-1989130045.md#function-function-std-net-ipv4interfaces-function-ipv4interfaces-std-net-ml-1838917448) | `std/net.ml:497` | 11 | 9 | 3 | 2 | 1 | 396.34 | 58.69 |
+| [`std.net.lastError`](File-std-net-ml-1989130045.md#function-function-std-net-lasterror-function-lasterror-std-net-ml-1066354328) | `std/net.ml:417` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
+| [`std.net.localPort`](File-std-net-ml-1989130045.md#function-function-std-net-localport-function-localport-sock-std-net-ml-1022846884) | `std/net.ml:1142` | 9 | 10 | 5 | 4 | 1 | 496.31 | 59.64 |
+| [`std.net.parseIPv4`](File-std-net-ml-1989130045.md#function-function-std-net-parseipv4-function-parseipv4-address-std-net-ml-615371526) | `std/net.ml:443` | 20 | 21 | 9 | 14 | 3 | 832.26 | 49.96 |
+| [`std.net.parseIPv6`](File-std-net-ml-1989130045.md#function-function-std-net-parseipv6-function-parseipv6-text-std-net-ml-2035798719) | `std/net.ml:524` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.net.poll`](File-std-net-ml-1989130045.md#function-function-std-net-poll-function-poll-sockets-timeoutmilliseconds-std-net-ml-845829975) | `std/net.ml:583` | 10 | 10 | 7 | 7 | 2 | 390 | 59.1 |
+| [`std.net.resolve`](File-std-net-ml-1989130045.md#function-function-std-net-resolve-function-resolve-host-std-net-ml-578928346) | `std/net.ml:547` | 6 | 6 | 4 | 3 | 1 | 180.09 | 66.69 |
+| [`std.net.resolveIPv4`](File-std-net-ml-1989130045.md#function-function-std-net-resolveipv4-function-resolveipv4-host-std-net-ml-1410196832) | `std/net.ml:474` | 11 | 11 | 7 | 6 | 1 | 560.25 | 57.1 |
+| [`std.net.resolveIPv6`](File-std-net-ml-1989130045.md#function-function-std-net-resolveipv6-function-resolveipv6-host-std-net-ml-811762508) | `std/net.ml:562` | 6 | 6 | 4 | 3 | 1 | 182.84 | 66.65 |
+| [`std.net.setBroadcast`](File-std-net-ml-1989130045.md#function-function-std-net-setbroadcast-function-setbroadcast-sock-enabled-std-net-ml-1376110331) | `std/net.ml:1155` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.net.setDontRoute`](File-std-net-ml-1989130045.md#function-function-std-net-setdontroute-function-setdontroute-sock-enabled-std-net-ml-510431887) | `std/net.ml:1166` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.net.setIPv4Ttl`](File-std-net-ml-1989130045.md#function-function-std-net-setipv4ttl-function-setipv4ttl-sock-ttl-std-net-ml-270113182) | `std/net.ml:1181` | 10 | 8 | 6 | 5 | 1 | 463.64 | 58.71 |
+| [`std.net.setKeepAlive`](File-std-net-ml-1989130045.md#function-function-std-net-setkeepalive-function-setkeepalive-sock-enabled-std-net-ml-1531381615) | `std/net.ml:774` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.net.setNoDelay`](File-std-net-ml-1989130045.md#function-function-std-net-setnodelay-function-setnodelay-sock-enabled-std-net-ml-976341439) | `std/net.ml:781` | 3 | 1 | 1 | 0 | 0 | 81.41 | 76.08 |
+| [`std.net.setNonBlocking`](File-std-net-ml-1989130045.md#function-function-std-net-setnonblocking-function-setnonblocking-sock-enabled-std-net-ml-1970473387) | `std/net.ml:1203` | 7 | 8 | 5 | 4 | 1 | 376.47 | 62.86 |
+| [`std.net.setReceiveTimeout`](File-std-net-ml-1989130045.md#function-function-std-net-setreceivetimeout-function-setreceivetimeout-sock-milliseconds-std-net-ml-2114040622) | `std/net.ml:808` | 3 | 1 | 1 | 0 | 0 | 71.7 | 76.47 |
+| [`std.net.setReuseAddress`](File-std-net-ml-1989130045.md#function-function-std-net-setreuseaddress-function-setreuseaddress-sock-enabled-std-net-ml-620588191) | `std/net.ml:723` | 7 | 5 | 3 | 3 | 2 | 248.8 | 64.39 |
+| [`std.net.setSendTimeout`](File-std-net-ml-1989130045.md#function-function-std-net-setsendtimeout-function-setsendtimeout-sock-milliseconds-std-net-ml-739144534) | `std/net.ml:815` | 3 | 1 | 1 | 0 | 0 | 71.7 | 76.47 |
+| [`std.net.setUdpPortUnreachableReporting`](File-std-net-ml-1989130045.md#function-function-std-net-setudpportunreachablereporting-function-setudpportunreachablereporting-sock-enabled-std-net-ml-401942995) | `std/net.ml:1227` | 10 | 9 | 5 | 4 | 1 | 491.14 | 58.67 |
+| [`std.net.tcpAccept`](File-std-net-ml-1989130045.md#function-function-std-net-tcpaccept-function-tcpaccept-serversocket-std-net-ml-1658993728) | `std/net.ml:925` | 10 | 6 | 3 | 2 | 1 | 233.83 | 61.2 |
+| [`std.net.tcpAcceptPeer`](File-std-net-ml-1989130045.md#function-function-std-net-tcpacceptpeer-function-tcpacceptpeer-serversocket-std-net-ml-324030640) | `std/net.ml:941` | 18 | 14 | 3 | 2 | 1 | 572.02 | 52.91 |
+| [`std.net.tcpConnect`](File-std-net-ml-1989130045.md#function-function-std-net-tcpconnect-function-tcpconnect-host-port-std-net-ml-1793379633) | `std/net.ml:826` | 24 | 17 | 6 | 5 | 1 | 735.91 | 49.01 |
+| [`std.net.TcpConnection.close`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-close-function-close-std-net-ml-687259312) | `std/net.ml:1432` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
+| [`std.net.TcpConnection.connect`](Type-std-net-tcpconnection-1977985074.md#static_method-static-method-std-net-tcpconnection-connect-static-function-connect-host-port-std-net-ml-1609802726) | `std/net.ml:1360` | 5 | 4 | 2 | 1 | 1 | 201.74 | 68.35 |
+| [`std.net.TcpConnection.isClosed`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-isclosed-function-isclosed-std-net-ml-76686828) | `std/net.ml:1441` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.net.TcpConnection.rawHandle`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-rawhandle-function-rawhandle-std-net-ml-728838824) | `std/net.ml:1368` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
+| [`std.net.TcpConnection.receive`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-receive-function-receive-maxbytes-std-net-ml-379140399) | `std/net.ml:1382` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
+| [`std.net.TcpConnection.receiveInto`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-receiveinto-function-receiveinto-destination-destinationoffset-count-std-net-ml-1783320186) | `std/net.ml:1391` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
+| [`std.net.TcpConnection.sendAll`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-sendall-function-sendall-data-std-net-ml-640793894) | `std/net.ml:1375` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
+| [`std.net.TcpConnection.setKeepAlive`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setkeepalive-function-setkeepalive-enabled-std-net-ml-376425303) | `std/net.ml:1419` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.TcpConnection.setNoDelay`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setnodelay-function-setnodelay-enabled-std-net-ml-962907511) | `std/net.ml:1412` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.TcpConnection.setReceiveTimeout`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setreceivetimeout-function-setreceivetimeout-milliseconds-std-net-ml-141272550) | `std/net.ml:1398` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.TcpConnection.setSendTimeout`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-setsendtimeout-function-setsendtimeout-milliseconds-std-net-ml-978638174) | `std/net.ml:1405` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.TcpConnection.shutdown`](Type-std-net-tcpconnection-1977985074.md#method-method-std-net-tcpconnection-shutdown-function-shutdown-how-std-net-ml-120922612) | `std/net.ml:1426` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
+| [`std.net.tcpListen`](File-std-net-ml-1989130045.md#function-function-std-net-tcplisten-function-tcplisten-port-backlog-std-net-ml-2129811236) | `std/net.ml:858` | 31 | 25 | 8 | 7 | 1 | 1038.47 | 45.27 |
+| [`std.net.tcpListenAddress`](File-std-net-ml-1989130045.md#function-function-std-net-tcplistenaddress-function-tcplistenaddress-host-port-backlog-std-net-ml-1591213138) | `std/net.ml:899` | 23 | 26 | 9 | 8 | 1 | 1156.73 | 47.64 |
+| [`std.net.TcpListener.accept`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-accept-function-accept-std-net-ml-1420514100) | `std/net.ml:1479` | 6 | 6 | 3 | 2 | 1 | 244.42 | 65.9 |
+| [`std.net.TcpListener.acceptPeer`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-acceptpeer-function-acceptpeer-std-net-ml-1895220488) | `std/net.ml:1487` | 6 | 6 | 3 | 2 | 1 | 331.93 | 64.97 |
+| [`std.net.TcpListener.close`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-close-function-close-std-net-ml-111048440) | `std/net.ml:1495` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
+| [`std.net.TcpListener.isClosed`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-isclosed-function-isclosed-std-net-ml-1652573844) | `std/net.ml:1504` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.net.TcpListener.listen`](Type-std-net-tcplistener-75137386.md#static_method-static-method-std-net-tcplistener-listen-static-function-listen-port-backlog-std-net-ml-307585415) | `std/net.ml:1456` | 5 | 4 | 2 | 1 | 1 | 201.74 | 68.35 |
+| [`std.net.TcpListener.listenAddress`](Type-std-net-tcplistener-75137386.md#static_method-static-method-std-net-tcplistener-listenaddress-static-function-listenaddress-host-port-backlog-std-net-ml-383965123) | `std/net.ml:1466` | 5 | 4 | 2 | 1 | 1 | 222.91 | 68.04 |
+| [`std.net.TcpListener.rawHandle`](Type-std-net-tcplistener-75137386.md#method-method-std-net-tcplistener-rawhandle-function-rawhandle-std-net-ml-1151365744) | `std/net.ml:1473` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
+| [`std.net.tcpRecv`](File-std-net-ml-1989130045.md#function-function-std-net-tcprecv-function-tcprecv-sock-maxbytes-std-net-ml-76662791) | `std/net.ml:1031` | 22 | 17 | 8 | 7 | 1 | 661.75 | 49.89 |
+| [`std.net.tcpRecvInto`](File-std-net-ml-1989130045.md#function-function-std-net-tcprecvinto-function-tcprecvinto-sock-destination-destinationoffset-count-std-net-ml-1543896470) | `std/net.ml:1008` | 9 | 11 | 5 | 4 | 1 | 489.31 | 59.68 |
+| [`std.net.tcpSendAll`](File-std-net-ml-1989130045.md#function-function-std-net-tcpsendall-function-tcpsendall-sock-data-std-net-ml-931993120) | `std/net.ml:968` | 27 | 21 | 10 | 12 | 2 | 824.37 | 47.01 |
+| [`std.net.tcpShutdown`](File-std-net-ml-1989130045.md#function-function-std-net-tcpshutdown-function-tcpshutdown-sock-how-std-net-ml-386614342) | `std/net.ml:1062` | 10 | 6 | 3 | 2 | 1 | 203.56 | 61.62 |
+| [`std.net.udpBind`](File-std-net-ml-1989130045.md#function-function-std-net-udpbind-function-udpbind-sock-port-std-net-ml-259267451) | `std/net.ml:1105` | 3 | 1 | 1 | 0 | 0 | 62.27 | 76.89 |
+| [`std.net.udpBindAddress`](File-std-net-ml-1989130045.md#function-function-std-net-udpbindaddress-function-udpbindaddress-sock-host-port-std-net-ml-1255165373) | `std/net.ml:1113` | 5 | 4 | 2 | 1 | 1 | 220.08 | 68.08 |
+| [`std.net.udpOpen`](File-std-net-ml-1989130045.md#function-function-std-net-udpopen-function-udpopen-std-net-ml-167881978) | `std/net.ml:1089` | 10 | 6 | 3 | 2 | 1 | 232.19 | 61.22 |
+| [`std.net.udpRecvFrom`](File-std-net-ml-1989130045.md#function-function-std-net-udprecvfrom-function-udprecvfrom-sock-maxbytes-std-net-ml-226021939) | `std/net.ml:1323` | 21 | 19 | 8 | 7 | 1 | 927.96 | 49.3 |
+| [`std.net.udpRecvFromInto`](File-std-net-ml-1989130045.md#function-function-std-net-udprecvfrominto-function-udprecvfrominto-sock-destination-destinationoffset-count-std-net-ml-2017068466) | `std/net.ml:1284` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
+| [`std.net.udpSendTo`](File-std-net-ml-1989130045.md#function-function-std-net-udpsendto-function-udpsendto-sock-host-port-data-std-net-ml-2003989505) | `std/net.ml:1248` | 24 | 16 | 7 | 6 | 1 | 771.1 | 48.74 |
+| [`std.net.UdpSocket.bind`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-bind-function-bind-port-std-net-ml-16149974) | `std/net.ml:1525` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
+| [`std.net.UdpSocket.bindAddress`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-bindaddress-function-bindaddress-host-port-std-net-ml-843368174) | `std/net.ml:1572` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.close`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-close-function-close-std-net-ml-573356093) | `std/net.ml:1641` | 7 | 7 | 3 | 2 | 1 | 203.13 | 65 |
+| [`std.net.UdpSocket.isClosed`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-isclosed-function-isclosed-std-net-ml-913489813) | `std/net.ml:1650` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
+| [`std.net.UdpSocket.localPort`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-localport-function-localport-std-net-ml-1876683785) | `std/net.ml:1578` | 4 | 3 | 2 | 1 | 1 | 116 | 72.14 |
+| [`std.net.UdpSocket.open`](Type-std-net-udpsocket-848686759.md#static_method-static-method-std-net-udpsocket-open-static-function-open-std-net-ml-1892000052) | `std/net.ml:1517` | 5 | 4 | 2 | 1 | 1 | 169.46 | 68.88 |
+| [`std.net.UdpSocket.rawHandle`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-rawhandle-function-rawhandle-std-net-ml-786980077) | `std/net.ml:1635` | 4 | 3 | 2 | 1 | 1 | 83.76 | 73.13 |
+| [`std.net.UdpSocket.receiveFrom`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-receivefrom-function-receivefrom-maxbytes-std-net-ml-1219401990) | `std/net.ml:1555` | 4 | 3 | 2 | 1 | 1 | 135.93 | 71.66 |
+| [`std.net.UdpSocket.receiveFromInto`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-receivefrominto-function-receivefrominto-destination-destinationoffset-count-std-net-ml-1258266449) | `std/net.ml:1564` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
+| [`std.net.UdpSocket.sendTo`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-sendto-function-sendto-host-port-data-std-net-ml-1361609212) | `std/net.ml:1548` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
+| [`std.net.UdpSocket.setBroadcast`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setbroadcast-function-setbroadcast-enabled-std-net-ml-428787652) | `std/net.ml:1592` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setDontRoute`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setdontroute-function-setdontroute-enabled-std-net-ml-1771616640) | `std/net.ml:1599` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setIPv4Ttl`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setipv4ttl-function-setipv4ttl-ttl-std-net-ml-1222588969) | `std/net.ml:1606` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setNonBlocking`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setnonblocking-function-setnonblocking-enabled-std-net-ml-2016524636) | `std/net.ml:1613` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setPortUnreachableReporting`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setportunreachablereporting-function-setportunreachablereporting-enabled-std-net-ml-440796190) | `std/net.ml:1620` | 4 | 3 | 2 | 1 | 1 | 114.45 | 72.18 |
+| [`std.net.UdpSocket.setReceiveTimeout`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setreceivetimeout-function-setreceivetimeout-milliseconds-std-net-ml-1810795555) | `std/net.ml:1532` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setReuseAddress`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setreuseaddress-function-setreuseaddress-enabled-std-net-ml-2144050096) | `std/net.ml:1585` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.setSendTimeout`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-setsendtimeout-function-setsendtimeout-milliseconds-std-net-ml-708661663) | `std/net.ml:1539` | 4 | 3 | 2 | 1 | 1 | 133.44 | 71.72 |
+| [`std.net.UdpSocket.tryReceiveFromInto`](Type-std-net-udpsocket-848686759.md#method-method-std-net-udpsocket-tryreceivefrominto-function-tryreceivefrominto-destination-destinationoffset-count-std-net-ml-1408492423) | `std/net.ml:1629` | 4 | 3 | 2 | 1 | 1 | 152.93 | 71.3 |
+| [`std.net.udpTryRecvFromInto`](File-std-net-ml-1989130045.md#function-function-std-net-udptryrecvfrominto-function-udptryrecvfrominto-sock-destination-destinationoffset-count-std-net-ml-784304660) | `std/net.ml:1294` | 3 | 1 | 1 | 0 | 0 | 96.21 | 75.57 |
 | [`std.path.changeExtension`](File-std-path-ml-701536411.md#function-function-std-path-changeextension-function-changeextension-path-newextension-std-path-ml-379942222) | `std/path.ml:136` | 9 | 11 | 6 | 5 | 1 | 480.56 | 59.6 |
 | [`std.path.directoryName`](File-std-path-ml-701536411.md#function-function-std-path-directoryname-function-directoryname-path-std-path-ml-1704846025) | `std/path.ml:114` | 8 | 10 | 5 | 4 | 1 | 320.43 | 62.08 |
 | [`std.path.extension`](File-std-path-ml-701536411.md#function-function-std-path-extension-function-extension-path-std-path-ml-598017679) | `std/path.ml:125` | 7 | 7 | 4 | 3 | 1 | 296.13 | 63.72 |
@@ -666,11 +873,15 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.platform.lineEnding`](File-std-platform-ml-201801091.md#function-function-std-platform-lineending-function-lineending-std-platform-ml-807574324) | `std/platform.ml:60` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
 | [`std.platform.operatingSystem`](File-std-platform-ml-201801091.md#function-function-std-platform-operatingsystem-function-operatingsystem-std-platform-ml-1171546320) | `std/platform.ml:15` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
 | [`std.platform.pathSeparator`](File-std-platform-ml-201801091.md#function-function-std-platform-pathseparator-function-pathseparator-std-platform-ml-2119383760) | `std/platform.ml:51` | 3 | 1 | 1 | 0 | 0 | 22.46 | 80 |
+| [`std.process.capture`](File-std-process-ml-507069519.md#function-function-std-process-capture-function-capture-command-std-process-ml-214803535) | `std/process.ml:303` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.process.captureOut`](File-std-process-ml-507069519.md#function-function-std-process-captureout-function-captureout-command-std-process-ml-1860266727) | `std/process.ml:311` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
 | [`std.process.currentDirectory`](File-std-process-ml-507069519.md#function-function-std-process-currentdirectory-function-currentdirectory-std-process-ml-1016102948) | `std/process.ml:151` | 6 | 5 | 3 | 2 | 1 | 206.32 | 66.42 |
 | [`std.process.environment`](File-std-process-ml-507069519.md#function-function-std-process-environment-function-environment-name-std-process-ml-1459757785) | `std/process.ml:129` | 10 | 12 | 7 | 6 | 1 | 523.19 | 58.21 |
+| [`std.process.exec`](File-std-process-ml-507069519.md#function-function-std-process-exec-function-exec-command-std-process-ml-1396450935) | `std/process.ml:292` | 6 | 6 | 4 | 3 | 1 | 238.42 | 65.84 |
 | [`std.process.executablePath`](File-std-process-ml-507069519.md#function-function-std-process-executablepath-function-executablepath-std-process-ml-649110652) | `std/process.ml:108` | 6 | 5 | 3 | 2 | 1 | 215.49 | 66.28 |
 | [`std.process.id`](File-std-process-ml-507069519.md#function-function-std-process-id-function-id-std-process-ml-156871044) | `std/process.ml:96` | 3 | 1 | 1 | 0 | 0 | 28.07 | 79.32 |
 | [`std.process.setCurrentDirectory`](File-std-process-ml-507069519.md#function-function-std-process-setcurrentdirectory-function-setcurrentdirectory-path-std-process-ml-2023618091) | `std/process.ml:167` | 5 | 5 | 4 | 3 | 1 | 200.67 | 68.09 |
+| [`std.process.where`](File-std-process-ml-507069519.md#function-function-std-process-where-function-where-executable-std-process-ml-2018803326) | `std/process.ml:318` | 17 | 19 | 9 | 9 | 2 | 649.28 | 52.26 |
 | [`std.random.autoSeeded`](File-std-random-ml-66683891.md#function-function-std-random-autoseeded-function-autoseeded-std-random-ml-320500032) | `std/random.ml:135` | 3 | 1 | 1 | 0 | 0 | 60.94 | 76.96 |
 | [`std.random.choice`](File-std-random-ml-66683891.md#function-function-std-random-choice-function-choice-rng-xs-std-random-ml-362850290) | `std/random.ml:161` | 10 | 6 | 3 | 2 | 1 | 199.04 | 61.69 |
 | [`std.random.RNG.nextBool`](Type-std-random-rng-1201142756.md#method-method-std-random-rng-nextbool-function-nextbool-std-random-ml-792594308) | `std/random.ml:84` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
@@ -682,6 +893,49 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.random.RNG.Seed`](Type-std-random-rng-1201142756.md#static_method-static-method-std-random-rng-seed-static-function-seed-seed-std-random-ml-1525826490) | `std/random.ml:36` | 15 | 9 | 4 | 4 | 2 | 354.63 | 55.95 |
 | [`std.random.seeded`](File-std-random-ml-66683891.md#function-function-std-random-seeded-function-seeded-seed-std-random-ml-2021080487) | `std/random.ml:111` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
 | [`std.random.shuffleInPlace`](File-std-random-ml-66683891.md#function-function-std-random-shuffleinplace-function-shuffleinplace-rng-xs-std-random-ml-2030459042) | `std/random.ml:142` | 14 | 10 | 3 | 2 | 1 | 354.63 | 56.74 |
+| [`std.reflect._module_image.decode_data`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-decode-data-function-decode-data-raw-std-reflect-module-image-ml-425788493) | `std/reflect/_module_image.ml:134` | 7 | 7 | 5 | 4 | 1 | 365 | 62.95 |
+| [`std.reflect._module_image.image_target`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-image-target-function-image-target-image-std-reflect-module-image-ml-1369719544) | `std/reflect/_module_image.ml:162` | 21 | 18 | 24 | 28 | 2 | 1602 | 45.49 |
+| [`std.reflect._module_image.read_header`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-read-header-function-read-header-file-image-size-std-reflect-module-image-ml-843705216) | `std/reflect/_module_image.ml:187` | 17 | 17 | 9 | 12 | 3 | 814.25 | 51.57 |
+| [`std.reflect._module_image.read_module`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-read-module-function-read-module-path-target-std-reflect-module-image-ml-2036128172) | `std/reflect/_module_image.ml:243` | 9 | 10 | 4 | 3 | 1 | 380.8 | 60.58 |
+| [`std.reflect._module_image.valid_utf8`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-valid-utf8-function-valid-utf8-raw-start-count-std-reflect-module-image-ml-1137360840) | `std/reflect/_module_image.ml:52` | 38 | 36 | 19 | 35 | 3 | 1219.54 | 41.37 |
+| [`std.reflect._native_image.NativeImage.beginClose`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-beginclose-synchronized-function-beginclose-std-reflect-native-image-ml-786222744) | `std/reflect/_native_image.ml:131` | 8 | 6 | 4 | 3 | 1 | 222.91 | 63.32 |
+| [`std.reflect._native_image.NativeImage.beginUse`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-beginuse-synchronized-function-beginuse-std-reflect-native-image-ml-354031598) | `std/reflect/_native_image.ml:88` | 7 | 4 | 4 | 3 | 1 | 211.52 | 64.74 |
+| [`std.reflect._native_image.NativeImage.close`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-close-function-close-std-reflect-native-image-ml-761863988) | `std/reflect/_native_image.ml:149` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
+| [`std.reflect._native_image.NativeImage.closeExclusive`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-closeexclusive-function-closeexclusive-shutdown-as-bool-std-reflect-native-image-ml-150057226) | `std/reflect/_native_image.ml:160` | 19 | 18 | 7 | 7 | 2 | 655.99 | 51.44 |
+| [`std.reflect._native_image.NativeImage.closeModule`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-closemodule-function-closemodule-std-reflect-native-image-ml-936432856) | `std/reflect/_native_image.ml:154` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
+| [`std.reflect._native_image.NativeImage.finishClose`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-finishclose-synchronized-function-finishclose-success-stopped-std-reflect-native-image-ml-1733843698) | `std/reflect/_native_image.ml:142` | 5 | 4 | 2 | 1 | 1 | 131.69 | 69.64 |
+| [`std.reflect._native_image.NativeImage.init`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-init-function-init-path-as-string-std-reflect-native-image-ml-214118374) | `std/reflect/_native_image.ml:73` | 8 | 6 | 4 | 3 | 1 | 302.21 | 62.39 |
+| [`std.reflect._native_image.NativeImage.releasePin`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-releasepin-synchronized-function-releasepin-pin-std-reflect-native-image-ml-289422033) | `std/reflect/_native_image.ml:98` | 6 | 5 | 2 | 1 | 1 | 167.37 | 67.19 |
+| [`std.reflect._native_image.NativeImage.retain`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-retain-function-retain-std-reflect-native-image-ml-1351296568) | `std/reflect/_native_image.ml:107` | 6 | 4 | 1 | 0 | 0 | 122.62 | 68.27 |
+| [`std.reflect._native_image.NativeImage.withSymbol`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-withsymbol-function-withsymbol-name-as-string-handler-std-reflect-native-image-ml-133118138) | `std/reflect/_native_image.ml:118` | 10 | 8 | 5 | 4 | 1 | 432.38 | 59.06 |
+| [`std.reflect.deployment.planLibrary`](File-std-reflect-deployment-ml-1341101037.md#function-function-std-reflect-deployment-planlibrary-function-planlibrary-path-as-string-searchdirectories-as-array-std-reflect-deployment-ml-619565012) | `std/reflect/deployment.ml:96` | 8 | 5 | 1 | 0 | 0 | 488.4 | 61.34 |
+| [`std.reflect.discovery.inspectLibrary`](File-std-reflect-discovery-ml-1404010636.md#function-function-std-reflect-discovery-inspectlibrary-function-inspectlibrary-path-as-string-target-as-string-std-reflect-discovery-ml-857275334) | `std/reflect/discovery.ml:322` | 58 | 49 | 41 | 51 | 3 | 4605.97 | 30.37 |
+| [`std.reflect.discovery.scan`](File-std-reflect-discovery-ml-1404010636.md#function-function-std-reflect-discovery-scan-function-scan-directory-as-string-std-reflect-discovery-ml-460752279) | `std/reflect/discovery.ml:391` | 19 | 16 | 5 | 7 | 2 | 855.07 | 50.9 |
+| [`std.reflect.resources.list`](File-std-reflect-resources-ml-1952886713.md#function-function-std-reflect-resources-list-function-list-path-std-reflect-resources-ml-579513961) | `std/reflect/resources.ml:129` | 4 | 3 | 2 | 1 | 1 | 125.1 | 71.91 |
+| [`std.reflect.resources.readBytes`](File-std-reflect-resources-ml-1952886713.md#function-function-std-reflect-resources-readbytes-function-readbytes-path-name-std-reflect-resources-ml-2028945583) | `std/reflect/resources.ml:150` | 4 | 3 | 2 | 1 | 1 | 175.69 | 70.88 |
+| [`std.reflect.resources.readText`](File-std-reflect-resources-ml-1952886713.md#function-function-std-reflect-resources-readtext-function-readtext-path-name-std-reflect-resources-ml-2019242277) | `std/reflect/resources.ml:158` | 5 | 4 | 2 | 1 | 1 | 227.55 | 67.98 |
+| [`std.reflect.resources.validName`](File-std-reflect-resources-ml-1952886713.md#function-function-std-reflect-resources-validname-function-validname-name-std-reflect-resources-ml-754251268) | `std/reflect/resources.ml:34` | 10 | 11 | 15 | 16 | 2 | 578.62 | 56.83 |
+| [`std.reflect.runtime.loadLibrary`](File-std-reflect-runtime-ml-2059947850.md#function-function-std-reflect-runtime-loadlibrary-function-loadlibrary-path-as-string-std-reflect-runtime-ml-2144618967) | `std/reflect/runtime.ml:135` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.reflect.runtime.RuntimeLibrary.callInt0`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-callint0-function-callint0-name-as-string-std-reflect-runtime-ml-265925113) | `std/reflect/runtime.ml:112` | 8 | 4 | 3 | 3 | 2 | 280 | 62.76 |
+| [`std.reflect.runtime.RuntimeLibrary.close`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-close-function-close-std-reflect-runtime-ml-821799227) | `std/reflect/runtime.ml:126` | 5 | 4 | 2 | 1 | 1 | 122.62 | 69.86 |
+| [`std.reflect.runtime.RuntimeLibrary.init`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-init-function-init-path-as-string-std-reflect-runtime-ml-1453545773) | `std/reflect/runtime.ml:73` | 23 | 19 | 5 | 5 | 2 | 860.08 | 49.08 |
+| [`std.reflect.runtime.RuntimeLibrary.types`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-types-function-types-std-reflect-runtime-ml-889196137) | `std/reflect/runtime.ml:106` | 3 | 1 | 1 | 0 | 0 | 38.04 | 78.39 |
+| [`std.reflect.shared.loadLibrary`](File-std-reflect-shared-ml-169824507.md#function-function-std-reflect-shared-loadlibrary-function-loadlibrary-path-as-string-deferred-as-bool-false-std-reflect-shared-ml-846111696) | `std/reflect/shared.ml:309` | 3 | 1 | 1 | 0 | 0 | 85.95 | 75.91 |
+| [`std.reflect.shared.SharedLibrary._attachedAddress`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-attachedaddress-function-attachedaddress-std-reflect-shared-ml-1481611606) | `std/reflect/shared.ml:228` | 9 | 7 | 3 | 3 | 2 | 397.46 | 60.58 |
+| [`std.reflect.shared.SharedLibrary.beginAttach`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-beginattach-synchronized-function-beginattach-std-reflect-shared-ml-31335706) | `std/reflect/shared.ml:201` | 7 | 8 | 4 | 3 | 1 | 261.52 | 64.1 |
+| [`std.reflect.shared.SharedLibrary.beginClose`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-beginclose-synchronized-function-beginclose-std-reflect-shared-ml-985048180) | `std/reflect/shared.ml:244` | 12 | 9 | 6 | 5 | 1 | 332.84 | 57.99 |
+| [`std.reflect.shared.SharedLibrary.close`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-close-function-close-std-reflect-shared-ml-246433070) | `std/reflect/shared.ml:272` | 4 | 3 | 2 | 1 | 1 | 136 | 71.66 |
+| [`std.reflect.shared.SharedLibrary.create`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-create-function-create-std-reflect-shared-ml-1719313642) | `std/reflect/shared.ml:293` | 6 | 5 | 2 | 1 | 1 | 254.79 | 65.91 |
+| [`std.reflect.shared.SharedLibrary.findType`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-findtype-synchronized-function-findtype-qualifiedname-as-string-std-reflect-shared-ml-1243237034) | `std/reflect/shared.ml:279` | 12 | 7 | 5 | 5 | 2 | 401.13 | 57.56 |
+| [`std.reflect.shared.SharedLibrary.finishAttach`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-finishattach-synchronized-function-finishattach-result-pinned-std-reflect-shared-ml-426241095) | `std/reflect/shared.ml:211` | 12 | 7 | 3 | 3 | 2 | 227.55 | 59.55 |
+| [`std.reflect.shared.SharedLibrary.finishClose`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-finishclose-synchronized-function-finishclose-result-std-reflect-shared-ml-195778185) | `std/reflect/shared.ml:260` | 9 | 6 | 2 | 1 | 1 | 199.69 | 62.81 |
+| [`std.reflect.shared.SharedLibrary.init`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-init-function-init-path-as-string-deferred-as-bool-false-std-reflect-shared-ml-2076927645) | `std/reflect/shared.ml:139` | 51 | 41 | 16 | 25 | 4 | 2237.31 | 37.14 |
+| [`std.reflect.shared.TypeInfo._address`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-address-function-address-std-reflect-shared-ml-911727304) | `std/reflect/shared.ml:68` | 4 | 2 | 1 | 0 | 0 | 55.35 | 74.53 |
+| [`std.reflect.shared.TypeInfo.create`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-create-function-create-std-reflect-shared-ml-1238149148) | `std/reflect/shared.ml:113` | 7 | 4 | 2 | 1 | 1 | 285.29 | 64.1 |
+| [`std.reflect.shared.TypeInfo.init`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-init-function-init-attach-typedeclaration-std-reflect-shared-ml-531403283) | `std/reflect/shared.ml:61` | 4 | 2 | 1 | 0 | 0 | 68.11 | 73.9 |
+| [`std.reflect.shared.TypeInfo.invoke0`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-invoke0-function-invoke0-receiver-methodname-as-string-std-reflect-shared-ml-1454632182) | `std/reflect/shared.ml:97` | 10 | 6 | 6 | 5 | 1 | 517.97 | 58.37 |
+| [`std.reflect.shared.TypeInfo.isInstance`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-isinstance-function-isinstance-value-std-reflect-shared-ml-1094585345) | `std/reflect/shared.ml:80` | 9 | 8 | 3 | 2 | 1 | 659.03 | 59.04 |
+| [`std.reflect.shared.TypeInfo.name`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-name-function-name-std-reflect-shared-ml-430776424) | `std/reflect/shared.ml:74` | 3 | 1 | 1 | 0 | 0 | 38.04 | 78.39 |
 | [`std.result.Option.andThen`](Type-std-result-option-1652402760.md#method-method-std-result-option-andthen-function-andthen-f-std-result-ml-1549329048) | `std/result.ml:86` | 6 | 3 | 2 | 1 | 1 | 126.71 | 68.03 |
 | [`std.result.Option.isNone`](Type-std-result-option-1652402760.md#method-method-std-result-option-isnone-function-isnone-std-result-ml-2144417308) | `std/result.ml:45` | 3 | 1 | 1 | 0 | 0 | 36.54 | 78.52 |
 | [`std.result.Option.isSome`](Type-std-result-option-1652402760.md#method-method-std-result-option-issome-function-issome-std-result-ml-965212188) | `std/result.ml:40` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
@@ -699,11 +953,11 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.result.Result.Ok`](Type-std-result-result-654473432.md#static_method-static-method-std-result-result-ok-static-function-ok-v-std-result-ml-455002863) | `std/result.ml:105` | 3 | 1 | 1 | 0 | 0 | 82.04 | 76.06 |
 | [`std.result.Result.unwrap`](Type-std-result-result-654473432.md#method-method-std-result-result-unwrap-function-unwrap-std-result-ml-271790180) | `std/result.ml:135` | 6 | 3 | 2 | 1 | 1 | 64.53 | 70.08 |
 | [`std.result.Result.unwrapOr`](Type-std-result-result-654473432.md#method-method-std-result-result-unwrapor-function-unwrapor-fallback-std-result-ml-1349488118) | `std/result.ml:127` | 6 | 3 | 2 | 1 | 1 | 74.01 | 69.67 |
-| [`std.sort.isSorted`](File-std-sort-ml-1000391650.md#function-function-std-sort-issorted-function-issorted-arr-lessfn-std-sort-ml-1072433950) | `std/sort.ml:226` | 18 | 11 | 6 | 6 | 2 | 417.09 | 53.46 |
+| [`std.sort.isSorted`](File-std-sort-ml-1000391650.md#function-function-std-sort-issorted-function-issorted-arr-lessfn-std-sort-ml-1072433950) | `std/sort.ml:217` | 6 | 3 | 2 | 1 | 1 | 166.8 | 67.2 |
 | [`std.sort.sort`](File-std-sort-ml-1000391650.md#function-function-std-sort-sort-function-sort-arr-std-sort-ml-333187585) | `std/sort.ml:39` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.sort.sortBy`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortby-function-sortby-arr-lessfn-std-sort-ml-529537194) | `std/sort.ml:46` | 76 | 68 | 21 | 46 | 4 | 2500.12 | 32.35 |
-| [`std.sort.sortFast`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortfast-function-sortfast-arr-std-sort-ml-1925522137) | `std/sort.ml:132` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.sort.sortFastBy`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortfastby-function-sortfastby-arr-lessfn-std-sort-ml-1761662250) | `std/sort.ml:139` | 63 | 54 | 14 | 32 | 4 | 1852.64 | 35.99 |
+| [`std.sort.sortBy`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortby-function-sortby-arr-lessfn-std-sort-ml-529537194) | `std/sort.ml:46` | 77 | 70 | 22 | 47 | 4 | 2604.94 | 31.97 |
+| [`std.sort.sortFast`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortfast-function-sortfast-arr-std-sort-ml-1925522137) | `std/sort.ml:134` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.sort.sortFastBy`](File-std-sort-ml-1000391650.md#function-function-std-sort-sortfastby-function-sortfastby-arr-lessfn-std-sort-ml-1761662250) | `std/sort.ml:141` | 61 | 55 | 16 | 26 | 3 | 2038.38 | 35.73 |
 | [`std.string.contains`](File-std-string-ml-1276545685.md#function-function-std-string-contains-function-contains-s-needle-std-string-ml-890712776) | `std/string.ml:109` | 7 | 4 | 2 | 1 | 1 | 151.27 | 66.03 |
 | [`std.string.countOf`](File-std-string-ml-1276545685.md#function-function-std-string-countof-function-countof-s-needle-std-string-ml-1466834176) | `std/string.ml:284` | 24 | 17 | 6 | 6 | 2 | 490.47 | 50.25 |
 | [`std.string.endsWith`](File-std-string-ml-1276545685.md#function-function-std-string-endswith-function-endswith-s-suffix-std-string-ml-1833247770) | `std/string.ml:72` | 3 | 1 | 1 | 0 | 0 | 53.15 | 77.38 |
@@ -739,36 +993,36 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.string_builder.StringBuilder.reserve`](Type-std-string-builder-stringbuilder-567404247.md#method-method-std-string-builder-stringbuilder-reserve-function-reserve-extra-std-string-builder-ml-1183173349) | `std/string_builder.ml:79` | 19 | 13 | 5 | 4 | 1 | 446.93 | 52.88 |
 | [`std.string_builder.StringBuilder.toString`](Type-std-string-builder-stringbuilder-567404247.md#method-method-std-string-builder-stringbuilder-tostring-function-tostring-std-string-builder-ml-1779129711) | `std/string_builder.ml:177` | 9 | 5 | 3 | 2 | 1 | 233.38 | 62.2 |
 | [`std.string_builder.StringBuilder.withCapacity`](Type-std-string-builder-stringbuilder-567404247.md#static_method-static-method-std-string-builder-stringbuilder-withcapacity-static-function-withcapacity-cap-std-string-builder-ml-306477140) | `std/string_builder.ml:56` | 10 | 6 | 3 | 2 | 1 | 255.41 | 60.93 |
-| [`std.test.assertApproxEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertapproxequal-function-assertapproxequal-actual-expected-epsilon-message-std-test-ml-1132070524) | `std/test.ml:167` | 12 | 13 | 7 | 6 | 1 | 599.71 | 56.07 |
-| [`std.test.assertContains`](File-std-test-ml-828131286.md#function-function-std-test-assertcontains-function-assertcontains-container-expected-message-std-test-ml-825710629) | `std/test.ml:143` | 18 | 15 | 9 | 14 | 4 | 708.45 | 51.45 |
-| [`std.test.assertEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertequal-function-assertequal-actual-expected-message-std-test-ml-356634818) | `std/test.ml:79` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
-| [`std.test.assertError`](File-std-test-ml-828131286.md#function-function-std-test-asserterror-function-asserterror-callback-message-std-test-ml-550210097) | `std/test.ml:183` | 8 | 9 | 4 | 3 | 1 | 350.94 | 61.94 |
-| [`std.test.assertErrorCode`](File-std-test-ml-828131286.md#function-function-std-test-asserterrorcode-function-asserterrorcode-callback-expected-code-message-std-test-ml-1026261057) | `std/test.ml:196` | 13 | 14 | 6 | 6 | 2 | 595.24 | 55.47 |
-| [`std.test.assertFalse`](File-std-test-ml-828131286.md#function-function-std-test-assertfalse-function-assertfalse-condition-message-std-test-ml-88733509) | `std/test.ml:69` | 5 | 5 | 3 | 2 | 1 | 141.78 | 69.28 |
-| [`std.test.assertNotEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertnotequal-function-assertnotequal-actual-unexpected-message-std-test-ml-1259841807) | `std/test.ml:90` | 6 | 6 | 3 | 2 | 1 | 218.51 | 66.24 |
-| [`std.test.assertNotNull`](File-std-test-ml-828131286.md#function-function-std-test-assertnotnull-function-assertnotnull-value-message-std-test-ml-1381145391) | `std/test.ml:121` | 5 | 5 | 3 | 2 | 1 | 155.59 | 69 |
-| [`std.test.assertNull`](File-std-test-ml-828131286.md#function-function-std-test-assertnull-function-assertnull-value-message-std-test-ml-1376579519) | `std/test.ml:111` | 6 | 6 | 3 | 2 | 1 | 212.61 | 66.32 |
-| [`std.test.assertSame`](File-std-test-ml-828131286.md#function-function-std-test-assertsame-function-assertsame-actual-expected-message-std-test-ml-1020169278) | `std/test.ml:101` | 6 | 6 | 3 | 2 | 1 | 226.18 | 66.14 |
-| [`std.test.assertTrue`](File-std-test-ml-828131286.md#function-function-std-test-asserttrue-function-asserttrue-condition-message-std-test-ml-139217435) | `std/test.ml:60` | 5 | 5 | 3 | 2 | 1 | 134.89 | 69.44 |
-| [`std.test.assertType`](File-std-test-ml-828131286.md#function-function-std-test-asserttype-function-asserttype-value-expected-type-message-std-test-ml-1636061718) | `std/test.ml:131` | 7 | 7 | 3 | 2 | 1 | 260.06 | 64.25 |
-| [`std.test.execute`](File-std-test-ml-828131286.md#function-function-std-test-execute-function-execute-suites-options-std-test-ml-1764874293) | `std/test.ml:512` | 71 | 70 | 32 | 116 | 7 | 4941.5 | 29.45 |
-| [`std.test.fail`](File-std-test-ml-828131286.md#function-function-std-test-fail-function-fail-message-test-failed-std-test-ml-285971369) | `std/test.ml:212` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
-| [`std.test.parseOptions`](File-std-test-ml-828131286.md#function-function-std-test-parseoptions-function-parseoptions-args-std-test-ml-1147878359) | `std/test.ml:729` | 32 | 33 | 26 | 47 | 4 | 1893.64 | 40.72 |
-| [`std.test.printConsole`](File-std-test-ml-828131286.md#function-function-std-test-printconsole-function-printconsole-summary-std-test-ml-1165059960) | `std/test.ml:696` | 16 | 14 | 7 | 15 | 3 | 1005.93 | 51.77 |
-| [`std.test.run`](File-std-test-ml-828131286.md#function-function-std-test-run-function-run-suites-args-std-test-ml-695526029) | `std/test.ml:765` | 17 | 17 | 7 | 8 | 2 | 797.66 | 51.9 |
-| [`std.test.RunOptions.defaults`](Type-std-test-runoptions-1972408287.md#static_method-static-method-std-test-runoptions-defaults-static-function-defaults-std-test-ml-1314628537) | `std/test.ml:339` | 3 | 1 | 1 | 0 | 0 | 114.22 | 75.05 |
-| [`std.test.RunSummary.exitCode`](Type-std-test-runsummary-1084060661.md#method-method-std-test-runsummary-exitcode-function-exitcode-std-test-ml-1038758472) | `std/test.ml:385` | 4 | 3 | 2 | 1 | 1 | 72.34 | 73.58 |
-| [`std.test.RunSummary.total`](Type-std-test-runsummary-1084060661.md#method-method-std-test-runsummary-total-function-total-std-test-ml-305676144) | `std/test.ml:380` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
-| [`std.test.Suite.add`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-add-function-add-name-callback-std-test-ml-1211349449) | `std/test.ml:280` | 5 | 3 | 1 | 0 | 0 | 135.93 | 69.68 |
-| [`std.test.Suite.addCase`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-addcase-function-addcase-test-case-std-test-ml-1923928176) | `std/test.ml:271` | 5 | 4 | 2 | 1 | 1 | 167.37 | 68.91 |
-| [`std.test.Suite.new`](Type-std-test-suite-2053891654.md#static_method-static-method-std-test-suite-new-static-function-new-name-std-test-ml-1686384689) | `std/test.ml:264` | 4 | 3 | 3 | 2 | 1 | 206.32 | 70.26 |
-| [`std.test.Suite.setAfterAll`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setafterall-function-setafterall-callback-std-test-ml-1919038420) | `std/test.ml:295` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
-| [`std.test.Suite.setAfterEach`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setaftereach-function-setaftereach-callback-std-test-ml-1141614794) | `std/test.ml:309` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
-| [`std.test.Suite.setBeforeAll`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setbeforeall-function-setbeforeall-callback-std-test-ml-161451938) | `std/test.ml:288` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
-| [`std.test.Suite.setBeforeEach`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setbeforeeach-function-setbeforeeach-callback-std-test-ml-923959146) | `std/test.ml:302` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
-| [`std.test.TestCase.new`](Type-std-test-testcase-658817446.md#static_method-static-method-std-test-testcase-new-static-function-new-name-callback-std-test-ml-1889384904) | `std/test.ml:240` | 5 | 5 | 4 | 3 | 1 | 341.32 | 66.48 |
-| [`std.test.toJson`](File-std-test-ml-828131286.md#function-function-std-test-tojson-function-tojson-summary-std-test-ml-1607339476) | `std/test.ml:646` | 13 | 10 | 4 | 6 | 3 | 1220.97 | 53.55 |
-| [`std.test.toJUnit`](File-std-test-ml-828131286.md#function-function-std-test-tojunit-function-tojunit-summary-std-test-ml-760967806) | `std/test.ml:662` | 31 | 22 | 11 | 31 | 5 | 1998.67 | 42.88 |
+| [`std.test.assertApproxEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertapproxequal-function-assertapproxequal-actual-expected-epsilon-message-std-test-ml-1132070524) | `std/test.ml:168` | 12 | 13 | 7 | 6 | 1 | 599.71 | 56.07 |
+| [`std.test.assertContains`](File-std-test-ml-828131286.md#function-function-std-test-assertcontains-function-assertcontains-container-expected-message-std-test-ml-825710629) | `std/test.ml:144` | 18 | 15 | 9 | 14 | 4 | 708.45 | 51.45 |
+| [`std.test.assertEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertequal-function-assertequal-actual-expected-message-std-test-ml-356634818) | `std/test.ml:80` | 6 | 6 | 3 | 2 | 1 | 256.76 | 65.75 |
+| [`std.test.assertError`](File-std-test-ml-828131286.md#function-function-std-test-asserterror-function-asserterror-callback-message-std-test-ml-550210097) | `std/test.ml:184` | 8 | 9 | 4 | 3 | 1 | 350.94 | 61.94 |
+| [`std.test.assertErrorCode`](File-std-test-ml-828131286.md#function-function-std-test-asserterrorcode-function-asserterrorcode-callback-expected-code-message-std-test-ml-1026261057) | `std/test.ml:197` | 13 | 14 | 6 | 6 | 2 | 595.24 | 55.47 |
+| [`std.test.assertFalse`](File-std-test-ml-828131286.md#function-function-std-test-assertfalse-function-assertfalse-condition-message-std-test-ml-88733509) | `std/test.ml:70` | 5 | 5 | 3 | 2 | 1 | 141.78 | 69.28 |
+| [`std.test.assertNotEqual`](File-std-test-ml-828131286.md#function-function-std-test-assertnotequal-function-assertnotequal-actual-unexpected-message-std-test-ml-1259841807) | `std/test.ml:91` | 6 | 6 | 3 | 2 | 1 | 218.51 | 66.24 |
+| [`std.test.assertNotNull`](File-std-test-ml-828131286.md#function-function-std-test-assertnotnull-function-assertnotnull-value-message-std-test-ml-1381145391) | `std/test.ml:122` | 5 | 5 | 3 | 2 | 1 | 155.59 | 69 |
+| [`std.test.assertNull`](File-std-test-ml-828131286.md#function-function-std-test-assertnull-function-assertnull-value-message-std-test-ml-1376579519) | `std/test.ml:112` | 6 | 6 | 3 | 2 | 1 | 212.61 | 66.32 |
+| [`std.test.assertSame`](File-std-test-ml-828131286.md#function-function-std-test-assertsame-function-assertsame-actual-expected-message-std-test-ml-1020169278) | `std/test.ml:102` | 6 | 6 | 3 | 2 | 1 | 226.18 | 66.14 |
+| [`std.test.assertTrue`](File-std-test-ml-828131286.md#function-function-std-test-asserttrue-function-asserttrue-condition-message-std-test-ml-139217435) | `std/test.ml:61` | 5 | 5 | 3 | 2 | 1 | 134.89 | 69.44 |
+| [`std.test.assertType`](File-std-test-ml-828131286.md#function-function-std-test-asserttype-function-asserttype-value-expected-type-message-std-test-ml-1636061718) | `std/test.ml:132` | 7 | 7 | 3 | 2 | 1 | 260.06 | 64.25 |
+| [`std.test.execute`](File-std-test-ml-828131286.md#function-function-std-test-execute-function-execute-suites-options-std-test-ml-1764874293) | `std/test.ml:513` | 74 | 73 | 32 | 116 | 7 | 5255.28 | 28.87 |
+| [`std.test.fail`](File-std-test-ml-828131286.md#function-function-std-test-fail-function-fail-message-test-failed-std-test-ml-285971369) | `std/test.ml:213` | 3 | 1 | 1 | 0 | 0 | 46.51 | 77.78 |
+| [`std.test.parseOptions`](File-std-test-ml-828131286.md#function-function-std-test-parseoptions-function-parseoptions-args-std-test-ml-1147878359) | `std/test.ml:733` | 32 | 33 | 26 | 47 | 4 | 1893.64 | 40.72 |
+| [`std.test.printConsole`](File-std-test-ml-828131286.md#function-function-std-test-printconsole-function-printconsole-summary-std-test-ml-1165059960) | `std/test.ml:700` | 16 | 14 | 7 | 15 | 3 | 1005.93 | 51.77 |
+| [`std.test.run`](File-std-test-ml-828131286.md#function-function-std-test-run-function-run-suites-args-std-test-ml-695526029) | `std/test.ml:769` | 17 | 17 | 7 | 8 | 2 | 797.66 | 51.9 |
+| [`std.test.RunOptions.defaults`](Type-std-test-runoptions-1972408287.md#static_method-static-method-std-test-runoptions-defaults-static-function-defaults-std-test-ml-1314628537) | `std/test.ml:340` | 3 | 1 | 1 | 0 | 0 | 114.22 | 75.05 |
+| [`std.test.RunSummary.exitCode`](Type-std-test-runsummary-1084060661.md#method-method-std-test-runsummary-exitcode-function-exitcode-std-test-ml-1038758472) | `std/test.ml:386` | 4 | 3 | 2 | 1 | 1 | 72.34 | 73.58 |
+| [`std.test.RunSummary.total`](Type-std-test-runsummary-1084060661.md#method-method-std-test-runsummary-total-function-total-std-test-ml-305676144) | `std/test.ml:381` | 3 | 1 | 1 | 0 | 0 | 64.53 | 76.79 |
+| [`std.test.Suite.add`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-add-function-add-name-callback-std-test-ml-1211349449) | `std/test.ml:281` | 5 | 3 | 1 | 0 | 0 | 135.93 | 69.68 |
+| [`std.test.Suite.addCase`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-addcase-function-addcase-test-case-std-test-ml-1923928176) | `std/test.ml:272` | 5 | 4 | 2 | 1 | 1 | 167.37 | 68.91 |
+| [`std.test.Suite.new`](Type-std-test-suite-2053891654.md#static_method-static-method-std-test-suite-new-static-function-new-name-std-test-ml-1686384689) | `std/test.ml:265` | 4 | 3 | 3 | 2 | 1 | 206.32 | 70.26 |
+| [`std.test.Suite.setAfterAll`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setafterall-function-setafterall-callback-std-test-ml-1919038420) | `std/test.ml:296` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
+| [`std.test.Suite.setAfterEach`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setaftereach-function-setaftereach-callback-std-test-ml-1141614794) | `std/test.ml:310` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
+| [`std.test.Suite.setBeforeAll`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setbeforeall-function-setbeforeall-callback-std-test-ml-161451938) | `std/test.ml:289` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
+| [`std.test.Suite.setBeforeEach`](Type-std-test-suite-2053891654.md#method-method-std-test-suite-setbeforeeach-function-setbeforeeach-callback-std-test-ml-923959146) | `std/test.ml:303` | 4 | 2 | 1 | 0 | 0 | 48.43 | 74.93 |
+| [`std.test.TestCase.new`](Type-std-test-testcase-658817446.md#static_method-static-method-std-test-testcase-new-static-function-new-name-callback-std-test-ml-1889384904) | `std/test.ml:241` | 5 | 5 | 4 | 3 | 1 | 341.32 | 66.48 |
+| [`std.test.toJson`](File-std-test-ml-828131286.md#function-function-std-test-tojson-function-tojson-summary-std-test-ml-1607339476) | `std/test.ml:650` | 13 | 10 | 4 | 6 | 3 | 1220.97 | 53.55 |
+| [`std.test.toJUnit`](File-std-test-ml-828131286.md#function-function-std-test-tojunit-function-tojunit-summary-std-test-ml-760967806) | `std/test.ml:666` | 31 | 22 | 11 | 31 | 5 | 1998.67 | 42.88 |
 | [`std.threading.Event.close`](Type-std-threading-event-883500562.md#method-method-std-threading-event-close-function-close-std-threading-ml-458936001) | `std/threading.ml:293` | 9 | 7 | 3 | 2 | 1 | 166.8 | 63.22 |
 | [`std.threading.Event.isClosed`](Type-std-threading-event-883500562.md#method-method-std-threading-event-isclosed-function-isclosed-std-threading-ml-424965693) | `std/threading.ml:288` | 3 | 1 | 1 | 0 | 0 | 31.7 | 78.95 |
 | [`std.threading.Event.IsClosed`](Type-std-threading-event-883500562.md#method-method-std-threading-event-isclosed-function-isclosed-std-threading-ml-2083169725) | `std/threading.ml:315` | 1 | 1 | 1 | 0 | 0 | 38.04 | 88.8 |
@@ -907,7 +1161,7 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 A clone group is an exact sequence of 6 normalized, contiguous code lines found more than once. Comments and formatting whitespace are ignored. Duplicated-line totals count overlapping windows only once.
 
-Found 161 clone group(s). At most 161 groups are shown.
+Found 245 clone group(s). At most 200 groups are shown.
 
 <details>
 <summary>Clone 1 — 3 occurrences</summary>
@@ -1067,187 +1321,297 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 11 — 2 occurrences</summary>
+<summary>Clone 11 — 9 occurrences</summary>
 
-    enum State
-    Empty = 0
-    Loading = 1
-    Ready = 2
-    Playing = 3
-    Paused = 4
+    if not _bytes_ok ( b ) then
+    return
+    end if
+    if not _int_ok ( off ) then
+    return
+    end if
 
-- [`std/audio.ml:31`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:22`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1010`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:473`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:542`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:561`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:636`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:657`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:954`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:972`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:992`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 12 — 2 occurrences</summary>
 
-    Empty = 0
-    Loading = 1
-    Ready = 2
-    Playing = 3
-    Paused = 4
-    Stopped = 5
+    return
+    end if
+    if not _int_ok ( off ) then
+    return
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
 
-- [`std/audio.ml:32`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:23`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1011`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:993`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 13 — 2 occurrences</summary>
 
-    Loading = 1
-    Ready = 2
-    Playing = 3
-    Paused = 4
-    Stopped = 5
-    Buffering = 6
+    end if
+    if not _int_ok ( off ) then
+    return
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return
 
-- [`std/audio.ml:33`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:24`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1012`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:994`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 14 — 2 occurrences</summary>
 
-    Ready = 2
-    Playing = 3
-    Paused = 4
-    Stopped = 5
-    Buffering = 6
-    Ended = 7
+    if not _int_ok ( off ) then
+    return
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return
+    end if
 
-- [`std/audio.ml:34`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:25`](File-std-video-ml-900169693.md)
-
-</details>
-
-<details>
-<summary>Clone 15 — 2 occurrences</summary>
-
-    Playing = 3
-    Paused = 4
-    Stopped = 5
-    Buffering = 6
-    Ended = 7
-    Failed = 8
-
-- [`std/audio.ml:35`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:26`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1013`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:995`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 16 — 2 occurrences</summary>
+<summary>Clone 15 — 9 occurrences</summary>
 
-    Paused = 4
-    Stopped = 5
-    Buffering = 6
-    Ended = 7
-    Failed = 8
-    Closed = 9
+    if not _bytes_ok ( b ) then
+    return false
+    end if
+    if not _int_ok ( off ) then
+    return false
+    end if
 
-- [`std/audio.ml:36`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:27`](File-std-video-ml-900169693.md)
-
-</details>
-
-<details>
-<summary>Clone 17 — 2 occurrences</summary>
-
-    Stopped = 5
-    Buffering = 6
-    Ended = 7
-    Failed = 8
-    Closed = 9
-    end enum
-
-- [`std/audio.ml:37`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:28`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1031`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1054`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1079`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1102`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:449`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:491`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:517`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:581`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:609`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 18 — 2 occurrences</summary>
+<summary>Clone 16 — 4 occurrences</summary>
 
-    enum EventKind
-    Ready = 1
-    Playing = 2
-    Paused = 3
-    Stopped = 4
-    Buffering = 5
+    return false
+    end if
+    if not _int_ok ( off ) then
+    return false
+    end if
+    if not _numeric_ok ( value ) then
 
-- [`std/audio.ml:45`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:36`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1032`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1055`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1080`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1103`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 17 — 4 occurrences</summary>
+
+    end if
+    if not _int_ok ( off ) then
+    return false
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+
+- [`std/bytes.ml:1033`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1056`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1081`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1104`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 18 — 4 occurrences</summary>
+
+    if not _int_ok ( off ) then
+    return false
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+
+- [`std/bytes.ml:1034`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1057`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1082`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1105`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 19 — 2 occurrences</summary>
 
-    Ready = 1
-    Playing = 2
-    Paused = 3
-    Stopped = 4
-    Buffering = 5
-    Ended = 6
+    return false
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 4 , len ( b ) ) then
 
-- [`std/audio.ml:46`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:37`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1035`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1058`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 20 — 2 occurrences</summary>
 
-    Playing = 2
-    Paused = 3
-    Stopped = 4
-    Buffering = 5
-    Ended = 6
-    FormatChanged = 7
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 4 , len ( b ) ) then
+    return false
 
-- [`std/audio.ml:47`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:38`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1036`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1059`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 21 — 2 occurrences</summary>
 
-    Paused = 3
-    Stopped = 4
-    Buffering = 5
-    Ended = 6
-    FormatChanged = 7
-    Error = 8
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 4 , len ( b ) ) then
+    return false
+    end if
 
-- [`std/audio.ml:48`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:39`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1037`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1060`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
 <summary>Clone 22 — 2 occurrences</summary>
 
-    Stopped = 4
-    Buffering = 5
-    Ended = 6
-    FormatChanged = 7
-    Error = 8
-    end enum
+    return false
+    end if
+    if not _check_range ( off , 4 , len ( b ) ) then
+    return false
+    end if
+    holder = _CarrierF32 ( 0.0 )
 
-- [`std/audio.ml:49`](File-std-audio-ml-1379868758.md)
-- [`std/video.ml:40`](File-std-video-ml-900169693.md)
+- [`std/bytes.ml:1038`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1061`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 23 — 4 occurrences</summary>
+<summary>Clone 23 — 2 occurrences</summary>
+
+    end if
+    if not _check_range ( off , 4 , len ( b ) ) then
+    return false
+    end if
+    holder = _CarrierF32 ( 0.0 )
+    holder . value = value
+
+- [`std/bytes.ml:1039`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1062`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 24 — 2 occurrences</summary>
+
+    return false
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+
+- [`std/bytes.ml:1083`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1106`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 25 — 2 occurrences</summary>
+
+    end if
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return false
+
+- [`std/bytes.ml:1084`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1107`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 26 — 2 occurrences</summary>
+
+    if not _numeric_ok ( value ) then
+    return false
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return false
+    end if
+
+- [`std/bytes.ml:1085`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1108`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 27 — 2 occurrences</summary>
+
+    return false
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return false
+    end if
+    holder = _CarrierF64 ( 0.0 )
+
+- [`std/bytes.ml:1086`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1109`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 28 — 2 occurrences</summary>
+
+    end if
+    if not _check_range ( off , 8 , len ( b ) ) then
+    return false
+    end if
+    holder = _CarrierF64 ( 0.0 )
+    holder . value = value
+
+- [`std/bytes.ml:1087`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1110`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 29 — 4 occurrences</summary>
 
     if typeof ( a ) != "bytes" then
     return
@@ -1256,15 +1620,75 @@ Found 161 clone group(s). At most 161 groups are shown.
     return
     end if
 
+- [`std/bytes.ml:1125`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1164`](File-std-bytes-ml-1351945333.md)
 - [`std/bytes.ml:134`](File-std-bytes-ml-1351945333.md)
 - [`std/bytes.ml:341`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:671`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:710`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 24 — 2 occurrences</summary>
+<summary>Clone 30 — 2 occurrences</summary>
+
+    return
+    end if
+    if typeof ( b ) != "bytes" then
+    return
+    end if
+    if len ( a ) != len ( b ) then
+
+- [`std/bytes.ml:1126`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1165`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 31 — 2 occurrences</summary>
+
+    end if
+    if typeof ( b ) != "bytes" then
+    return
+    end if
+    if len ( a ) != len ( b ) then
+    return
+
+- [`std/bytes.ml:1127`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1166`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 32 — 2 occurrences</summary>
+
+    if typeof ( b ) != "bytes" then
+    return
+    end if
+    if len ( a ) != len ( b ) then
+    return
+    end if
+
+- [`std/bytes.ml:1128`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1167`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 33 — 2 occurrences</summary>
+
+    label words
+    cmp i , wordLimit
+    jge done
+    mov left , dword [ a . data + i ]
+    mov right , dword [ b . data + i ]
+    xor left , right
+
+- [`std/bytes.ml:1141`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:1179`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 34 — 2 occurrences</summary>
 
     if typeof ( a ) != "bytes" then
     return false
@@ -1279,7 +1703,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 25 — 3 occurrences</summary>
+<summary>Clone 35 — 3 occurrences</summary>
 
     if typeof ( hay ) != "bytes" then
     return
@@ -1295,7 +1719,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 26 — 2 occurrences</summary>
+<summary>Clone 36 — 2 occurrences</summary>
 
     return
     end if
@@ -1310,7 +1734,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 27 — 2 occurrences</summary>
+<summary>Clone 37 — 2 occurrences</summary>
 
     end if
     if typeof ( needle ) != "bytes" then
@@ -1325,7 +1749,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 28 — 2 occurrences</summary>
+<summary>Clone 38 — 2 occurrences</summary>
 
     if typeof ( needle ) != "bytes" then
     return
@@ -1340,25 +1764,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 29 — 5 occurrences</summary>
-
-    if not _bytes_ok ( b ) then
-    return false
-    end if
-    if not _int_ok ( off ) then
-    return false
-    end if
-
-- [`std/bytes.ml:442`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:484`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:510`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:574`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:602`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 30 — 5 occurrences</summary>
+<summary>Clone 39 — 5 occurrences</summary>
 
     return false
     end if
@@ -1367,313 +1773,295 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
     if not _int_ok ( value ) then
 
-- [`std/bytes.ml:443`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:485`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:511`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:575`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:603`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 31 — 5 occurrences</summary>
-
-    end if
-    if not _int_ok ( off ) then
-    return false
-    end if
-    if not _int_ok ( value ) then
-    return false
-
-- [`std/bytes.ml:444`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:486`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:512`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:576`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:604`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 32 — 5 occurrences</summary>
-
-    if not _int_ok ( off ) then
-    return false
-    end if
-    if not _int_ok ( value ) then
-    return false
-    end if
-
-- [`std/bytes.ml:445`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:487`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:513`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:577`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:605`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 33 — 5 occurrences</summary>
-
-    if not _bytes_ok ( b ) then
-    return
-    end if
-    if not _int_ok ( off ) then
-    return
-    end if
-
-- [`std/bytes.ml:466`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:535`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:554`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:629`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:650`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 34 — 5 occurrences</summary>
-
-    return
-    end if
-    if not _int_ok ( off ) then
-    return
-    end if
-    n = len ( b )
-
-- [`std/bytes.ml:467`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:536`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:555`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:630`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:651`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 35 — 2 occurrences</summary>
-
-    return false
-    end if
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFF then
-
-- [`std/bytes.ml:488`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:514`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 36 — 2 occurrences</summary>
-
-    end if
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFF then
-    return false
-
-- [`std/bytes.ml:489`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:515`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 37 — 2 occurrences</summary>
-
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFF then
-    return false
-    end if
-
-- [`std/bytes.ml:490`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:516`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 38 — 2 occurrences</summary>
-
-    return false
-    end if
-    if value < 0 or value > 0xFFFF then
-    return false
-    end if
-    n = len ( b )
-
-- [`std/bytes.ml:491`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:517`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 39 — 2 occurrences</summary>
-
-    end if
-    if value < 0 or value > 0xFFFF then
-    return false
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-
+- [`std/bytes.ml:450`](File-std-bytes-ml-1351945333.md)
 - [`std/bytes.ml:492`](File-std-bytes-ml-1351945333.md)
 - [`std/bytes.ml:518`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 40 — 2 occurrences</summary>
-
-    if value < 0 or value > 0xFFFF then
-    return false
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-    return false
-
-- [`std/bytes.ml:493`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:519`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 41 — 2 occurrences</summary>
-
-    return false
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-    return false
-    end if
-
-- [`std/bytes.ml:494`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:520`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 42 — 2 occurrences</summary>
-
-    end if
-    if not _int_ok ( off ) then
-    return
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-
-- [`std/bytes.ml:537`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:556`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 43 — 2 occurrences</summary>
-
-    if not _int_ok ( off ) then
-    return
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-    return
-
-- [`std/bytes.ml:538`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:557`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 44 — 2 occurrences</summary>
-
-    return
-    end if
-    n = len ( b )
-    if not _check_range ( off , 2 , n ) then
-    return
-    end if
-
-- [`std/bytes.ml:539`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:558`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 45 — 2 occurrences</summary>
-
-    return false
-    end if
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFFFFFF then
-
-- [`std/bytes.ml:578`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:606`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 46 — 2 occurrences</summary>
-
-    end if
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFFFFFF then
-    return false
-
-- [`std/bytes.ml:579`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:607`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 47 — 2 occurrences</summary>
-
-    if not _int_ok ( value ) then
-    return false
-    end if
-    if value < 0 or value > 0xFFFFFFFF then
-    return false
-    end if
-
-- [`std/bytes.ml:580`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:608`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 48 — 2 occurrences</summary>
-
-    return false
-    end if
-    if value < 0 or value > 0xFFFFFFFF then
-    return false
-    end if
-    n = len ( b )
-
-- [`std/bytes.ml:581`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:609`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 49 — 2 occurrences</summary>
-
-    end if
-    if value < 0 or value > 0xFFFFFFFF then
-    return false
-    end if
-    n = len ( b )
-    if not _check_range ( off , 4 , n ) then
-
 - [`std/bytes.ml:582`](File-std-bytes-ml-1351945333.md)
 - [`std/bytes.ml:610`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
+<summary>Clone 40 — 5 occurrences</summary>
+
+    end if
+    if not _int_ok ( off ) then
+    return false
+    end if
+    if not _int_ok ( value ) then
+    return false
+
+- [`std/bytes.ml:451`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:493`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:519`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:583`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:611`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 41 — 5 occurrences</summary>
+
+    if not _int_ok ( off ) then
+    return false
+    end if
+    if not _int_ok ( value ) then
+    return false
+    end if
+
+- [`std/bytes.ml:452`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:494`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:520`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:584`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:612`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 42 — 5 occurrences</summary>
+
+    return
+    end if
+    if not _int_ok ( off ) then
+    return
+    end if
+    n = len ( b )
+
+- [`std/bytes.ml:474`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:543`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:562`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:637`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:658`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 43 — 2 occurrences</summary>
+
+    return false
+    end if
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFF then
+
+- [`std/bytes.ml:495`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:521`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 44 — 2 occurrences</summary>
+
+    end if
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFF then
+    return false
+
+- [`std/bytes.ml:496`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:522`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 45 — 2 occurrences</summary>
+
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFF then
+    return false
+    end if
+
+- [`std/bytes.ml:497`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:523`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 46 — 2 occurrences</summary>
+
+    return false
+    end if
+    if value < 0 or value > 0xFFFF then
+    return false
+    end if
+    n = len ( b )
+
+- [`std/bytes.ml:498`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:524`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 47 — 2 occurrences</summary>
+
+    end if
+    if value < 0 or value > 0xFFFF then
+    return false
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+
+- [`std/bytes.ml:499`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:525`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 48 — 2 occurrences</summary>
+
+    if value < 0 or value > 0xFFFF then
+    return false
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+    return false
+
+- [`std/bytes.ml:500`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:526`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 49 — 2 occurrences</summary>
+
+    return false
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+    return false
+    end if
+
+- [`std/bytes.ml:501`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:527`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
 <summary>Clone 50 — 2 occurrences</summary>
+
+    end if
+    if not _int_ok ( off ) then
+    return
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+
+- [`std/bytes.ml:544`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:563`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 51 — 2 occurrences</summary>
+
+    if not _int_ok ( off ) then
+    return
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+    return
+
+- [`std/bytes.ml:545`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:564`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 52 — 2 occurrences</summary>
+
+    return
+    end if
+    n = len ( b )
+    if not _check_range ( off , 2 , n ) then
+    return
+    end if
+
+- [`std/bytes.ml:546`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:565`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 53 — 2 occurrences</summary>
+
+    return false
+    end if
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFFFFFF then
+
+- [`std/bytes.ml:585`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:613`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 54 — 2 occurrences</summary>
+
+    end if
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFFFFFF then
+    return false
+
+- [`std/bytes.ml:586`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:614`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 55 — 2 occurrences</summary>
+
+    if not _int_ok ( value ) then
+    return false
+    end if
+    if value < 0 or value > 0xFFFFFFFF then
+    return false
+    end if
+
+- [`std/bytes.ml:587`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:615`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 56 — 2 occurrences</summary>
+
+    return false
+    end if
+    if value < 0 or value > 0xFFFFFFFF then
+    return false
+    end if
+    n = len ( b )
+
+- [`std/bytes.ml:588`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:616`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 57 — 2 occurrences</summary>
+
+    end if
+    if value < 0 or value > 0xFFFFFFFF then
+    return false
+    end if
+    n = len ( b )
+    if not _check_range ( off , 4 , n ) then
+
+- [`std/bytes.ml:589`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:617`](File-std-bytes-ml-1351945333.md)
+
+</details>
+
+<details>
+<summary>Clone 58 — 2 occurrences</summary>
 
     if value < 0 or value > 0xFFFFFFFF then
     return false
@@ -1682,13 +2070,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     if not _check_range ( off , 4 , n ) then
     return false
 
-- [`std/bytes.ml:583`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:611`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:590`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:618`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 51 — 2 occurrences</summary>
+<summary>Clone 59 — 2 occurrences</summary>
 
     return false
     end if
@@ -1697,13 +2085,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return false
     end if
 
-- [`std/bytes.ml:584`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:612`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:591`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:619`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 52 — 2 occurrences</summary>
+<summary>Clone 60 — 2 occurrences</summary>
 
     end if
     if not _int_ok ( off ) then
@@ -1712,13 +2100,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     n = len ( b )
     if not _check_range ( off , 4 , n ) then
 
-- [`std/bytes.ml:631`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:652`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:638`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:659`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 53 — 2 occurrences</summary>
+<summary>Clone 61 — 2 occurrences</summary>
 
     if not _int_ok ( off ) then
     return
@@ -1727,13 +2115,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     if not _check_range ( off , 4 , n ) then
     return
 
-- [`std/bytes.ml:632`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:653`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:639`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:660`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 54 — 2 occurrences</summary>
+<summary>Clone 62 — 2 occurrences</summary>
 
     return
     end if
@@ -1742,13 +2130,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return
     end if
 
-- [`std/bytes.ml:633`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:654`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:640`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:661`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 55 — 2 occurrences</summary>
+<summary>Clone 63 — 2 occurrences</summary>
 
     end if
     n = len ( b )
@@ -1757,13 +2145,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
     b0 = b [ off ] & 0xFF
 
-- [`std/bytes.ml:634`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:655`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:641`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:662`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 56 — 2 occurrences</summary>
+<summary>Clone 64 — 2 occurrences</summary>
 
     n = len ( b )
     if not _check_range ( off , 4 , n ) then
@@ -1772,13 +2160,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     b0 = b [ off ] & 0xFF
     b1 = b [ off + 1 ] & 0xFF
 
-- [`std/bytes.ml:635`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:656`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:642`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:663`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 57 — 2 occurrences</summary>
+<summary>Clone 65 — 2 occurrences</summary>
 
     if not _check_range ( off , 4 , n ) then
     return
@@ -1787,13 +2175,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     b1 = b [ off + 1 ] & 0xFF
     b2 = b [ off + 2 ] & 0xFF
 
-- [`std/bytes.ml:636`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:657`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:643`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:664`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 58 — 2 occurrences</summary>
+<summary>Clone 66 — 2 occurrences</summary>
 
     return
     end if
@@ -1802,73 +2190,58 @@ Found 161 clone group(s). At most 161 groups are shown.
     b2 = b [ off + 2 ] & 0xFF
     b3 = b [ off + 3 ] & 0xFF
 
-- [`std/bytes.ml:637`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:658`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:644`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:665`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 59 — 2 occurrences</summary>
+<summary>Clone 67 — 2 occurrences</summary>
 
     return
     end if
-    if typeof ( b ) != "bytes" then
+    if not _int_ok ( off ) then
     return
     end if
-    if len ( a ) != len ( b ) then
+    if not _check_range ( off , 4 , len ( b ) ) then
 
-- [`std/bytes.ml:672`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:711`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:955`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:973`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 60 — 2 occurrences</summary>
+<summary>Clone 68 — 2 occurrences</summary>
 
     end if
-    if typeof ( b ) != "bytes" then
+    if not _int_ok ( off ) then
     return
     end if
-    if len ( a ) != len ( b ) then
+    if not _check_range ( off , 4 , len ( b ) ) then
     return
 
-- [`std/bytes.ml:673`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:712`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:956`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:974`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 61 — 2 occurrences</summary>
+<summary>Clone 69 — 2 occurrences</summary>
 
-    if typeof ( b ) != "bytes" then
+    if not _int_ok ( off ) then
     return
     end if
-    if len ( a ) != len ( b ) then
+    if not _check_range ( off , 4 , len ( b ) ) then
     return
     end if
 
-- [`std/bytes.ml:674`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:713`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:957`](File-std-bytes-ml-1351945333.md)
+- [`std/bytes.ml:975`](File-std-bytes-ml-1351945333.md)
 
 </details>
 
 <details>
-<summary>Clone 62 — 2 occurrences</summary>
-
-    label words
-    cmp i , wordLimit
-    jge done
-    mov left , dword [ a . data + i ]
-    mov right , dword [ b . data + i ]
-    xor left , right
-
-- [`std/bytes.ml:687`](File-std-bytes-ml-1351945333.md)
-- [`std/bytes.ml:725`](File-std-bytes-ml-1351945333.md)
-
-</details>
-
-<details>
-<summary>Clone 63 — 2 occurrences</summary>
+<summary>Clone 70 — 2 occurrences</summary>
 
     written = written + 1
     if literalLength >= 15 then written = _writeLength ( output , written , literalLength - 15 ) end if
@@ -1883,7 +2256,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 64 — 2 occurrences</summary>
+<summary>Clone 71 — 2 occurrences</summary>
 
     i = 0
     while i < 8
@@ -1893,12 +2266,12 @@ Found 161 clone group(s). At most 161 groups are shown.
     end function
 
 - [`std/concurrent/shared_value.ml:107`](File-std-concurrent-shared-value-ml-2112657235.md)
-- [`std/net.ml:493`](File-std-net-ml-1989130045.md)
+- [`std/net.ml:690`](File-std-net-ml-1989130045.md)
 
 </details>
 
 <details>
-<summary>Clone 65 — 2 occurrences</summary>
+<summary>Clone 72 — 2 occurrences</summary>
 
     this . callback = void
     this . data = void
@@ -1907,13 +2280,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return true
     end function
 
-- [`std/concurrent/thread_pool.ml:136`](File-std-concurrent-thread-pool-ml-72857761.md)
-- [`std/concurrent/thread_pool.ml:151`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:218`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:233`](File-std-concurrent-thread-pool-ml-72857761.md)
 
 </details>
 
 <details>
-<summary>Clone 66 — 2 occurrences</summary>
+<summary>Clone 73 — 2 occurrences</summary>
 
     if not this . guard . acquire ( ) then return false end if
     if this . closed or this . stopping then
@@ -1922,13 +2295,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
     this . accepting = false
 
-- [`std/concurrent/thread_pool.ml:448`](File-std-concurrent-thread-pool-ml-72857761.md)
-- [`std/concurrent/thread_pool.ml:462`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:528`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:542`](File-std-concurrent-thread-pool-ml-72857761.md)
 
 </details>
 
 <details>
-<summary>Clone 67 — 2 occurrences</summary>
+<summary>Clone 74 — 2 occurrences</summary>
 
     if this . closed or this . stopping then
     this . guard . release ( )
@@ -1937,13 +2310,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     this . accepting = false
     this . stopping = true
 
-- [`std/concurrent/thread_pool.ml:449`](File-std-concurrent-thread-pool-ml-72857761.md)
-- [`std/concurrent/thread_pool.ml:463`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:529`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:543`](File-std-concurrent-thread-pool-ml-72857761.md)
 
 </details>
 
 <details>
-<summary>Clone 68 — 2 occurrences</summary>
+<summary>Clone 75 — 2 occurrences</summary>
 
     i = i + 1
     end while
@@ -1952,13 +2325,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     this . guard . release ( )
     return true
 
-- [`std/concurrent/thread_pool.ml:492`](File-std-concurrent-thread-pool-ml-72857761.md)
-- [`std/concurrent/thread_pool.ml:508`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:572`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:588`](File-std-concurrent-thread-pool-ml-72857761.md)
 
 </details>
 
 <details>
-<summary>Clone 69 — 2 occurrences</summary>
+<summary>Clone 76 — 2 occurrences</summary>
 
     end while
     if not this . guard . acquire ( ) then return false end if
@@ -1967,13 +2340,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return true
     end function
 
-- [`std/concurrent/thread_pool.ml:493`](File-std-concurrent-thread-pool-ml-72857761.md)
-- [`std/concurrent/thread_pool.ml:509`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:573`](File-std-concurrent-thread-pool-ml-72857761.md)
+- [`std/concurrent/thread_pool.ml:589`](File-std-concurrent-thread-pool-ml-72857761.md)
 
 </details>
 
 <details>
-<summary>Clone 70 — 2 occurrences</summary>
+<summary>Clone 77 — 2 occurrences</summary>
 
     function max ( a , b )
     if a > b then
@@ -1988,7 +2361,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 71 — 2 occurrences</summary>
+<summary>Clone 78 — 2 occurrences</summary>
 
     function clamp ( x , lo , hi )
     if x < lo then
@@ -2003,7 +2376,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 72 — 2 occurrences</summary>
+<summary>Clone 79 — 2 occurrences</summary>
 
     if x < lo then
     return lo
@@ -2018,7 +2391,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 73 — 2 occurrences</summary>
+<summary>Clone 80 — 2 occurrences</summary>
 
     return lo
     end if
@@ -2033,7 +2406,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 74 — 2 occurrences</summary>
+<summary>Clone 81 — 2 occurrences</summary>
 
     end if
     if x > hi then
@@ -2048,7 +2421,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 75 — 2 occurrences</summary>
+<summary>Clone 82 — 2 occurrences</summary>
 
     if x < 0 then
     return - 1
@@ -2063,7 +2436,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 76 — 2 occurrences</summary>
+<summary>Clone 83 — 2 occurrences</summary>
 
     return - 1
     end if
@@ -2078,7 +2451,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 77 — 2 occurrences</summary>
+<summary>Clone 84 — 2 occurrences</summary>
 
     end if
     if x > 0 then
@@ -2093,7 +2466,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 78 — 2 occurrences</summary>
+<summary>Clone 85 — 2 occurrences</summary>
 
     function min ( a , b )
     if a < b then
@@ -2108,7 +2481,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 79 — 2 occurrences</summary>
+<summary>Clone 86 — 2 occurrences</summary>
 
     function _putU32 ( buffer , offset , value )
     buffer [ offset ] = value & 0xFF
@@ -2117,13 +2490,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     buffer [ offset + 3 ] = ( value >> 24 ) & 0xFF
     end function
 
-- [`std/crypto/_cng.ml:108`](File-std-crypto-cng-ml-1099901917.md)
-- [`std/net.ml:483`](File-std-net-ml-1989130045.md)
+- [`std/crypto/_cng.ml:129`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/net.ml:680`](File-std-net-ml-1989130045.md)
 
 </details>
 
 <details>
-<summary>Clone 80 — 2 occurrences</summary>
+<summary>Clone 87 — 2 occurrences</summary>
 
     ok = provider != 0
     if ok then
@@ -2132,13 +2505,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     ok = status == 0 and privateHandle != 0
     end if
 
-- [`std/crypto/_cng.ml:354`](File-std-crypto-cng-ml-1099901917.md)
-- [`std/crypto/_cng.ml:390`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:377`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:413`](File-std-crypto-cng-ml-1099901917.md)
 
 </details>
 
 <details>
-<summary>Clone 81 — 2 occurrences</summary>
+<summary>Clone 88 — 2 occurrences</summary>
 
     if ok then
     status = BCryptImportKeyPair ( provider , 0 , "ECCPRIVATEBLOB" , privateHandleBytes , nativeBytesPtr ( privateBlob ) , len ( privateBlob ) , 0 )
@@ -2147,13 +2520,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
     if ok then
 
-- [`std/crypto/_cng.ml:355`](File-std-crypto-cng-ml-1099901917.md)
-- [`std/crypto/_cng.ml:391`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:378`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:414`](File-std-crypto-cng-ml-1099901917.md)
 
 </details>
 
 <details>
-<summary>Clone 82 — 2 occurrences</summary>
+<summary>Clone 89 — 2 occurrences</summary>
 
     _zero ( resultLength )
     _zero ( privateBlob )
@@ -2162,13 +2535,271 @@ Found 161 clone group(s). At most 161 groups are shown.
     return ok
     end function
 
-- [`std/crypto/_cng.ml:369`](File-std-crypto-cng-ml-1099901917.md)
-- [`std/crypto/_cng.ml:430`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:392`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:453`](File-std-crypto-cng-ml-1099901917.md)
 
 </details>
 
 <details>
-<summary>Clone 83 — 2 occurrences</summary>
+<summary>Clone 90 — 2 occurrences</summary>
+
+    if keyHandle != 0 then BCryptDestroyKey ( keyHandle ) end if
+    if provider != 0 then BCryptCloseAlgorithmProvider ( provider , 0 ) end if
+    _zero ( providerBytes )
+    _zero ( keyBytes )
+    _zero ( resultLength )
+    _zero ( privateBlob )
+
+- [`std/crypto/_cng.ml:534`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_cng.ml:569`](File-std-crypto-cng-ml-1099901917.md)
+
+</details>
+
+<details>
+<summary>Clone 91 — 2 occurrences</summary>
+
+    if not ok then
+    _zero ( privateKey )
+    _zero ( publicKey )
+    end if
+    return ok
+    end function
+
+- [`std/crypto/_cng.ml:540`](File-std-crypto-cng-ml-1099901917.md)
+- [`std/crypto/_openssl.ml:471`](File-std-crypto-openssl-ml-882852629.md)
+
+</details>
+
+<details>
+<summary>Clone 92 — 2 occurrences</summary>
+
+    function _putU64 ( buffer , value )
+    i = 0
+    while i < 8
+    buffer [ i ] = ( value >> ( i * 8 ) ) & 0xFF
+    i = i + 1
+    end while
+
+- [`std/crypto/_openssl.ml:212`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/ed25519.ml:93`](File-std-crypto-ed25519-ml-2142286831.md)
+
+</details>
+
+<details>
+<summary>Clone 93 — 2 occurrences</summary>
+
+    i = 0
+    while i < 8
+    buffer [ i ] = ( value >> ( i * 8 ) ) & 0xFF
+    i = i + 1
+    end while
+    end function
+
+- [`std/crypto/_openssl.ml:213`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/ed25519.ml:94`](File-std-crypto-ed25519-ml-2142286831.md)
+
+</details>
+
+<details>
+<summary>Clone 94 — 2 occurrences</summary>
+
+    function _getPtr ( buffer )
+    value = 0
+    i = 7
+    while i >= 0
+    value = ( value << 8 ) | buffer [ i ]
+    i = i - 1
+
+- [`std/crypto/_openssl.ml:228`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/aes_ctr.ml:99`](File-std-crypto-aes-ctr-ml-141421861.md)
+
+</details>
+
+<details>
+<summary>Clone 95 — 3 occurrences</summary>
+
+    value = 0
+    i = 7
+    while i >= 0
+    value = ( value << 8 ) | buffer [ i ]
+    i = i - 1
+    end while
+
+- [`std/crypto/_openssl.ml:229`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/aes_ctr.ml:100`](File-std-crypto-aes-ctr-ml-141421861.md)
+- [`std/crypto/ed25519.ml:104`](File-std-crypto-ed25519-ml-2142286831.md)
+
+</details>
+
+<details>
+<summary>Clone 96 — 3 occurrences</summary>
+
+    i = 7
+    while i >= 0
+    value = ( value << 8 ) | buffer [ i ]
+    i = i - 1
+    end while
+    return value
+
+- [`std/crypto/_openssl.ml:230`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/aes_ctr.ml:101`](File-std-crypto-aes-ctr-ml-141421861.md)
+- [`std/crypto/ed25519.ml:105`](File-std-crypto-ed25519-ml-2142286831.md)
+
+</details>
+
+<details>
+<summary>Clone 97 — 3 occurrences</summary>
+
+    while i >= 0
+    value = ( value << 8 ) | buffer [ i ]
+    i = i - 1
+    end while
+    return value
+    end function
+
+- [`std/crypto/_openssl.ml:231`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/aes_ctr.ml:102`](File-std-crypto-aes-ctr-ml-141421861.md)
+- [`std/crypto/ed25519.ml:106`](File-std-crypto-ed25519-ml-2142286831.md)
+
+</details>
+
+<details>
+<summary>Clone 98 — 2 occurrences</summary>
+
+    group = _ecKeyGetGroup ( key )
+    point = _ecPointNew ( group )
+    ok = group != 0 and point != 0
+    end if
+    if ok then ok = _ecPointOct2Point ( group , point , nativeBytesPtr ( encodedPoint ) , len ( encodedPoint ) , 0 ) == 1 end if
+    if ok then ok = _ecKeySetPublicKey ( key , point ) == 1 end if
+
+- [`std/crypto/_openssl.ml:420`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/_openssl.ml:497`](File-std-crypto-openssl-ml-882852629.md)
+
+</details>
+
+<details>
+<summary>Clone 99 — 2 occurrences</summary>
+
+    point = _ecPointNew ( group )
+    ok = group != 0 and point != 0
+    end if
+    if ok then ok = _ecPointOct2Point ( group , point , nativeBytesPtr ( encodedPoint ) , len ( encodedPoint ) , 0 ) == 1 end if
+    if ok then ok = _ecKeySetPublicKey ( key , point ) == 1 end if
+    if ok then
+
+- [`std/crypto/_openssl.ml:421`](File-std-crypto-openssl-ml-882852629.md)
+- [`std/crypto/_openssl.ml:498`](File-std-crypto-openssl-ml-882852629.md)
+
+</details>
+
+<details>
+<summary>Clone 100 — 2 occurrences</summary>
+
+    c = h0 >> 26
+    h0 = h0 & M26
+    h1 = h1 + c
+    c = h1 >> 26
+    h1 = h1 & M26
+    h2 = h2 + c
+
+- [`std/crypto/chacha20poly1305.ml:130`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:145`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 101 — 2 occurrences</summary>
+
+    h0 = h0 & M26
+    h1 = h1 + c
+    c = h1 >> 26
+    h1 = h1 & M26
+    h2 = h2 + c
+    c = h2 >> 26
+
+- [`std/crypto/chacha20poly1305.ml:131`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:146`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 102 — 2 occurrences</summary>
+
+    h1 = h1 + c
+    c = h1 >> 26
+    h1 = h1 & M26
+    h2 = h2 + c
+    c = h2 >> 26
+    h2 = h2 & M26
+
+- [`std/crypto/chacha20poly1305.ml:132`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:147`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 103 — 2 occurrences</summary>
+
+    c = h1 >> 26
+    h1 = h1 & M26
+    h2 = h2 + c
+    c = h2 >> 26
+    h2 = h2 & M26
+    h3 = h3 + c
+
+- [`std/crypto/chacha20poly1305.ml:133`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:148`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 104 — 2 occurrences</summary>
+
+    h1 = h1 & M26
+    h2 = h2 + c
+    c = h2 >> 26
+    h2 = h2 & M26
+    h3 = h3 + c
+    c = h3 >> 26
+
+- [`std/crypto/chacha20poly1305.ml:134`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:149`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 105 — 2 occurrences</summary>
+
+    h2 = h2 + c
+    c = h2 >> 26
+    h2 = h2 & M26
+    h3 = h3 + c
+    c = h3 >> 26
+    h3 = h3 & M26
+
+- [`std/crypto/chacha20poly1305.ml:135`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:150`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 106 — 2 occurrences</summary>
+
+    c = h2 >> 26
+    h2 = h2 & M26
+    h3 = h3 + c
+    c = h3 >> 26
+    h3 = h3 & M26
+    h4 = h4 + c
+
+- [`std/crypto/chacha20poly1305.ml:136`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+- [`std/crypto/chacha20poly1305.ml:151`](File-std-crypto-chacha20poly1305-ml-677389779.md)
+
+</details>
+
+<details>
+<summary>Clone 107 — 2 occurrences</summary>
 
     if not this . guard . acquire ( ) then return 0 end if
     result = 0
@@ -2177,28 +2808,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return result
     end function
 
-- [`std/ds/concurrent_hashmap.ml:151`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:166`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 - [`std/ds/concurrent_list.ml:88`](File-std-ds-concurrent-list-ml-291130726.md)
 
 </details>
 
 <details>
-<summary>Clone 84 — 2 occurrences</summary>
-
-    if this . closed then
-    this . guard . release ( )
-    return
-    end if
-    index = _findSlot ( this . keys , this . states , this . bucketCount , key , false )
-    if index < 0 then
-
-- [`std/ds/concurrent_hashmap.ml:230`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:269`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-
-</details>
-
-<details>
-<summary>Clone 85 — 2 occurrences</summary>
+<summary>Clone 108 — 2 occurrences</summary>
 
     function clear ( )
     if not this . guard . acquire ( ) then return false end if
@@ -2207,13 +2823,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     return false
     end if
 
-- [`std/ds/concurrent_hashmap.ml:333`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:337`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 - [`std/ds/concurrent_list.ml:272`](File-std-ds-concurrent-list-ml-291130726.md)
 
 </details>
 
 <details>
-<summary>Clone 86 — 4 occurrences</summary>
+<summary>Clone 109 — 4 occurrences</summary>
 
     if not this . guard . acquire ( ) then return [ ] end if
     if this . closed then
@@ -2222,15 +2838,15 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
     output = array ( this . size )
 
-- [`std/ds/concurrent_hashmap.ml:350`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:371`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:392`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:354`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:375`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:396`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 - [`std/ds/concurrent_list.ml:290`](File-std-ds-concurrent-list-ml-291130726.md)
 
 </details>
 
 <details>
-<summary>Clone 87 — 3 occurrences</summary>
+<summary>Clone 110 — 3 occurrences</summary>
 
     if this . closed then
     this . guard . release ( )
@@ -2239,14 +2855,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     output = array ( this . size )
     outputIndex = 0
 
-- [`std/ds/concurrent_hashmap.ml:351`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:372`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:393`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:355`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:376`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:397`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 88 — 3 occurrences</summary>
+<summary>Clone 111 — 3 occurrences</summary>
 
     this . guard . release ( )
     return [ ]
@@ -2255,14 +2871,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     outputIndex = 0
     i = 0
 
-- [`std/ds/concurrent_hashmap.ml:352`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:373`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:394`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:356`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:377`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:398`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 89 — 3 occurrences</summary>
+<summary>Clone 112 — 3 occurrences</summary>
 
     return [ ]
     end if
@@ -2271,14 +2887,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     i = 0
     while i < this . bucketCount
 
-- [`std/ds/concurrent_hashmap.ml:353`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:374`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:395`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:357`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:378`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:399`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 90 — 3 occurrences</summary>
+<summary>Clone 113 — 3 occurrences</summary>
 
     end if
     output = array ( this . size )
@@ -2287,14 +2903,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     while i < this . bucketCount
     if this . states [ i ] == 1 then
 
-- [`std/ds/concurrent_hashmap.ml:354`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:375`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:396`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:358`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:379`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:400`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 91 — 2 occurrences</summary>
+<summary>Clone 114 — 2 occurrences</summary>
 
     h = h ^ ( h >> 16 )
     h = ( h * 0x7feb352d ) & 0xFFFFFFFF
@@ -2309,7 +2925,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 92 — 3 occurrences</summary>
+<summary>Clone 115 — 3 occurrences</summary>
 
     outputIndex = outputIndex + 1
     end if
@@ -2318,14 +2934,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     this . guard . release ( )
     return output
 
-- [`std/ds/concurrent_hashmap.ml:361`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:382`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:403`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:365`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:386`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:407`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 93 — 3 occurrences</summary>
+<summary>Clone 116 — 3 occurrences</summary>
 
     end if
     i = i + 1
@@ -2334,14 +2950,14 @@ Found 161 clone group(s). At most 161 groups are shown.
     return output
     end function
 
-- [`std/ds/concurrent_hashmap.ml:362`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:383`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
-- [`std/ds/concurrent_hashmap.ml:404`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:366`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:387`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:408`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 
 </details>
 
 <details>
-<summary>Clone 94 — 2 occurrences</summary>
+<summary>Clone 117 — 2 occurrences</summary>
 
     h = ( h * 0x7feb352d ) & 0xFFFFFFFF
     h = h ^ ( h >> 15 )
@@ -2356,7 +2972,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 95 — 2 occurrences</summary>
+<summary>Clone 118 — 2 occurrences</summary>
 
     this . closed = true
     this . guard . release ( )
@@ -2365,13 +2981,13 @@ Found 161 clone group(s). At most 161 groups are shown.
     end function
     end struct
 
-- [`std/ds/concurrent_hashmap.ml:420`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
+- [`std/ds/concurrent_hashmap.ml:424`](File-std-ds-concurrent-hashmap-ml-1798836270.md)
 - [`std/ds/concurrent_list.ml:307`](File-std-ds-concurrent-list-ml-291130726.md)
 
 </details>
 
 <details>
-<summary>Clone 96 — 2 occurrences</summary>
+<summary>Clone 119 — 2 occurrences</summary>
 
     if typeof ( index ) != "int" then return end if
     if not this . guard . acquire ( ) then return end if
@@ -2386,7 +3002,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 97 — 2 occurrences</summary>
+<summary>Clone 120 — 2 occurrences</summary>
 
     if not this . guard . acquire ( ) then return end if
     if this . closed or index < 0 or index >= this . size then
@@ -2401,7 +3017,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 98 — 3 occurrences</summary>
+<summary>Clone 121 — 3 occurrences</summary>
 
     function _allocArray ( n , fill )
     if typeof ( n ) != "int" then
@@ -2417,7 +3033,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 99 — 3 occurrences</summary>
+<summary>Clone 122 — 3 occurrences</summary>
 
     if typeof ( n ) != "int" then
     return
@@ -2433,7 +3049,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 100 — 3 occurrences</summary>
+<summary>Clone 123 — 3 occurrences</summary>
 
     return
     end if
@@ -2449,7 +3065,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 101 — 3 occurrences</summary>
+<summary>Clone 124 — 3 occurrences</summary>
 
     end if
     if n <= 0 then
@@ -2465,127 +3081,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 102 — 2 occurrences</summary>
-
-    function _nextPow2 ( n )
-    if typeof ( n ) != "int" then
-    return 16
-    end if
-    if n <= 16 then
-    return 16
-
-- [`std/ds/hashmap.ml:49`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:26`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 103 — 2 occurrences</summary>
-
-    if typeof ( n ) != "int" then
-    return 16
-    end if
-    if n <= 16 then
-    return 16
-    end if
-
-- [`std/ds/hashmap.ml:50`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:27`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 104 — 2 occurrences</summary>
-
-    return 16
-    end if
-    if n <= 16 then
-    return 16
-    end if
-    c = 16
-
-- [`std/ds/hashmap.ml:51`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:28`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 105 — 2 occurrences</summary>
-
-    end if
-    if n <= 16 then
-    return 16
-    end if
-    c = 16
-    while c < n
-
-- [`std/ds/hashmap.ml:52`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:29`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 106 — 2 occurrences</summary>
-
-    if n <= 16 then
-    return 16
-    end if
-    c = 16
-    while c < n
-    c = c << 1
-
-- [`std/ds/hashmap.ml:53`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:30`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 107 — 2 occurrences</summary>
-
-    return 16
-    end if
-    c = 16
-    while c < n
-    c = c << 1
-    end while
-
-- [`std/ds/hashmap.ml:54`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:31`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 108 — 2 occurrences</summary>
-
-    end if
-    c = 16
-    while c < n
-    c = c << 1
-    end while
-    return c
-
-- [`std/ds/hashmap.ml:55`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:32`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 109 — 2 occurrences</summary>
-
-    c = 16
-    while c < n
-    c = c << 1
-    end while
-    return c
-    end function
-
-- [`std/ds/hashmap.ml:56`](File-std-ds-hashmap-ml-1269372918.md)
-- [`std/string_builder.ml:33`](File-std-string-builder-ml-412876577.md)
-
-</details>
-
-<details>
-<summary>Clone 110 — 2 occurrences</summary>
+<summary>Clone 125 — 2 occurrences</summary>
 
     if typeof ( index ) != "int" then
     return
@@ -2600,7 +3096,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 111 — 2 occurrences</summary>
+<summary>Clone 126 — 2 occurrences</summary>
 
     function popOr ( fallbackValue )
     v = this . pop ( )
@@ -2615,7 +3111,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 112 — 2 occurrences</summary>
+<summary>Clone 127 — 2 occurrences</summary>
 
     v = this . pop ( )
     if typeof ( v ) == "void" then
@@ -2630,7 +3126,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 113 — 3 occurrences</summary>
+<summary>Clone 128 — 3 occurrences</summary>
 
     function _nextPow2 ( n )
     if typeof ( n ) != "int" then
@@ -2646,7 +3142,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 114 — 3 occurrences</summary>
+<summary>Clone 129 — 3 occurrences</summary>
 
     if typeof ( n ) != "int" then
     return 8
@@ -2662,7 +3158,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 115 — 3 occurrences</summary>
+<summary>Clone 130 — 3 occurrences</summary>
 
     return 8
     end if
@@ -2678,7 +3174,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 116 — 3 occurrences</summary>
+<summary>Clone 131 — 3 occurrences</summary>
 
     end if
     if n <= 8 then
@@ -2694,7 +3190,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 117 — 3 occurrences</summary>
+<summary>Clone 132 — 3 occurrences</summary>
 
     if n <= 8 then
     return 8
@@ -2710,7 +3206,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 118 — 3 occurrences</summary>
+<summary>Clone 133 — 3 occurrences</summary>
 
     return 8
     end if
@@ -2726,7 +3222,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 119 — 3 occurrences</summary>
+<summary>Clone 134 — 3 occurrences</summary>
 
     end if
     c = 8
@@ -2742,7 +3238,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 120 — 3 occurrences</summary>
+<summary>Clone 135 — 3 occurrences</summary>
 
     c = 8
     while c < n
@@ -2758,7 +3254,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 121 — 2 occurrences</summary>
+<summary>Clone 136 — 2 occurrences</summary>
 
     if typeof ( n ) != "int" then
     return
@@ -2768,12 +3264,12 @@ Found 161 clone group(s). At most 161 groups are shown.
     end if
 
 - [`std/ds/stack.ml:28`](File-std-ds-stack-ml-117945432.md)
-- [`std/sort.ml:271`](File-std-sort-ml-1000391650.md)
+- [`std/sort.ml:262`](File-std-sort-ml-1000391650.md)
 
 </details>
 
 <details>
-<summary>Clone 122 — 2 occurrences</summary>
+<summary>Clone 137 — 2 occurrences</summary>
 
     return
     end if
@@ -2783,12 +3279,12 @@ Found 161 clone group(s). At most 161 groups are shown.
     return array ( n , fill )
 
 - [`std/ds/stack.ml:29`](File-std-ds-stack-ml-117945432.md)
-- [`std/sort.ml:272`](File-std-sort-ml-1000391650.md)
+- [`std/sort.ml:263`](File-std-sort-ml-1000391650.md)
 
 </details>
 
 <details>
-<summary>Clone 123 — 2 occurrences</summary>
+<summary>Clone 138 — 2 occurrences</summary>
 
     end if
     if n < 0 then
@@ -2798,12 +3294,12 @@ Found 161 clone group(s). At most 161 groups are shown.
     end function
 
 - [`std/ds/stack.ml:30`](File-std-ds-stack-ml-117945432.md)
-- [`std/sort.ml:273`](File-std-sort-ml-1000391650.md)
+- [`std/sort.ml:264`](File-std-sort-ml-1000391650.md)
 
 </details>
 
 <details>
-<summary>Clone 124 — 2 occurrences</summary>
+<summary>Clone 139 — 2 occurrences</summary>
 
     or packed , value
     add inputAt , 1
@@ -2818,7 +3314,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 125 — 2 occurrences</summary>
+<summary>Clone 140 — 2 occurrences</summary>
 
     label next
     cmp i , n
@@ -2833,7 +3329,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 126 — 2 occurrences</summary>
+<summary>Clone 141 — 2 occurrences</summary>
 
     cmp i , n
     jge done
@@ -2848,7 +3344,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 127 — 2 occurrences</summary>
+<summary>Clone 142 — 2 occurrences</summary>
 
     jge done
     movzx ch , byte [ src . data + i ]
@@ -2863,7 +3359,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 128 — 2 occurrences</summary>
+<summary>Clone 143 — 2 occurrences</summary>
 
     movzx ch , byte [ src . data + i ]
     cmp ch , 92
@@ -2878,7 +3374,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 129 — 3 occurrences</summary>
+<summary>Clone 144 — 3 occurrences</summary>
 
     if typeof ( s ) != "string" or typeof ( width ) != "int" or typeof ( ch ) != "string" then
     return
@@ -2894,7 +3390,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 130 — 3 occurrences</summary>
+<summary>Clone 145 — 3 occurrences</summary>
 
     return
     end if
@@ -2910,7 +3406,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 131 — 2 occurrences</summary>
+<summary>Clone 146 — 2 occurrences</summary>
 
     h = CreateFileW (
     path ,
@@ -2925,7 +3421,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 132 — 2 occurrences</summary>
+<summary>Clone 147 — 2 occurrences</summary>
 
     path ,
     std . fs . Access . GENERIC_READ ,
@@ -2940,7 +3436,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 133 — 2 occurrences</summary>
+<summary>Clone 148 — 2 occurrences</summary>
 
     std . fs . Access . GENERIC_READ ,
     std . fs . Share . FILE_SHARE_READ ,
@@ -2955,7 +3451,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 134 — 2 occurrences</summary>
+<summary>Clone 149 — 2 occurrences</summary>
 
     std . fs . Share . FILE_SHARE_READ ,
     0 ,
@@ -2970,7 +3466,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 135 — 2 occurrences</summary>
+<summary>Clone 150 — 2 occurrences</summary>
 
     0 ,
     std . fs . Creation . OPEN_EXISTING ,
@@ -2985,7 +3481,7 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 136 — 2 occurrences</summary>
+<summary>Clone 151 — 2 occurrences</summary>
 
     pos = 0
     while pos < size
@@ -3000,384 +3496,750 @@ Found 161 clone group(s). At most 161 groups are shown.
 </details>
 
 <details>
-<summary>Clone 137 — 2 occurrences</summary>
-
-    if i <= j then
-    __swap ( arr , i , j )
-    i = i + 1
-    j = j - 1
-    end if
-    end while
-
-- [`std/sort.ml:305`](File-std-sort-ml-1000391650.md)
-- [`std/sort.ml:329`](File-std-sort-ml-1000391650.md)
-
-</details>
-
-<details>
-<summary>Clone 138 — 5 occurrences</summary>
-
-    if typeof ( s ) != "string" then
-    return
-    end if
-    if typeof ( needle ) != "string" then
-    return
-    end if
-
-- [`std/string.ml:192`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:242`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:285`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:81`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:97`](File-std-string-ml-1276545685.md)
-
-</details>
-
-<details>
-<summary>Clone 139 — 2 occurrences</summary>
-
-    return
-    end if
-    if typeof ( needle ) != "string" then
-    return
-    end if
-    if typeof ( repl ) != "string" then
-
-- [`std/string.ml:193`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:243`](File-std-string-ml-1276545685.md)
-
-</details>
-
-<details>
-<summary>Clone 140 — 2 occurrences</summary>
-
-    end if
-    if typeof ( needle ) != "string" then
-    return
-    end if
-    if typeof ( repl ) != "string" then
-    return
-
-- [`std/string.ml:194`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:244`](File-std-string-ml-1276545685.md)
-
-</details>
-
-<details>
-<summary>Clone 141 — 2 occurrences</summary>
-
-    if typeof ( needle ) != "string" then
-    return
-    end if
-    if typeof ( repl ) != "string" then
-    return
-    end if
-
-- [`std/string.ml:195`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:245`](File-std-string-ml-1276545685.md)
-
-</details>
-
-<details>
-<summary>Clone 142 — 2 occurrences</summary>
-
-    if typeof ( ch ) != "string" then
-    return false
-    end if
-    if len ( ch ) != 1 then
-    return false
-    end if
-
-- [`std/string.ml:332`](File-std-string-ml-1276545685.md)
-- [`std/string.ml:344`](File-std-string-ml-1276545685.md)
-
-</details>
-
-<details>
-<summary>Clone 143 — 2 occurrences</summary>
-
-    else result . appendString ( ch )
-    end if
-    end for
-    end if
-    return result . toString ( )
-    end function
-
-- [`std/test.ml:604`](File-std-test-ml-828131286.md)
-- [`std/test.ml:637`](File-std-test-ml-828131286.md)
-
-</details>
-
-<details>
-<summary>Clone 144 — 3 occurrences</summary>
-
-    function close ( )
-    if this . closed then return false end if
-    ok = CloseHandle ( this . handle )
-    if ok then
-    this . closed = true
-    this . handle = 0
-
-- [`std/threading.ml:117`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:206`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:293`](File-std-threading-ml-508437988.md)
-
-</details>
-
-<details>
-<summary>Clone 145 — 3 occurrences</summary>
-
-    if this . closed then return false end if
-    ok = CloseHandle ( this . handle )
-    if ok then
-    this . closed = true
-    this . handle = 0
-    end if
-
-- [`std/threading.ml:118`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:207`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:294`](File-std-threading-ml-508437988.md)
-
-</details>
-
-<details>
-<summary>Clone 146 — 3 occurrences</summary>
-
-    ok = CloseHandle ( this . handle )
-    if ok then
-    this . closed = true
-    this . handle = 0
-    end if
-    return ok
-
-- [`std/threading.ml:119`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:208`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:295`](File-std-threading-ml-508437988.md)
-
-</details>
-
-<details>
-<summary>Clone 147 — 3 occurrences</summary>
-
-    if ok then
-    this . closed = true
-    this . handle = 0
-    end if
-    return ok
-    end function
-
-- [`std/threading.ml:120`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:209`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:296`](File-std-threading-ml-508437988.md)
-
-</details>
-
-<details>
-<summary>Clone 148 — 2 occurrences</summary>
-
-    function acquireFor ( milliseconds )
-    if this . closed or typeof ( milliseconds ) != "int" or milliseconds < 0 or milliseconds > MAX_PORTABLE_TIMEOUT_MS then
-    return false
-    end if
-    return _waitSucceeded ( WaitForSingleObject ( this . handle , milliseconds ) )
-    end function
-
-- [`std/threading.ml:174`](File-std-threading-ml-508437988.md)
-- [`std/threading.ml:93`](File-std-threading-ml-508437988.md)
-
-</details>
-
-<details>
-<summary>Clone 149 — 2 occurrences</summary>
-
-    if secBufferType ( buffers , index ) == SECBUFFER_EXTRA then
-    extraLength = secBufferLength ( buffers , index )
-    pointerResult = try ( secBufferPointer ( buffers , index ) )
-    if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
-    end if
-    index = index + 1
-
-- [`std/tls/_schannel.ml:1140`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1302`](File-std-tls-schannel-ml-805501109.md)
-
-</details>
-
-<details>
-<summary>Clone 150 — 2 occurrences</summary>
-
-    extraLength = secBufferLength ( buffers , index )
-    pointerResult = try ( secBufferPointer ( buffers , index ) )
-    if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
-    end if
-    index = index + 1
-    end while
-
-- [`std/tls/_schannel.ml:1141`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1303`](File-std-tls-schannel-ml-805501109.md)
-
-</details>
-
-<details>
-<summary>Clone 151 — 2 occurrences</summary>
-
-    pointerResult = try ( secBufferPointer ( buffers , index ) )
-    if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
-    end if
-    index = index + 1
-    end while
-    if extraLength <= 0 then return bytes ( 0 ) end if
-
-- [`std/tls/_schannel.ml:1142`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1304`](File-std-tls-schannel-ml-805501109.md)
-
-</details>
-
-<details>
 <summary>Clone 152 — 2 occurrences</summary>
 
-    if typeof ( pointerResult ) != "error" then extraPointer = pointerResult end if
+    i = 0
+    while i < n
+    if i > 0 then
+    ob . appendString ( "," )
     end if
-    index = index + 1
-    end while
-    if extraLength <= 0 then return bytes ( 0 ) end if
-    basePointer = nativeBytesPtr ( inputBytes )
+    if pretty then
 
-- [`std/tls/_schannel.ml:1143`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1305`](File-std-tls-schannel-ml-805501109.md)
+- [`std/json.ml:1013`](File-std-json-ml-1048898616.md)
+- [`std/json.ml:1039`](File-std-json-ml-1048898616.md)
 
 </details>
 
 <details>
 <summary>Clone 153 — 2 occurrences</summary>
 
-    inbound = try ( appendBytes ( inbound , received ) )
-    if typeof ( inbound ) == "error" then closeContext ( context ) ; return inbound end if
-    input = inputTokenDesc ( inbound )
-    token = bytes ( TLS_TOKEN_BYTES , 0 )
-    outputBuffer = createSecBuffer ( SECBUFFER_TOKEN , token )
-    outputDesc = createSecBufferDesc ( outputBuffer )
+    while i < n
+    if i > 0 then
+    ob . appendString ( "," )
+    end if
+    if pretty then
+    ob . appendString ( "\n" )
 
-- [`std/tls/_schannel.ml:1178`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1218`](File-std-tls-schannel-ml-805501109.md)
+- [`std/json.ml:1014`](File-std-json-ml-1048898616.md)
+- [`std/json.ml:1040`](File-std-json-ml-1048898616.md)
 
 </details>
 
 <details>
 <summary>Clone 154 — 2 occurrences</summary>
 
-    sent = try ( network . tcpSendAll ( socketHandle , outputToken ) )
-    if typeof ( sent ) == "error" then closeContext ( context ) ; return sent end if
+    if i > 0 then
+    ob . appendString ( "," )
     end if
-    extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
-    if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
-    inbound = extra
+    if pretty then
+    ob . appendString ( "\n" )
+    _appendIndent ( ob , w , level + 1 )
 
-- [`std/tls/_schannel.ml:1191`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1238`](File-std-tls-schannel-ml-805501109.md)
+- [`std/json.ml:1015`](File-std-json-ml-1048898616.md)
+- [`std/json.ml:1041`](File-std-json-ml-1048898616.md)
 
 </details>
 
 <details>
 <summary>Clone 155 — 2 occurrences</summary>
 
-    if typeof ( sent ) == "error" then closeContext ( context ) ; return sent end if
+    ob . appendString ( "," )
     end if
-    extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
-    if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
-    inbound = extra
-    end while
+    if pretty then
+    ob . appendString ( "\n" )
+    _appendIndent ( ob , w , level + 1 )
+    end if
 
-- [`std/tls/_schannel.ml:1192`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1239`](File-std-tls-schannel-ml-805501109.md)
+- [`std/json.ml:1016`](File-std-json-ml-1048898616.md)
+- [`std/json.ml:1042`](File-std-json-ml-1048898616.md)
 
 </details>
 
 <details>
 <summary>Clone 156 — 2 occurrences</summary>
 
-    end if
-    extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
-    if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
-    inbound = extra
+    i = i + 1
     end while
-    context . encryptedInput = inbound
+    if pretty then
+    ob . appendString ( "\n" )
+    _appendIndent ( ob , w , level )
+    end if
 
-- [`std/tls/_schannel.ml:1193`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1240`](File-std-tls-schannel-ml-805501109.md)
+- [`std/json.ml:1023`](File-std-json-ml-1048898616.md)
+- [`std/json.ml:1055`](File-std-json-ml-1048898616.md)
 
 </details>
 
 <details>
 <summary>Clone 157 — 2 occurrences</summary>
 
-    extra = try ( handshakeExtra ( inbound , input [ 0 ] ) )
-    if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
-    inbound = extra
-    end while
-    context . encryptedInput = inbound
-    finished = try ( finishContext ( context ) )
+    imul word , digit
+    mov cell , dword [ modulus . data + at ]
+    imul cell , factor
+    add word , cell
+    mov cell , dword [ output . data + at ]
+    add word , cell
 
-- [`std/tls/_schannel.ml:1194`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1241`](File-std-tls-schannel-ml-805501109.md)
+- [`std/math/_bigint_montgomery.ml:106`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:85`](File-std-math-bigint-montgomery-ml-641303389.md)
 
 </details>
 
 <details>
 <summary>Clone 158 — 2 occurrences</summary>
 
-    if typeof ( extra ) == "error" then closeContext ( context ) ; return extra end if
-    inbound = extra
-    end while
-    context . encryptedInput = inbound
-    finished = try ( finishContext ( context ) )
-    if typeof ( finished ) == "error" then closeContext ( context ) ; return finished end if
+    mov cell , dword [ modulus . data + at ]
+    imul cell , factor
+    add word , cell
+    mov cell , dword [ output . data + at ]
+    add word , cell
+    add word , carry
 
-- [`std/tls/_schannel.ml:1195`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1242`](File-std-tls-schannel-ml-805501109.md)
+- [`std/math/_bigint_montgomery.ml:107`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:86`](File-std-math-bigint-montgomery-ml-641303389.md)
 
 </details>
 
 <details>
 <summary>Clone 159 — 2 occurrences</summary>
 
-    inbound = extra
-    end while
-    context . encryptedInput = inbound
-    finished = try ( finishContext ( context ) )
-    if typeof ( finished ) == "error" then closeContext ( context ) ; return finished end if
-    return finished
+    imul cell , factor
+    add word , cell
+    mov cell , dword [ output . data + at ]
+    add word , cell
+    add word , carry
+    mov carry , word
 
-- [`std/tls/_schannel.ml:1196`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1243`](File-std-tls-schannel-ml-805501109.md)
+- [`std/math/_bigint_montgomery.ml:108`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:87`](File-std-math-bigint-montgomery-ml-641303389.md)
 
 </details>
 
 <details>
 <summary>Clone 160 — 2 occurrences</summary>
 
-    end while
-    context . encryptedInput = inbound
-    finished = try ( finishContext ( context ) )
-    if typeof ( finished ) == "error" then closeContext ( context ) ; return finished end if
-    return finished
-    end function
+    add word , cell
+    mov cell , dword [ output . data + at ]
+    add word , cell
+    add word , carry
+    mov carry , word
+    shr carry , 30
 
-- [`std/tls/_schannel.ml:1197`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1244`](File-std-tls-schannel-ml-805501109.md)
+- [`std/math/_bigint_montgomery.ml:109`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:88`](File-std-math-bigint-montgomery-ml-641303389.md)
 
 </details>
 
 <details>
-<summary>Clone 161 — 2 occurrences</summary>
+<summary>Clone 161 — 3 occurrences</summary>
 
-    writeSecBuffer ( buffers , 1 , SECBUFFER_EMPTY , 0 , 0 )
-    writeSecBuffer ( buffers , 2 , SECBUFFER_EMPTY , 0 , 0 )
-    writeSecBuffer ( buffers , 3 , SECBUFFER_EMPTY , 0 , 0 )
-    desc = createSecBufferDescForArray ( buffers , 4 )
-    quality = bytes ( 4 , 0 )
-    status = DecryptMessage ( context . handle , desc , 0 , quality )
+    mov cell , dword [ output . data + at ]
+    add word , cell
+    add word , carry
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
 
-- [`std/tls/_schannel.ml:1384`](File-std-tls-schannel-ml-805501109.md)
-- [`std/tls/_schannel.ml:1432`](File-std-tls-schannel-ml-805501109.md)
+- [`std/math/_bigint_montgomery.ml:110`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:70`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:89`](File-std-math-bigint-montgomery-ml-641303389.md)
+
+</details>
+
+<details>
+<summary>Clone 162 — 3 occurrences</summary>
+
+    add word , cell
+    add word , carry
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + previous ] , word
+
+- [`std/math/_bigint_montgomery.ml:111`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:71`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:90`](File-std-math-bigint-montgomery-ml-641303389.md)
+
+</details>
+
+<details>
+<summary>Clone 163 — 3 occurrences</summary>
+
+    add word , carry
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + previous ] , word
+    mov previous , at
+
+- [`std/math/_bigint_montgomery.ml:112`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:72`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:91`](File-std-math-bigint-montgomery-ml-641303389.md)
+
+</details>
+
+<details>
+<summary>Clone 164 — 3 occurrences</summary>
+
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + previous ] , word
+    mov previous , at
+    add at , 4
+
+- [`std/math/_bigint_montgomery.ml:113`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:73`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/_bigint_montgomery.ml:92`](File-std-math-bigint-montgomery-ml-641303389.md)
+
+</details>
+
+<details>
+<summary>Clone 165 — 2 occurrences</summary>
+
+    jl done
+    cmp at , 0
+    jg compare
+    label subtract
+    mov at , 0
+    mov carry , 0
+
+- [`std/math/_bigint_montgomery.ml:144`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:38`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 166 — 2 occurrences</summary>
+
+    cmp at , 0
+    jg compare
+    label subtract
+    mov at , 0
+    mov carry , 0
+    label subtract_limb
+
+- [`std/math/_bigint_montgomery.ml:145`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:39`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 167 — 2 occurrences</summary>
+
+    jg compare
+    label subtract
+    mov at , 0
+    mov carry , 0
+    label subtract_limb
+    mov word , dword [ output . data + at ]
+
+- [`std/math/_bigint_montgomery.ml:146`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:40`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 168 — 3 occurrences</summary>
+
+    sub word , carry
+    mov carry , word
+    shr carry , 63
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+
+- [`std/math/_bigint_montgomery.ml:154`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:48`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:76`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 169 — 3 occurrences</summary>
+
+    mov carry , word
+    shr carry , 63
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+    cmp at , width
+
+- [`std/math/_bigint_montgomery.ml:155`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:49`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:77`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 170 — 3 occurrences</summary>
+
+    shr carry , 63
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+    cmp at , width
+    jl subtract_limb
+
+- [`std/math/_bigint_montgomery.ml:156`](File-std-math-bigint-montgomery-ml-641303389.md)
+- [`std/math/ec/_prime.ml:50`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:78`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 171 — 2 occurrences</summary>
+
+    if width < 4 or ( width & 3 ) != 0 or len ( left ) < width or len ( right ) < width then
+    return error ( 1752 , "Invalid packed prime-field value" )
+    end if
+    output = bytes ( width + 4 , 0 )
+    asm unsafe x64 ( inout output as bytes , in left as bytes , in right as bytes , in modulus as bytes , in width as int , scratch at as int , scratch word as int , scratch other as int , scratch carry as int )
+    mov at , 0
+
+- [`std/math/ec/_prime.ml:10`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:65`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 172 — 2 occurrences</summary>
+
+    return error ( 1752 , "Invalid packed prime-field value" )
+    end if
+    output = bytes ( width + 4 , 0 )
+    asm unsafe x64 ( inout output as bytes , in left as bytes , in right as bytes , in modulus as bytes , in width as int , scratch at as int , scratch word as int , scratch other as int , scratch carry as int )
+    mov at , 0
+    mov carry , 0
+
+- [`std/math/ec/_prime.ml:11`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:66`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 173 — 2 occurrences</summary>
+
+    add word , other
+    add word , carry
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+
+- [`std/math/ec/_prime.ml:20`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:91`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 174 — 2 occurrences</summary>
+
+    add word , carry
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+
+- [`std/math/ec/_prime.ml:21`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:92`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 175 — 2 occurrences</summary>
+
+    mov carry , word
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+    cmp at , width
+
+- [`std/math/ec/_prime.ml:22`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:93`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 176 — 2 occurrences</summary>
+
+    shr carry , 30
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+    add at , 4
+    cmp at , width
+    jl add_limb
+
+- [`std/math/ec/_prime.ml:23`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:94`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 177 — 2 occurrences</summary>
+
+    sub word , other
+    sub word , carry
+    mov carry , word
+    shr carry , 63
+    and word , 0x3fffffff
+    mov dword [ output . data + at ] , word
+
+- [`std/math/ec/_prime.ml:47`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:75`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 178 — 2 occurrences</summary>
+
+    width = len ( modulus )
+    if width < 4 or ( width & 3 ) != 0 or len ( left ) < width or len ( right ) < width then
+    return error ( 1752 , "Invalid packed prime-field value" )
+    end if
+    output = bytes ( width + 4 , 0 )
+    asm unsafe x64 ( inout output as bytes , in left as bytes , in right as bytes , in modulus as bytes , in width as int , scratch at as int , scratch word as int , scratch other as int , scratch carry as int )
+
+- [`std/math/ec/_prime.ml:64`](File-std-math-ec-prime-ml-405918986.md)
+- [`std/math/ec/_prime.ml:9`](File-std-math-ec-prime-ml-405918986.md)
+
+</details>
+
+<details>
+<summary>Clone 179 — 3 occurrences</summary>
+
+    if kind == 2 or kind == 5 or kind == 14 then
+    fieldCount = ( payload - 8 ) div 8
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+
+- [`std/memory.ml:1080`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1167`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1358`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 180 — 3 occurrences</summary>
+
+    fieldCount = ( payload - 8 ) div 8
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+
+- [`std/memory.ml:1081`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1168`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1359`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 181 — 3 occurrences</summary>
+
+    if kind == 2 then fieldCount = _readU32At ( raw + 4 , scratch ) end if
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+
+- [`std/memory.ml:1082`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1169`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1360`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 182 — 3 occurrences</summary>
+
+    if kind == 14 then
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+
+- [`std/memory.ml:1083`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1170`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1361`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 183 — 3 occurrences</summary>
+
+    fieldCount = 0
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+
+- [`std/memory.ml:1084`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1171`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1362`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 184 — 2 occurrences</summary>
+
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for i = 0 to fieldCount - 1
+    fieldOffset = 8 + i * 8
+
+- [`std/memory.ml:1086`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:656`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 185 — 2 occurrences</summary>
+
+    result = try ( file . writeAt ( position , nameBytes , 0 , len ( nameBytes ) ) )
+    if typeof ( result ) == "error" then file . close ( ) ; return result end if
+    position = position + len ( nameBytes )
+    if count > 0 then
+    for i = 0 to count - 1
+    name = space . names . get ( i )
+
+- [`std/memory.ml:1114`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:921`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 186 — 2 occurrences</summary>
+
+    if typeof ( chunk ) == "error" then file . close ( ) ; return chunk end if
+    result = try ( file . writeAt ( position , chunk , 0 , chunkSize ) )
+    if typeof ( result ) == "error" then file . close ( ) ; return result end if
+    position = position + chunkSize
+    offset = offset + chunkSize
+    end while
+
+- [`std/memory.ml:1151`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:944`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 187 — 2 occurrences</summary>
+
+    while nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , fieldCount ) >= 0
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+
+- [`std/memory.ml:1172`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1363`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 188 — 2 occurrences</summary>
+
+    fieldCount = fieldCount + 1
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+    fieldOffset = 8 + j * 8
+
+- [`std/memory.ml:1173`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1364`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 189 — 2 occurrences</summary>
+
+    end while
+    end if
+    if fieldCount > 0 then
+    for j = 0 to fieldCount - 1
+    fieldOffset = 8 + j * 8
+    if kind == 14 then fieldOffset = 8 + nativeBinaryRefOffset ( nativeValueFromRaw ( raw ) , j ) end if
+
+- [`std/memory.ml:1174`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:1365`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 190 — 2 occurrences</summary>
+
+    end for
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then return closed end if
+    return position
+    end function
+
+- [`std/memory.ml:1221`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:950`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 191 — 2 occurrences</summary>
+
+    end if
+    assetNameData = bytes ( assetNameLength , 0 )
+    result = try ( file . readExactAt ( position , assetNameData , 0 , assetNameLength ) )
+    if typeof ( result ) == "error" then file . close ( ) ; space . close ( ) ; return result end if
+    position = position + assetNameLength
+    assetName = try ( by . decodeUtf8OrError ( assetNameData ) )
+
+- [`std/memory.ml:1270`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:997`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 192 — 2 occurrences</summary>
+
+    assetNameData = bytes ( assetNameLength , 0 )
+    result = try ( file . readExactAt ( position , assetNameData , 0 , assetNameLength ) )
+    if typeof ( result ) == "error" then file . close ( ) ; space . close ( ) ; return result end if
+    position = position + assetNameLength
+    assetName = try ( by . decodeUtf8OrError ( assetNameData ) )
+    if typeof ( assetName ) == "error" then file . close ( ) ; space . close ( ) ; return assetName end if
+
+- [`std/memory.ml:1271`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:998`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 193 — 3 occurrences</summary>
+
+    blockCount = space . blocks . len ( )
+    lastUsed = 0
+    if blockCount > 0 then lastUsed = space . blocks . last ( ) . used end if
+    bytesUsed = space . bytesUsed
+    bytesReserved = space . bytesReserved
+    nextBlockBytes = space . nextBlockBytes
+
+- [`std/memory.ml:687`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:781`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:821`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 194 — 2 occurrences</summary>
+
+    if not ( space is Space ) or space . closed then return error ( 1 , "std.memory: space is closed" ) end if
+    if space . sealed then return error ( 1 , "std.memory: space is sealed" ) end if
+    if typeof ( name ) != "string" or len ( name ) == 0 or space . index . has ( name ) then return error ( 1 , "std.memory: invalid or duplicate asset name" ) end if
+    file = fileio . FileHandle . openRead ( path )
+    if typeof ( file ) == "error" then return file end if
+    size = try ( file . size ( ) )
+
+- [`std/memory.ml:773`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:812`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 195 — 2 occurrences</summary>
+
+    if space . sealed then return error ( 1 , "std.memory: space is sealed" ) end if
+    if typeof ( name ) != "string" or len ( name ) == 0 or space . index . has ( name ) then return error ( 1 , "std.memory: invalid or duplicate asset name" ) end if
+    file = fileio . FileHandle . openRead ( path )
+    if typeof ( file ) == "error" then return file end if
+    size = try ( file . size ( ) )
+    if typeof ( size ) == "error" then file . close ( ) ; return size end if
+
+- [`std/memory.ml:774`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:813`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 196 — 2 occurrences</summary>
+
+    if typeof ( result ) == "error" then
+    file . close ( )
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+
+- [`std/memory.ml:790`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:835`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 197 — 2 occurrences</summary>
+
+    file . close ( )
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+
+- [`std/memory.ml:791`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:836`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 198 — 2 occurrences</summary>
+
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+
+- [`std/memory.ml:792`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:837`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 199 — 2 occurrences</summary>
+
+    return result
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return closed
+
+- [`std/memory.ml:793`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:838`](File-std-memory-ml-1319876651.md)
+
+</details>
+
+<details>
+<summary>Clone 200 — 2 occurrences</summary>
+
+    end if
+    closed = try ( file . close ( ) )
+    if typeof ( closed ) == "error" then
+    _rollback ( space , blockCount , lastUsed , bytesUsed , bytesReserved , nextBlockBytes , void )
+    return closed
+    end if
+
+- [`std/memory.ml:794`](File-std-memory-ml-1319876651.md)
+- [`std/memory.ml:839`](File-std-memory-ml-1319876651.md)
 
 </details>
 

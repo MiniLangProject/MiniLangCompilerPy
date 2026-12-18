@@ -3,6 +3,8 @@
 
 package std.math.ec._prime
 
+/// Add two packed 30-bit-limb residues modulo the packed prime.
+/// @internal
 function sum(left, right, modulus)
   width = len(modulus)
   if width < 4 or (width & 3) != 0 or len(left) < width or len(right) < width then
@@ -56,6 +58,8 @@ function sum(left, right, modulus)
   return output
 end function
 
+/// Subtract packed residues modulo the prime, folding borrows back in.
+/// @internal
 function difference(left, right, modulus)
   width = len(modulus)
   if width < 4 or (width & 3) != 0 or len(left) < width or len(right) < width then

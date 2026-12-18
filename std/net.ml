@@ -188,8 +188,32 @@ extern function getsockopt(s as ptr, level as int, optname as int, optval as byt
 /// @internal
 extern function inet_addr(addr as cstr) from "ws2_32.dll" returns u32
 
+/// Put a Windows socket into blocking or nonblocking mode.
+/// @internal
+/// @param s Native socket handle.
+/// @param command ioctlsocket command code.
+/// @param value Four-byte mode buffer.
+/// @returns Zero on success.
 extern function _socketMode(s as ptr, command as u32, value as bytes) from "ws2_32.dll" symbol "ioctlsocket" returns i32
+/// Read the local socket address on Windows.
+/// @internal
+/// @param s Native socket handle.
+/// @param address Writable sockaddr buffer.
+/// @param addressSize Writable sockaddr length buffer.
+/// @returns Zero on success.
 extern function _getSocketName(s as ptr, address as bytes, addressSize as bytes) from "ws2_32.dll" symbol "getsockname" returns i32
+/// Issue a Windows socket control code (WSAIoctl).
+/// @internal
+/// @param s Native socket handle.
+/// @param code Control code.
+/// @param input Input buffer.
+/// @param inputSize Input byte count.
+/// @param output Optional output buffer.
+/// @param outputSize Output capacity.
+/// @param written Writable transferred byte count.
+/// @param overlapped Optional overlapped pointer.
+/// @param completion Optional completion routine.
+/// @returns Zero on success.
 extern function _socketIoctl(s as ptr, code as u32, input as bytes, inputSize as u32, output as ptr, outputSize as u32, written as bytes, overlapped as ptr, completion as ptr) from "ws2_32.dll" symbol "WSAIoctl" returns i32
 #else
 /// Provide the socket operation for this standard-library module.
@@ -415,6 +439,7 @@ extern function _getSocketName(s as i32, address as bytes, addressSize as bytes)
 #endif
 
 /// Parse a dotted IPv4 address into four bytes in network order.
+/// @param address Dotted IPv4 text.
 function parseIPv4(address)
   if typeof(address) != "string" then return _netErr("parseIPv4: expected a string") end if
   fields = strings.split(address, ".")
@@ -437,6 +462,7 @@ function parseIPv4(address)
 end function
 
 /// Format four IPv4 bytes as a dotted address.
+/// @param address Four bytes in network order.
 function formatIPv4(address)
   if typeof(address) != "bytes" or len(address) != 4 then return _netErr("formatIPv4: expected four IPv4 bytes") end if
   return address[0] + "." + address[1] + "." + address[2] + "." + address[3]
@@ -444,6 +470,7 @@ end function
 
 /// Return the first IPv4 address for a host as four bytes.
 /// Name resolution uses the Windows or Linux system resolver, and may block.
+/// @param host Host name or dotted IPv4 address.
 function resolveIPv4(host)
   if typeof(host) != "string" or host == "" or octets.indexOf(bytes(host), bytes(1), 0) >= 0 then
     return _netErr("resolveIPv4: invalid host")
@@ -1080,6 +1107,9 @@ function udpBind(sock, port)
 end function
 
 /// Bind a UDP socket to a specific dotted IPv4 address and port (0 selects a free port).
+/// @param sock Bound UDP socket handle.
+/// @param host Dotted IPv4 address.
+/// @param port Local port or zero.
 function udpBindAddress(sock, host, port)
   address = try(parseIPv4(host))
   if typeof(address) == "error" then return address end if
@@ -1108,6 +1138,7 @@ function _udpBind(sock, ipv4, port)
 end function
 
 /// Return the bound local IPv4 port of a socket, or an error.
+/// @param sock Bound UDP socket handle.
 function localPort(sock)
   if not _isSockHandle(sock) then return _netErr("localPort: invalid socket handle") end if
   address = bytes(SOCKADDR_IN_SIZE)
@@ -1119,6 +1150,8 @@ function localPort(sock)
 end function
 
 /// Enable or disable UDP broadcast.
+/// @param sock Bound UDP socket handle.
+/// @param enabled True to allow broadcast datagrams.
 function setBroadcast(sock, enabled)
 #if TARGET_OS == "windows"
   return _setBooleanOption(sock, SOL_SOCKET, 0x20, enabled, "setBroadcast")
@@ -1128,6 +1161,8 @@ function setBroadcast(sock, enabled)
 end function
 
 /// Restrict packets to directly connected networks on Windows or Linux.
+/// @param sock Bound UDP socket handle.
+/// @param enabled True to bypass routing.
 function setDontRoute(sock, enabled)
 #if TARGET_OS == "windows"
   return _setBooleanOption(sock, SOL_SOCKET, 0x10, enabled, "setDontRoute")
@@ -1141,6 +1176,8 @@ function setDontRoute(sock, enabled)
 end function
 
 /// Set the IPv4 packet time-to-live (1..255) on Windows or Linux.
+/// @param sock Bound UDP socket handle.
+/// @param ttl Requested time-to-live.
 function setIPv4Ttl(sock, ttl)
   if not _isSockHandle(sock) or typeof(ttl) != "int" or ttl < 1 or ttl > 255 then
     return _netErr("setIPv4Ttl: expected a socket and TTL in range 1..255")
@@ -1161,6 +1198,8 @@ function setIPv4Ttl(sock, ttl)
 end function
 
 /// Enable or disable nonblocking socket I/O on Windows or Linux.
+/// @param sock Bound UDP socket handle.
+/// @param enabled True for nonblocking mode.
 function setNonBlocking(sock, enabled)
   if not _isSockHandle(sock) or typeof(enabled) != "bool" then return _netErr("setNonBlocking: invalid args") end if
 #if TARGET_OS == "windows"
@@ -1183,6 +1222,8 @@ function setNonBlocking(sock, enabled)
 end function
 
 /// Control whether Windows UDP receives report ICMP port-unreachable messages.
+/// @param sock Bound UDP socket handle.
+/// @param enabled True to report ICMP port-unreachable.
 function setUdpPortUnreachableReporting(sock, enabled)
 #if TARGET_OS == "windows"
   if not _isSockHandle(sock) or typeof(enabled) != "bool" then return _netErr("setUdpPortUnreachableReporting: invalid args") end if
@@ -1246,6 +1287,10 @@ end function
 
 /// Receive from a socket configured with setNonBlocking(true).
 /// Returns [receivedCount, peerIp, peerPort], void when the queue is empty, or an error.
+/// @param sock Bound UDP socket handle.
+/// @param destination Byte buffer to fill.
+/// @param destinationOffset First destination byte to overwrite.
+/// @param count Maximum datagram bytes to receive.
 function udpTryRecvFromInto(sock, destination, destinationOffset, count)
   return _udpRecvFromInto(sock, destination, destinationOffset, count, true)
 end function
@@ -1522,6 +1567,8 @@ struct UdpSocket
   end function
 
   /// Bind to a dotted IPv4 interface address and port.
+  /// @param host Dotted IPv4 address.
+  /// @param port Local port or zero.
   function bindAddress(host, port)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return udpBindAddress(this.handle, host, port)
@@ -1534,42 +1581,51 @@ struct UdpSocket
   end function
 
   /// Enable or disable address reuse before binding.
+  /// @param enabled True to allow address reuse.
   function setReuseAddress(enabled)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return std.net.setReuseAddress(this.handle, enabled)
   end function
 
   /// Enable or disable broadcast packets.
+  /// @param enabled True to allow broadcast datagrams.
   function setBroadcast(enabled)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return std.net.setBroadcast(this.handle, enabled)
   end function
 
   /// Restrict packets to directly connected networks.
+  /// @param enabled True to bypass routing.
   function setDontRoute(enabled)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return std.net.setDontRoute(this.handle, enabled)
   end function
 
   /// Set the IPv4 time-to-live.
+  /// @param ttl Requested time-to-live.
   function setIPv4Ttl(ttl)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return std.net.setIPv4Ttl(this.handle, ttl)
   end function
 
   /// Enable or disable nonblocking I/O.
+  /// @param enabled True for nonblocking mode.
   function setNonBlocking(enabled)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return std.net.setNonBlocking(this.handle, enabled)
   end function
 
   /// Control whether Windows reports ICMP port-unreachable messages.
+  /// @param enabled True to report ICMP port-unreachable.
   function setPortUnreachableReporting(enabled)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return setUdpPortUnreachableReporting(this.handle, enabled)
   end function
 
   /// Return [receivedCount, peerIp, peerPort], or void when a nonblocking socket has no datagram.
+  /// @param destination Destination byte buffer.
+  /// @param destinationOffset First byte to overwrite.
+  /// @param count Maximum bytes to receive.
   function tryReceiveFromInto(destination, destinationOffset, count)
     if this.closed then return _netErr("UdpSocket is closed") end if
     return udpTryRecvFromInto(this.handle, destination, destinationOffset, count)

@@ -10,6 +10,39 @@ Reachable from entry: **no**
 
 ## Declarations
 
+<a id="function-function-std-process-capture-function-capture-command-std-process-ml-214803535"></a>
+### capture
+
+```ml
+function capture(command)
+```
+
+Run a shell command and capture stdout and stderr combined into one output string.  Large outputs are drained while the child writes, so more than a pipe buffer (e.g. 1 MiB) does not deadlock.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `command` | `dynamic` | — | Shell command line to execute. |
+
+
+Source: `std/process.ml:303`
+
+<a id="function-function-std-process-captureout-function-captureout-command-std-process-ml-1860266727"></a>
+### captureOut
+
+```ml
+function captureOut(command)
+```
+
+Run a shell command and capture only stdout; stderr stays inherited. Large outputs are drained while the child writes, so more than a pipe buffer (e.g. 1 MiB) does not deadlock.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `command` | `dynamic` | — | Shell command line to execute. |
+
+
+Source: `std/process.ml:311`
+
+- [std.process.CaptureResult](Type-std-process-captureresult-2136360496.md) — struct
 <a id="function-function-std-process-currentdirectory-function-currentdirectory-std-process-ml-1016102948"></a>
 ### currentDirectory
 
@@ -37,6 +70,22 @@ Return an environment value, or void when the variable is absent.
 
 
 Source: `std/process.ml:129`
+
+<a id="function-function-std-process-exec-function-exec-command-std-process-ml-1396450935"></a>
+### exec
+
+```ml
+function exec(command)
+```
+
+Run a shell command with inherited stdio and return its exit code. The command runs via cmd.exe /C on Windows and /bin/sh -c elsewhere.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `command` | `dynamic` | — | Shell command line to execute. |
+
+
+Source: `std/process.ml:292`
 
 <a id="function-function-std-process-executablepath-function-executablepath-std-process-ml-649110652"></a>
 ### executablePath
@@ -113,3 +162,19 @@ Updates set current directory.
 
 
 Source: `std/process.ml:167`
+
+<a id="function-function-std-process-where-function-where-executable-std-process-ml-2018803326"></a>
+### where
+
+```ml
+function where(executable)
+```
+
+Return the resolved path of an executable found on the PATH, or void when no such executable exists.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `executable` | `dynamic` | — | Name or path of the executable to resolve. |
+
+
+Source: `std/process.ml:318`

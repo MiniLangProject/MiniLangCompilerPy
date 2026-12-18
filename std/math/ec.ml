@@ -38,6 +38,8 @@ struct Point
   z
 end struct
 
+/// @internal
+/// Compute the curve discriminant from the general Weierstrass coefficients.
 function _discriminant(f, a1, a2, a3, a4, a6)
   a1Squared = ff.square(f, a1)
   a3Squared = ff.square(f, a3)
@@ -57,6 +59,8 @@ function _discriminant(f, a1, a2, a3, a4, a6)
   return ff.subtract(f, positive, sum)
 end function
 
+/// @internal
+/// Validate the discriminant and assemble a Curve from pre-converted coefficients.
 function _curve(f, a1, a2, a3, a4, a6, model, montB, offset, edA, edD)
   if _discriminant(f, a1, a2, a3, a4, a6) == f.zero then return error(EC_ERROR, "Singular elliptic curve") end if
   shortForm = a1 == f.zero and a2 == f.zero and a3 == f.zero
@@ -67,17 +71,28 @@ function _curve(f, a1, a2, a3, a4, a6, model, montB, offset, edA, edD)
 end function
 
 /// Create y² + a1*x*y + a3*y = x³ + a2*x² + a4*x + a6.
+/// @param field Finite field the coefficients live in.
+/// @param a1 Coefficient of the x*y term.
+/// @param a2 Coefficient of the x² term.
+/// @param a3 Coefficient of the y term.
+/// @param a4 Coefficient of the x term.
+/// @param a6 Constant term of the equation.
 function weierstrass(field, a1, a2, a3, a4, a6)
   return _curve(field, ff.element(field, a1), ff.element(field, a2), ff.element(field, a3),
     ff.element(field, a4), ff.element(field, a6), WEIERSTRASS, field.zero, field.zero, field.zero, field.zero)
 end function
 
 /// Create y² = x³ + a*x + b.
+/// @param field Field hosting the short-form curve.
+/// @param a Coefficient of x in x³ + a*x + b.
+/// @param b Constant term of the curve equation.
 function shortWeierstrass(field, a, b)
   return _curve(field, field.zero, field.zero, field.zero, ff.element(field, a), ff.element(field, b),
     WEIERSTRASS, field.zero, field.zero, field.zero, field.zero)
 end function
 
+/// @internal
+/// Convert Montgomery-form parameters into an equivalent Weierstrass Curve.
 function _montgomeryCurve(f, a, b, model, edA, edD)
   if ff.constant(f, 2) == f.zero or b == f.zero then return error(EC_ERROR, "Invalid Montgomery curve parameters") end if
   // X = B*x and Y = B^2*y give a monic Weierstrass equation. When 3 is
@@ -98,11 +113,17 @@ function _montgomeryCurve(f, a, b, model, edA, edD)
 end function
 
 /// Create B*y² = x³ + A*x² + x over a field of odd characteristic.
+/// @param field Field of odd characteristic hosting the curve.
+/// @param a Montgomery coefficient of the x² term.
+/// @param b Montgomery coefficient B of y²; one by default.
 function montgomery(field, a, b = 1)
   return _montgomeryCurve(field, ff.element(field, a), ff.element(field, b), MONTGOMERY, field.zero, field.zero)
 end function
 
 /// Create a*x² + y² = 1 + d*x²*y² over a field of odd characteristic.
+/// @param field Field of odd characteristic hosting the curve.
+/// @param a Nonzero coefficient of x², different from d.
+/// @param d Nonzero coefficient of the x²*y² term.
 function twistedEdwards(field, a, d)
   ea = ff.element(field, a)
   ed = ff.element(field, d)
@@ -118,15 +139,19 @@ function twistedEdwards(field, a, d)
 end function
 
 /// Return the neutral point of a curve.
+/// @param curve Curve whose group identity is built.
 function identity(curve)
   return Point(curve, curve.field.zero, curve.field.one, curve.field.zero)
 end function
 
 /// Report whether a point is the neutral point.
+/// @param point Point whose Z coordinate is inspected.
 function isIdentity(point)
   return point.z == point.curve.field.zero
 end function
 
+/// @internal
+/// Verify that an affine pair satisfies the Weierstrass equation and lift it to a Point.
 function _checkedPoint(curve, x, y)
   f = curve.field
   yy = ff.square(f, y)
@@ -141,10 +166,15 @@ function _checkedPoint(curve, x, y)
 end function
 
 /// Check a point in the internal Weierstrass model, including points outside an Edwards affine chart.
+/// @param curve Curve in its internal Weierstrass model.
+/// @param x Affine x coordinate to validate.
+/// @param y Affine y coordinate to validate.
 function weierstrassPoint(curve, x, y)
   return _checkedPoint(curve, ff.element(curve.field, x), ff.element(curve.field, y))
 end function
 
+/// @internal
+/// Map Montgomery coordinates into the Weierstrass model and validate the image.
 function _mapMontgomery(curve, x, y)
   f = curve.field
   wx = ff.add(f, ff.multiply(f, curve.montB, x), curve.offset)
@@ -153,6 +183,9 @@ function _mapMontgomery(curve, x, y)
 end function
 
 /// Check and create an affine point in the curve's declared model.
+/// @param curve Curve whose model defines the coordinate system.
+/// @param x Coordinate in the curve's declared model.
+/// @param y Coordinate in the curve's declared model.
 function point(curve, x, y)
   f = curve.field
   px = ff.element(f, x)
@@ -175,6 +208,8 @@ function point(curve, x, y)
   return _mapMontgomery(curve, u, v)
 end function
 
+/// @internal
+/// Convert a Jacobian point to affine form with a precomputed inverse of Z.
 function _normalize(point, inverseZ)
   f = point.curve.field
   inverseSquared = ff.square(f, inverseZ)
@@ -183,6 +218,8 @@ function _normalize(point, inverseZ)
   return Point(point.curve, x, y, f.one)
 end function
 
+/// @internal
+/// Return the affine representative, computing the inverse of Z only when needed.
 function _affine(point)
   f = point.curve.field
   if point.z == f.one or point.z == f.zero then return point end if
@@ -190,6 +227,7 @@ function _affine(point)
 end function
 
 /// Return [x,y] in the internal Weierstrass model, or void for its point at infinity.
+/// @param point Point to normalize and read out.
 function weierstrassCoordinates(point)
   if isIdentity(point) then return void end if
   normalized = _affine(point)
@@ -199,6 +237,7 @@ end function
 
 /// Return [x,y] in the curve's declared model. An Edwards point outside the affine chart
 /// can be read with weierstrassCoordinates. Other models return void at infinity.
+/// @param point Point to convert into its declared model.
 function coordinates(point)
   curve = point.curve
   f = curve.field
@@ -219,6 +258,8 @@ function coordinates(point)
   return [ff.coordinates(f, x), ff.coordinates(f, y)]
 end function
 
+/// @internal
+/// Fold the a1 and a3 terms of the curve equation into a y coordinate.
 function _adjustY(curve, y, x, z)
   f = curve.field
   if curve.a1 != f.zero then y = ff.subtract(f, y, ff.multiply(f, curve.a1, ff.multiply(f, x, z))) end if
@@ -227,6 +268,7 @@ function _adjustY(curve, y, x, z)
 end function
 
 /// Negate a point in its group.
+/// @param point Point to negate.
 function negate(point)
   if isIdentity(point) then return point end if
   curve = point.curve
@@ -234,6 +276,8 @@ function negate(point)
   return Point(curve, point.x, y, point.z)
 end function
 
+/// @internal
+/// Fold the a1 and a2 terms of the curve equation into an x coordinate.
 function _adjustX(curve, x, numerator, z)
   f = curve.field
   if curve.a1 != f.zero then x = ff.add(f, x, ff.multiply(f, curve.a1, ff.multiply(f, numerator, z))) end if
@@ -241,6 +285,8 @@ function _adjustX(curve, x, numerator, z)
   return x
 end function
 
+/// @internal
+/// Doubling formulas for short Weierstrass curves, with the a4 = -3 shortcut.
 function _shortDouble(point)
   curve = point.curve
   f = curve.field
@@ -272,6 +318,7 @@ function _shortDouble(point)
 end function
 
 /// Double a point using projective formulas that also cover characteristics 2 and 3.
+/// @param point Point to double.
 function double(point)
   if isIdentity(point) then return point end if
   curve = point.curve
@@ -300,6 +347,8 @@ end function
 
 // Transport the two points to common powers of Z. Affine table entries
 // avoid their Z products in the mixed Jacobian addition path.
+/// @internal
+/// Rescale two Jacobian points to common powers of Z for mixed addition.
 function _aligned(left, right)
   f = left.curve.field
   a = left.x
@@ -319,6 +368,8 @@ function _aligned(left, right)
   return [a, b, c, d]
 end function
 
+/// @internal
+/// Generic Jacobian addition of two non-identity points on one curve.
 function _add(left, right)
   if isIdentity(left) then return right end if
   if isIdentity(right) then return left end if
@@ -342,6 +393,8 @@ function _add(left, right)
   return Point(curve, x, _adjustY(curve, y, x, z), z)
 end function
 
+/// @internal
+/// Check whether two curves share field and all model coefficients.
 function _sameCurve(left, right)
   if left == right then return true end if
   if left.model != right.model or not ff._same(left.field, right.field) then return false end if
@@ -351,17 +404,23 @@ function _sameCurve(left, right)
 end function
 
 /// Add points on the same curve.
+/// @param left First summand.
+/// @param right Second summand on the same curve.
 function add(left, right)
   if not _sameCurve(left.curve, right.curve) then return error(EC_ERROR, "Points must be on the same curve") end if
   return _add(left, right)
 end function
 
 /// Subtract points on the same curve.
+/// @param left Minuend point.
+/// @param right Point to subtract.
 function subtract(left, right)
   return add(left, negate(right))
 end function
 
 /// Compare two points without converting them to affine coordinates.
+/// @param left Point to compare.
+/// @param right Other point on the same curve.
 function equal(left, right)
   if not _sameCurve(left.curve, right.curve) then return false end if
   if isIdentity(left) or isIdentity(right) then return isIdentity(left) and isIdentity(right) end if
@@ -369,10 +428,14 @@ function equal(left, right)
   return aligned[0] == aligned[1] and aligned[2] == aligned[3]
 end function
 
+/// @internal
+/// Raise CANCELLED_ERROR when the optional predicate reports cancellation.
 function _checkCancellation(cancelled, state)
   if cancelled != void and cancelled(state) then return error(CANCELLED_ERROR, "Elliptic-curve multiplication cancelled") end if
 end function
 
+/// @internal
+/// Normalize a window table to affine form with one batched field inversion.
 function _normalizeTable(table)
   f = table[0].curve.field
   prefixes = array(len(table), f.one)
@@ -393,6 +456,10 @@ end function
 
 /// Multiply a point by a signed scalar, optionally polling cancelled(state).
 /// The generic group operations use data-dependent timing.
+/// @param point Base point to scale.
+/// @param scalar Signed multiplier, given as int or bigint.
+/// @param cancelled Optional predicate polled between window steps.
+/// @param state Opaque value passed to the cancelled predicate.
 function multiply(point, scalar, cancelled = void, state = void)
   if typeof(scalar) == "int" then scalar = big.fromInt(scalar) end if
   _checkCancellation(cancelled, state)

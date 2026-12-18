@@ -66,7 +66,7 @@ Alias for remove(key) to match common naming in the stdlib/tests.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/hashmap.ml:328`
+Source: `std/ds/hashmap.ml:330`
 
 <a id="method-method-std-ds-hashmap-hashmap-entriesarray-function-entriesarray-std-ds-hashmap-ml-1475560178"></a>
 ### entriesArray
@@ -78,7 +78,7 @@ function entriesArray()
 Returns all entries (order unspecified).
 
 
-Source: `std/ds/hashmap.ml:359`
+Source: `std/ds/hashmap.ml:361`
 
 <a id="method-method-std-ds-hashmap-hashmap-get-function-get-key-std-ds-hashmap-ml-1962985435"></a>
 ### get
@@ -94,7 +94,7 @@ Gets value by key.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/hashmap.ml:283`
+Source: `std/ds/hashmap.ml:285`
 
 <a id="method-method-std-ds-hashmap-hashmap-getor-function-getor-key-fallback-std-ds-hashmap-ml-923925195"></a>
 ### getOr
@@ -111,7 +111,7 @@ Gets value by key or returns fallback.
 | `fallback` | `dynamic` | — | Value supplied for `fallback`. |
 
 
-Source: `std/ds/hashmap.ml:298`
+Source: `std/ds/hashmap.ml:300`
 
 <a id="method-method-std-ds-hashmap-hashmap-has-function-has-key-std-ds-hashmap-ml-1870741851"></a>
 ### has
@@ -127,7 +127,7 @@ Checks if a key exists.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/hashmap.ml:272`
+Source: `std/ds/hashmap.ml:274`
 
 <a id="method-method-std-ds-hashmap-hashmap-isempty-function-isempty-std-ds-hashmap-ml-364699036"></a>
 ### isEmpty
@@ -163,7 +163,7 @@ function keysArray()
 Returns all keys (order unspecified).
 
 
-Source: `std/ds/hashmap.ml:333`
+Source: `std/ds/hashmap.ml:335`
 
 <a id="static_method-static-method-std-ds-hashmap-hashmap-new-static-function-new-std-ds-hashmap-ml-111281271"></a>
 ### new
@@ -191,7 +191,7 @@ Removes a key from the map.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/hashmap.ml:308`
+Source: `std/ds/hashmap.ml:310`
 
 <a id="method-method-std-ds-hashmap-hashmap-set-function-set-key-value-std-ds-hashmap-ml-1174901958"></a>
 ### set
@@ -268,7 +268,7 @@ function valuesArray()
 Returns all values (order unspecified).
 
 
-Source: `std/ds/hashmap.ml:346`
+Source: `std/ds/hashmap.ml:348`
 
 <a id="static_method-static-method-std-ds-hashmap-hashmap-withcapacity-static-function-withcapacity-mincap-std-ds-hashmap-ml-1784250823"></a>
 ### withCapacity

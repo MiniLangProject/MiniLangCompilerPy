@@ -12,13 +12,20 @@ const MAX_DEPTH = 128
 const MAX_NODES = 2000000
 const FOOTER_SIZE = 24
 
+/// Bounded cursor over one encoded metadata payload.
 struct Reader
+  /// Encoded payload bytes being consumed.
   data,
+  /// Current read offset inside the payload.
   pos,
+  /// Cleared as soon as malformed input is detected.
   valid,
+  /// Remaining node budget for nested values.
   remaining,
 end struct
 
+/// @internal
+/// Decode one little-endian unsigned integer of the given width.
 function _number(reader, width)
   if not reader.valid or reader.pos > len(reader.data) - width then
     reader.valid = false
@@ -33,11 +40,15 @@ function _number(reader, width)
 end function
 
 /// Use a distinct compiler diagnostic family for malformed module metadata.
+/// @internal
 function _error(message)
   return error(1661, message)
 end function
 
 /// Validate Unicode before a raw byte sequence becomes a metadata string.
+/// @param raw Byte buffer containing the candidate text.
+/// @param start Index of the first byte to validate.
+/// @param count Number of bytes to validate.
 function valid_utf8(raw, start, count)
   stop = start + count
   i = start
@@ -78,6 +89,7 @@ function valid_utf8(raw, start, count)
 end function
 
 /// Read canonical signed61 integers and strict UTF-8 before constructing data.
+/// @internal
 function _read_data(reader, depth)
   if not reader.valid or depth > MAX_DEPTH or reader.remaining <= 0 then reader.valid = false; return end if
   reader.remaining = reader.remaining - 1
@@ -118,6 +130,7 @@ function _read_data(reader, depth)
 end function
 
 /// Reject malformed records, including invalid UTF-8, range wrap and suffixes.
+/// @param raw Encoded payload bytes to decode.
 function decode_data(raw)
   if typeof(raw) != "bytes" or len(raw) > MAX_PAYLOAD then return _error("Invalid MiniLang module payload size") end if
   reader = Reader(raw, 0, true, MAX_NODES)
@@ -127,21 +140,25 @@ function decode_data(raw)
 end function
 
 /// Read a little-endian word after the caller has checked its whole range.
+/// @internal
 function _u16(raw, offset)
   return raw[offset] | (raw[offset + 1] << 8)
 end function
 
 /// Read a little-endian dword after the caller has checked its whole range.
+/// @internal
 function _u32(raw, offset)
   return raw[offset] | (raw[offset + 1] << 8) | (raw[offset + 2] << 16) | (raw[offset + 3] << 24)
 end function
 
 /// Recognize a PE image without accepting another image type by extension.
+/// @internal
 function _is_pe(raw)
   return len(raw) >= 2 and raw[0] == 77 and raw[1] == 90
 end function
 
 /// Inspect the shared-image header without loading or initializing the image.
+/// @param image Header bytes of the candidate library.
 function image_target(image)
   if typeof(image) != "bytes" then return _error("MiniLang module image must be bytes") end if
   if len(image) >= 4 and image[0] == 127 and image[1] == 69 and image[2] == 76 and image[3] == 70 then
@@ -165,6 +182,8 @@ function image_target(image)
 end function
 
 /// Read only the bounded header, including an out-of-page PE signature.
+/// @param file Open file handle positioned at the image start.
+/// @param image_size Total size of the image being inspected.
 function read_header(file, image_size)
   count = image_size
   if count > 4096 then count = 4096 end if
@@ -184,6 +203,7 @@ function read_header(file, image_size)
 end function
 
 /// Work on an owned file handle; the public wrapper closes every error path.
+/// @internal
 function _read_module_file(file, target)
   size = try(fileio.size(file))
   if typeof(size) == "error" then return size end if
@@ -218,6 +238,8 @@ function _read_module_file(file, target)
 end function
 
 /// Read metadata using bounded positional I/O, never a DLL loader or eval.
+/// @param path File path of the native library.
+/// @param target Required image target; empty accepts any supported target.
 function read_module(path, target = "")
   file = try(fileio.openRead(path))
   if typeof(file) == "error" then return file end if

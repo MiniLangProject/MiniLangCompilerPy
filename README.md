@@ -8,7 +8,15 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.33.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.34.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.34 adds `std.json` with correctly rounded number parsing and
+shortest round-trip output, 64-bit word and IEEE-754 access plus native memory
+copying in `std.bytes`/`std.memory`, child-process capture in `std.process`,
+IPv6 and readiness polling in `std.net`, and AES-CTR, ChaCha20-Poly1305 and
+Ed25519/RSA signing in `std.crypto`. See the
+[release notes](RELEASE_NOTES_1.3.34.md) and
+[platform services](docs/PLATFORM_SERVICES.md).
 
 Version 1.3.33 makes `import ... as <alias>` file-local, adds SHA-512,
 ECDSA P-256 signing, RSA and Ed25519 verification to `std.crypto`, and repairs

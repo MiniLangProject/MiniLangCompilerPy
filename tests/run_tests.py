@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.33"
+    expected = "MiniLang Compiler 1.3.34"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -4273,6 +4273,8 @@ def main() -> int:
     process_spawn_ml = find_file_by_name(tests_root, "process_spawn.ml")
     net_ipv6_ml = find_file_by_name(tests_root, "net_ipv6.ml")
     json_runtime_ml = find_file_by_name(tests_root, "json_runtime.ml")
+    crypto_stream_ml = find_file_by_name(tests_root, "crypto_stream.ml")
+    crypto_keys_ml = find_file_by_name(tests_root, "crypto_keys.ml")
     platform_services_ml = find_file_by_name(tests_root, "platform_services.ml")
     object_entry_inline_ml = find_file_by_name(tests_root, "object_entry_inline.ml")
     inline_asm_ml = find_file_by_name(tests_root, "inline_asm.ml")
@@ -4316,7 +4318,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.33", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.34", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4657,7 +4659,11 @@ def main() -> int:
         ("net_ipv6.ml (IPv6 parse/format, resolver and poll)",
          net_ipv6_ml, "OK std.net ipv6"),
         ("json_runtime.ml (strict JSON parsing, shortest round-trip output)",
-         json_runtime_ml, "OK std.json"),
+         json_runtime_ml, "[OK] std.json"),
+        ("crypto_stream.ml (AES-CTR NIST vectors and ChaCha20-Poly1305 RFC 8439)",
+         crypto_stream_ml, "[OK] std.crypto stream"),
+        ("crypto_keys.ml (Ed25519 RFC 8032 and RSA key generation/signing)",
+         crypto_keys_ml, "OK crypto keys"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
         ("object_entry_inline.ml (entry initializer inline)", object_entry_inline_ml, "[OK] object entry inline"),
         ("inline_asm.ml (typed x64 operations and bytes access)", inline_asm_ml, "[OK] inline asm core"),

@@ -27,6 +27,8 @@ struct Field
   one
 end struct
 
+/// @internal
+/// Enter limbs into Montgomery form for packed prime arithmetic.
 function _encodePrime(context, limbs)
   width = len(context.limbs)
   output = bytes(width * 4 + 4, 0)
@@ -34,6 +36,8 @@ function _encodePrime(context, limbs)
   return output
 end function
 
+/// @internal
+/// Leave Montgomery form and return the canonical limb representation.
 function _decodePrime(context, value)
   width = len(context.limbs)
   output = bytes(width * 4 + 4, 0)
@@ -43,6 +47,7 @@ end function
 
 /// Create GF(p) for a prime p. The caller supplies a known prime for large p.
 /// The constructor checks primality exactly when p fits one bigint limb.
+/// @param modulus Prime characteristic, given as int or bigint.
 function prime(modulus)
   if typeof(modulus) == "int" then modulus = big.fromInt(modulus) end if
   if big.compare(modulus, big.fromInt(2)) < 0 then return error(FIELD_ERROR, "Expected a prime field characteristic") end if
@@ -63,6 +68,7 @@ function prime(modulus)
 end function
 
 /// Create GF(2^m) with an irreducible polynomial encoded as a nonnegative bit mask.
+/// @param polynomial Irreducible GF(2^m) polynomial as a nonnegative bit mask.
 function binaryField(polynomial)
   if typeof(polynomial) == "int" then polynomial = big.fromInt(polynomial) end if
   context = gf2.prepare(polynomial)
@@ -75,6 +81,8 @@ function binaryField(polynomial)
 end function
 
 /// Embed a signed MiniLang integer as a constant in the prime subfield.
+/// @param field Target field of any kind.
+/// @param value Signed integer constant.
 function constant(field, value)
   if field.kind == BINARY then
     if (value & 1) == 0 then return field.zero end if
@@ -90,6 +98,8 @@ end function
 
 /// Convert an external integer or coefficient array to a field element.
 /// Binary integers encode polynomial bits. Extension coefficients are in ascending degree.
+/// @param field Target field.
+/// @param value Integer, bigint, or ascending coefficient array.
 function element(field, value)
   if field.kind == EXTENSION then
     if typeof(value) != "array" then value = [value] end if
@@ -112,6 +122,8 @@ function element(field, value)
 end function
 
 /// Convert a field element back to its external integer or coefficient representation.
+/// @param field Field the element belongs to.
+/// @param value Element in its internal representation.
 function coordinates(field, value)
   if field.kind == WORD then return big.fromInt(value) end if
   if field.kind == PRIME then return _decodePrime(field.context, value) end if
@@ -125,6 +137,8 @@ end function
 
 // Test representation compatibility, including the defining polynomial at
 // every level of an extension tower. No field conversion is implicit.
+/// @internal
+/// Compare two fields for representation compatibility.
 function _same(left, right)
   if left == right then return true end if
   if left.kind != right.kind or left.degree != right.degree or big.compare(left.characteristic, right.characteristic) != 0 then return false end if
@@ -133,6 +147,8 @@ function _same(left, right)
   return true
 end function
 
+/// @internal
+/// Combine two extension elements coefficient-wise with add or subtract.
 function _coefficients(base, left, right, subtracting)
   output = array(len(left), base.zero)
   for i = 0 to len(left) - 1
@@ -146,6 +162,9 @@ function _coefficients(base, left, right, subtracting)
 end function
 
 /// Add elements of the same field.
+/// @param field Field containing both operands.
+/// @param left First summand.
+/// @param right Second summand.
 function add(field, left, right)
   if field.kind == WORD then
     sum = left + right
@@ -158,6 +177,9 @@ function add(field, left, right)
 end function
 
 /// Subtract elements of the same field.
+/// @param field Field containing both operands.
+/// @param left Minuend.
+/// @param right Subtrahend.
 function subtract(field, left, right)
   if field.kind == WORD then
     difference = left - right
@@ -169,6 +191,8 @@ function subtract(field, left, right)
   return _coefficients(field.base, left, right, true)
 end function
 
+/// @internal
+/// Schoolbook product of two extension elements followed by polynomial reduction.
 function _extensionProduct(field, left, right)
   base = field.base
   width = len(left)
@@ -194,6 +218,9 @@ function _extensionProduct(field, left, right)
 end function
 
 /// Multiply elements of the same field.
+/// @param field Field containing both factors.
+/// @param left First factor.
+/// @param right Second factor.
 function multiply(field, left, right)
   if field.kind == WORD then return (left * right) % field.context end if
   if field.kind == PRIME then
@@ -207,6 +234,8 @@ function multiply(field, left, right)
 end function
 
 /// Square a field element.
+/// @param field Field containing the element.
+/// @param value Element to square.
 function square(field, value)
   if field.kind == WORD then return (value * value) % field.context end if
   if field.kind == PRIME then
@@ -220,6 +249,9 @@ function square(field, value)
 end function
 
 /// Raise a field element to a nonnegative integer power.
+/// @param field Field containing the base.
+/// @param value Base element.
+/// @param exponent Nonnegative integer exponent, as int or bigint.
 function power(field, value, exponent)
   if typeof(exponent) == "int" then exponent = big.fromInt(exponent) end if
   if exponent.negative then return error(FIELD_ERROR, "Expected a nonnegative field exponent") end if
@@ -236,6 +268,8 @@ function power(field, value, exponent)
 end function
 
 /// Invert a nonzero field element.
+/// @param field Field containing the element.
+/// @param value Nonzero element to invert.
 function inverse(field, value)
   if value == field.zero then return error(FIELD_ERROR, "Cannot invert zero in a field") end if
   if value == field.one then return field.one end if
@@ -244,6 +278,8 @@ function inverse(field, value)
   return element(field, big.modInverse(coordinates(field, value), field.characteristic))
 end function
 
+/// @internal
+/// Drop trailing zero coefficients from an extension polynomial.
 function _polyTrim(base, value)
   width = len(value)
   while width > 0 and value[width - 1] == base.zero
@@ -252,6 +288,8 @@ function _polyTrim(base, value)
   return arrays.slice(value, 0, width)
 end function
 
+/// @internal
+/// Remainder of one base-field polynomial modulo another.
 function _polyRemainder(base, left, right)
   if len(left) < len(right) then return left end if
   output = arrays.slice(left, 0, len(left))
@@ -267,6 +305,8 @@ function _polyRemainder(base, left, right)
   return _polyTrim(base, output)
 end function
 
+/// @internal
+/// Euclidean coprimality test for two base-field polynomials.
 function _polyCoprime(base, left, right)
   while len(right) > 1
     remainder = _polyRemainder(base, left, right)
@@ -278,6 +318,8 @@ end function
 
 /// Create a finite extension using a monic irreducible polynomial over `base`.
 /// Coefficients are ordered from the constant term through the leading one.
+/// @param base Subfield the extension is built over.
+/// @param coefficients Monic irreducible polynomial, constant term first.
 function extension(base, coefficients)
   degree = len(coefficients) - 1
   if degree < 2 then return error(FIELD_ERROR, "Expected an extension polynomial of degree at least two") end if

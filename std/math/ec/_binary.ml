@@ -8,6 +8,8 @@ import std.math.bigint as big
 const MASK = 1073741823
 const ERROR = 1752
 
+/// @internal
+/// Precomputed reduction context for one GF(2^m) arithmetic.
 struct Reduction
   degree
   width
@@ -15,6 +17,8 @@ struct Reduction
   terms
 end struct
 
+/// @internal
+/// Index of the highest set polynomial bit, or -1 for zero.
 function _degree(value)
   i = len(value) - 1
   while i >= 0
@@ -24,11 +28,15 @@ function _degree(value)
   return -1
 end function
 
+/// @internal
+/// Flip a single polynomial bit inside a limb array in place.
 function _xorAt(value, bit)
   at = bit div 30
   value[at] = value[at] ^ (1 << (bit % 30))
 end function
 
+/// @internal
+/// XOR a limb array into output shifted by a bit count.
 function _xorShift(output, value, count, bits)
   start = bits div 30
   shift = bits % 30
@@ -43,12 +51,16 @@ function _xorShift(output, value, count, bits)
   if carry != 0 and start + i < len(output) then output[start + i] = output[start + i] ^ carry end if
 end function
 
+/// @internal
+/// Return a zero-padded copy of the limbs at the given width.
 function _copy(value, width)
   output = array(width, 0)
   _xorShift(output, value, len(value), 0)
   return output
 end function
 
+/// @internal
+/// Reduce limbs below the field degree using the precomputed terms.
 function _reduce(value, context)
   bit = _degree(value)
   while bit >= context.degree
@@ -67,6 +79,8 @@ function _reduce(value, context)
   return _copy(value, context.width)
 end function
 
+/// @internal
+/// Coefficient-wise XOR of two packed binary polynomials.
 function add(left, right)
   output = array(len(left), 0)
   for i = 0 to len(left) - 1
@@ -75,6 +89,8 @@ function add(left, right)
   return output
 end function
 
+/// @internal
+/// Spread the bits of one limb apart for fast carryless squaring.
 function _interleave(word)
   word = (word | (word << 8)) & 0x00ff00ff
   word = (word | (word << 4)) & 0x0f0f0f0f
@@ -82,6 +98,8 @@ function _interleave(word)
   return (word | (word << 1)) & 0x55555555
 end function
 
+/// @internal
+/// Square a binary field element modulo the reduction polynomial.
 function square(value, context)
   limbs = array(context.width * 2, 0)
   for i = 0 to context.width - 1
@@ -91,6 +109,8 @@ function square(value, context)
   return _reduce(limbs, context)
 end function
 
+/// @internal
+/// Carryless product of two elements, reduced modulo the polynomial.
 function multiply(left, right, context)
   // Four-bit carryless comb. Each table row is a polynomial multiple of
   // left, built using XOR shifts without a division or an allocation per bit.
@@ -122,6 +142,8 @@ function multiply(left, right, context)
   return _reduce(limbs, context)
 end function
 
+/// @internal
+/// Binary extended-GCD inverse of a nonzero element.
 function inverse(value, context)
   width = context.width * 2 + 2
   u = _copy(value, width)
@@ -153,6 +175,8 @@ function inverse(value, context)
   return _reduce(g, context)
 end function
 
+/// @internal
+/// Polynomial GCD test for coprimality at the given limb width.
 function _coprime(left, right, width)
   u = _copy(left, width)
   v = _copy(right, width)
@@ -174,6 +198,8 @@ function _coprime(left, right, width)
 end function
 
 // Test exponents m/q for the distinct prime divisors q of m.
+/// @internal
+/// Mark exponents whose Frobenius tests prove irreducibility.
 function frobeniusChecks(degree)
   checks = array(degree + 1, false)
   rest = degree
@@ -191,6 +217,8 @@ function frobeniusChecks(degree)
   return checks
 end function
 
+/// @internal
+/// Validate a binary polynomial and build its reduction context.
 function prepare(polynomial)
   degree = big.bitLength(polynomial) - 1
   if polynomial.negative or degree < 2 or (polynomial.limbs[0] & 1) == 0 then
@@ -215,6 +243,8 @@ function prepare(polynomial)
   return context
 end function
 
+/// @internal
+/// Copy a nonnegative bigint into fixed-width packed limbs.
 function encode(value, context)
   if value.negative or big.bitLength(value) > context.degree then
     return error(ERROR, "Binary coordinate is outside the field")
@@ -222,6 +252,8 @@ function encode(value, context)
   return _copy(value.limbs, context.width)
 end function
 
+/// @internal
+/// Rebuild a bigint from packed limbs, trimming leading zeros.
 function decode(value)
   return big._value(false, big._trim(value))
 end function

@@ -5,10 +5,18 @@ package std.reflect._native_image
 import std.string as str
 
 #if TARGET_OS == "windows"
+/// @internal
+/// Map the DLL at path through LoadLibraryExW with dependency search flags.
 extern function _load(path as wstr, file as ptr, flags as u32) from "kernel32.dll" symbol "LoadLibraryExW" returns ptr
+/// @internal
+/// Resolve the address of one export inside a mapped module.
 extern function _find(handle as ptr, name as cstr) from "kernel32.dll" symbol "GetProcAddress" returns ptr
+/// @internal
+/// Release a module mapping obtained from _load.
 extern function _free(handle as ptr) from "kernel32.dll" symbol "FreeLibrary" returns bool
 
+/// @internal
+/// Accept only drive-letter absolute paths or UNC paths.
 function _absolutePath(path)
   if len(path) < 3 then return false end if
   name = bytes(path)
@@ -17,11 +25,15 @@ function _absolutePath(path)
   return (isLetter and name[1] == 58 and (name[2] == 92 or name[2] == 47)) or str.startsWith(path, "\\\\")
 end function
 
+/// @internal
+/// Map the image with flags that search sibling and system paths.
 function _open(path)
   // Search sibling DLLs, application and system paths for dependencies.
   return _load(path, void, 0x1100)
 end function
 
+/// @internal
+/// Report whether the OS released the module mapping.
 function _close(handle)
   return _free(handle)
 end function
@@ -56,6 +68,8 @@ class NativeImage
   private stopped as bool = false
   private pins as int = 0
 
+  /// Map the trusted image and keep its OS handle open for later use.
+  /// @param path Absolute path to the native library file.
   function init(path as string)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if not _absolutePath(path) or str.contains(path, "\0") then
@@ -69,6 +83,8 @@ class NativeImage
 #endif
   end function
 
+  /// @internal
+  /// Pin the image and return its handle, refusing closed or stopped states.
   private function synchronized beginUse()
     if this.handle == 0 or this.closing or this.stopped then
       return error(1662, "Native image is closed or closing")
@@ -77,6 +93,8 @@ class NativeImage
     return this.handle
   end function
 
+  /// @internal
+  /// Clear one pin at most once and decrement the pin counter.
   private function synchronized releasePin(pin)
     if not pin[0] then return false end if
     pin[0] = false
@@ -95,6 +113,8 @@ class NativeImage
 
   /// Run handler while the export stays mapped. Internal handlers that keep a
   /// symbol beyond this call must explicitly retain the image first.
+  /// @param name Exported symbol name to resolve in the image.
+  /// @param handler Callback invoked with the export's address.
   function withSymbol(name as string, handler)
     if name == "" or str.contains(name, "\0") or typeof(handler) != "function" then
       return error(1662, "Invalid native export request")
@@ -106,6 +126,8 @@ class NativeImage
     return handler(address)
   end function
 
+  /// @internal
+  /// Begin the close phase only while no pins are outstanding.
   private function synchronized beginClose()
     if this.handle == 0 then return 0 end if
     if this.closing or this.pins != 0 then
@@ -115,6 +137,8 @@ class NativeImage
     return this.handle
   end function
 
+  /// @internal
+  /// Store the close outcome and reset the closing flag.
   private function synchronized finishClose(success, stopped)
     if success then this.handle = 0 end if
     this.stopped = stopped
@@ -131,6 +155,8 @@ class NativeImage
     return this.closeExclusive(true)
   end function
 
+  /// @internal
+  /// Shared close path used by close() and closeModule().
   private function closeExclusive(shutdown as bool)
     address = this.beginClose()
     if address == 0 then return false end if
@@ -156,6 +182,8 @@ class NativeImage
 end class
 
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
+/// @internal
+/// Invoke the module's ml_library_shutdown export before unmapping.
 function _shutdownModule(handle)
   entry = _find(handle, "ml_library_shutdown")
   if entry == 0 then return error(1662, "Missing MiniLang shutdown export") end if

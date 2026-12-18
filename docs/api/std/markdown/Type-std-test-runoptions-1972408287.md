@@ -12,7 +12,7 @@ struct RunOptions
 Effective settings for one test run.
 
 
-Source: `std/test.ml:316`
+Source: `std/test.ml:317`
 
 ## Members
 
@@ -26,7 +26,7 @@ category
 Required category, or an empty string.
 
 
-Source: `std/test.ml:320`
+Source: `std/test.ml:321`
 
 <a id="static_method-static-method-std-test-runoptions-defaults-static-function-defaults-std-test-ml-1314628537"></a>
 ### defaults
@@ -38,7 +38,7 @@ static function defaults()
 Return deterministic default settings.
 
 
-Source: `std/test.ml:339`
+Source: `std/test.ml:340`
 
 <a id="field-field-std-test-runoptions-excluded-category-excluded-category-std-test-ml-717543914"></a>
 ### excluded_category
@@ -50,7 +50,7 @@ excluded_category
 Excluded category, or an empty string.
 
 
-Source: `std/test.ml:322`
+Source: `std/test.ml:323`
 
 <a id="field-field-std-test-runoptions-fail-fast-fail-fast-std-test-ml-253985606"></a>
 ### fail_fast
@@ -62,7 +62,7 @@ fail_fast
 Whether the run stops after its first failure.
 
 
-Source: `std/test.ml:328`
+Source: `std/test.ml:329`
 
 <a id="field-field-std-test-runoptions-filter-filter-std-test-ml-216615270"></a>
 ### filter
@@ -74,7 +74,7 @@ filter
 Case-insensitive substring matched against suite and test names.
 
 
-Source: `std/test.ml:318`
+Source: `std/test.ml:319`
 
 <a id="field-field-std-test-runoptions-format-format-std-test-ml-1102417340"></a>
 ### format
@@ -86,7 +86,7 @@ format
 Report format: console, json, or junit.
 
 
-Source: `std/test.ml:334`
+Source: `std/test.ml:335`
 
 <a id="field-field-std-test-runoptions-list-only-list-only-std-test-ml-1281222586"></a>
 ### list_only
@@ -98,7 +98,7 @@ list_only
 Whether selected tests are listed without being executed.
 
 
-Source: `std/test.ml:330`
+Source: `std/test.ml:331`
 
 <a id="field-field-std-test-runoptions-output-output-std-test-ml-1719576348"></a>
 ### output
@@ -110,7 +110,7 @@ output
 Report destination used by JSON and JUnit formats.
 
 
-Source: `std/test.ml:336`
+Source: `std/test.ml:337`
 
 <a id="field-field-std-test-runoptions-quiet-quiet-std-test-ml-1750478754"></a>
 ### quiet
@@ -122,7 +122,7 @@ quiet
 Whether console reporting is suppressed.
 
 
-Source: `std/test.ml:332`
+Source: `std/test.ml:333`
 
 <a id="field-field-std-test-runoptions-repeat-repeat-std-test-ml-284532504"></a>
 ### repeat
@@ -134,7 +134,7 @@ repeat
 Number of times to execute each selected test.
 
 
-Source: `std/test.ml:324`
+Source: `std/test.ml:325`
 
 <a id="field-field-std-test-runoptions-seed-seed-std-test-ml-439076372"></a>
 ### seed
@@ -146,4 +146,4 @@ seed
 Deterministic shuffle seed; zero preserves declaration order.
 
 
-Source: `std/test.ml:326`
+Source: `std/test.ml:327`

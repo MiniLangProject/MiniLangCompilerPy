@@ -16,11 +16,27 @@ const ADDRINFO_NEXT_OFFSET = 40
 // These declarations must stay ABI-identical to the GetAddrInfoW and
 // FreeAddrInfoW declarations in std.net._ipv4; one native symbol cannot
 // carry two signatures.
+/// Resolve a host name through the Windows resolver for IPv6.
+/// @internal
+/// @param host UTF-16 host or service text.
+/// @param service Optional service pointer.
+/// @param hints addrinfo hints buffer.
+/// @param output Writable result pointer buffer.
+/// @returns Zero on success.
 extern function _getAddrInfoW(host as wstr, service as ptr, hints as bytes, output as bytes) from "ws2_32.dll" symbol "GetAddrInfoW" returns i32
+/// Release a Windows addrinfo list.
+/// @internal
+/// @param result addrinfo list returned by _getAddrInfoW.
 extern function _freeAddrInfoW(result as ptr) from "ws2_32.dll" symbol "FreeAddrInfoW" returns void
 // int WSAPoll(WSAPOLLFD *fdArray, ULONG nfds, int timeout).
 // WSAPOLLFD on x64: SOCKET fd (8 bytes), SHORT events, SHORT revents in a
 // 16-byte slot.
+/// Wait for socket readiness through WSAPoll.
+/// @internal
+/// @param fds WSAPOLLFD array.
+/// @param count Entry count.
+/// @param timeout Timeout in milliseconds, or -1 to block.
+/// @returns Ready socket count or a negative error.
 extern function _wsaPoll(fds as bytes, count as i32, timeout as i32) from "ws2_32.dll" symbol "WSAPoll" returns i32
 const ADDRINFO_ADDRESS_OFFSET = 32
 // winsock2.h event bits differ from poll(2): POLLIN is
@@ -34,10 +50,26 @@ const POLL_FAILED_MASK = 0x0007
 #elif TARGET_OS == "linux"
 // These declarations must stay ABI-identical to the getaddrinfo and
 // freeaddrinfo declarations in std.net._ipv4.
+/// Resolve a host name through the Linux resolver for IPv6.
+/// @internal
+/// @param host NUL-terminated host or service text.
+/// @param service Optional service pointer.
+/// @param hints addrinfo hints buffer.
+/// @param output Writable result pointer buffer.
+/// @returns Zero on success.
 extern function _getAddrInfoC(host as cstr, service as ptr, hints as bytes, output as bytes) from "libc.so.6" symbol "getaddrinfo" returns i32
+/// Release a Linux addrinfo list.
+/// @internal
+/// @param result addrinfo list returned by _getAddrInfoC.
 extern function _freeAddrInfoC(result as ptr) from "libc.so.6" symbol "freeaddrinfo" returns void
 // int poll(struct pollfd *fds, nfds_t nfds, int timeout).
 // struct pollfd on x64: int fd, short events, short revents in an 8-byte slot.
+/// Wait for socket readiness through poll(2).
+/// @internal
+/// @param fds pollfd array.
+/// @param count Entry count.
+/// @param timeout Timeout in milliseconds, or -1 to block.
+/// @returns Ready socket count or a negative error.
 extern function _pollCall(fds as bytes, count as u64, timeout as i32) from "libc.so.6" symbol "poll" returns i32
 const ADDRINFO_ADDRESS_OFFSET = 24
 // poll(2) event bits: POLLERR | POLLHUP | POLLNVAL fold into "failed".

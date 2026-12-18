@@ -8,6 +8,8 @@ import std.reflect._native_image as native
 import std.string as str
 
 #if TARGET_OS == "windows"
+/// @internal
+/// Copy count bytes between native buffers with memmove.
 extern function _copy(output as bytes, source as ptr, count as u64) from "msvcrt.dll" symbol "memmove" returns ptr
 #elif TARGET_OS == "linux"
 extern function _copy(output as bytes, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
@@ -15,20 +17,28 @@ extern function _copy(output as bytes, source as ptr, count as u64) from "libc.s
 
 opened = maps.HashMap.new()
 
+/// @internal
+/// Reserve the module identity for the lifetime of one open image.
 function synchronized _claim(id)
   if opened.has(id) then return error(1662, "Native module is already open " + id) end if
   opened.set(id, true)
 end function
 
+/// @internal
+/// Drop the identity reservation after the image is closed.
 function synchronized _release(id)
   opened.remove(id)
 end function
 
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
+/// @internal
+/// Invoke a parameterless native entry point and return its status.
 function _call(address)
   return __ml_native_call0(address)
 end function
 
+/// @internal
+/// Assemble a little-endian 64-bit word from eight buffer bytes.
 function _word(buffer, offset)
   value = 0
   for i = 0 to 7
@@ -37,6 +47,8 @@ function _word(buffer, offset)
   return value
 end function
 
+/// @internal
+/// Validate the descriptor header against the recorded ABI fingerprint.
 function _checkDescriptor(entry, expected)
   descriptor = _call(entry)
   if descriptor == 0 then return error(1662, "Missing native module descriptor") end if
@@ -56,6 +68,8 @@ class RuntimeLibrary
   private module = void
   private image = void
 
+  /// Discover the standalone module and map its verified image.
+  /// @param path Absolute path to the trusted DLL or SO.
   function init(path as string)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
 #if TARGET_OS == "windows"
@@ -88,11 +102,13 @@ class RuntimeLibrary
 #endif
   end function
 
+  /// Return the type declarations recorded in the module manifest.
   function types()
     return this.module.types
   end function
 
   /// Invoke a declared top-level function with no parameters and an int return.
+  /// @param name Qualified name of the parameterless integer function.
   function callInt0(name as string)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     for each qualified in this.module.integerFunctions
@@ -115,6 +131,7 @@ class RuntimeLibrary
 end class
 
 /// Load a trusted MiniLang DLL or SO from its absolute path.
+/// @param path Absolute path to the native library file.
 function loadLibrary(path as string)
   return RuntimeLibrary(path)
 end function

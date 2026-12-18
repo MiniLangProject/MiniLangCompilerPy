@@ -672,9 +672,9 @@ function readU32BE(b, off)
 end function
 
 /// Read the low and high words of a little-endian 64-bit value.
-/// @param b Second input value.
-/// @param off Value supplied for `off`.
-/// @returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+/// Returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+/// @param b Source byte buffer.
+/// @param off Byte offset of the value.
 function readU64Parts(b, off)
   low = readU32LE(b, off)
   if typeof(low) != "int" then
@@ -688,9 +688,9 @@ function readU64Parts(b, off)
 end function
 
 /// Read the low and high words of a big-endian 64-bit value.
-/// @param b Second input value.
-/// @param off Value supplied for `off`.
-/// @returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+/// Returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+/// @param b Source byte buffer.
+/// @param off Byte offset of the value.
 function readU64PartsBE(b, off)
   high = readU32BE(b, off)
   if typeof(high) != "int" then
@@ -889,11 +889,29 @@ end struct
 // Raw word movement between managed buffers and the carriers. Same native symbol
 // and identical signature as `std._native_memory._copy`, so the ABI stays unique.
 #if TARGET_OS == "windows"
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copyWords(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
 #else
 #if TARGET_OS == "minux"
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copyWords(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
+/// Move raw words between native and managed storage.
+/// @internal
+/// @param destination Native destination address.
+/// @param source Native source address or managed buffer base.
+/// @param count Byte count to move.
+/// @returns The native destination address.
 extern function _copyWords(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
 #endif
 #endif

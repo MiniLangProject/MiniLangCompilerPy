@@ -8,15 +8,21 @@ import std.reflect.runtime as runtimes
 import std.string as str
 
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
+/// @internal
+/// Ask the host runtime whether one dependency key is already imported.
 function _hasImport(key)
   name = bytes(key + "\0")
   return __ml_native_shared("dependency", nativeBytesPtr(name), 0, 0) != 0
 end function
 
+/// @internal
+/// Bind the plugin descriptor against its recorded ABI fingerprint.
 function synchronized _bind(descriptor, fingerprint)
   return __ml_native_shared("bind", descriptor, fingerprint[0], fingerprint[1])
 end function
 
+/// @internal
+/// Require relocatable type slots for every concrete plugin class.
 function _verifyTypeSlots(address, manifest)
   for each declaration in manifest.types
     if declaration.isAbstract then continue end if
@@ -28,6 +34,8 @@ function _verifyTypeSlots(address, manifest)
   end for
 end function
 
+/// @internal
+/// Reject hosts that already contain the identity or miss a dependency.
 function _verifyDependencies(manifest)
   if _hasImport("n:" + manifest.moduleId) then
     return error(1662, "Plugin identity is already compiled into the host " + manifest.moduleId)
@@ -47,20 +55,28 @@ class TypeInfo
   private attach = void
   private declaration = void
 
+  /// Store the attach callback and the manifest declaration for later use.
+  /// @param attach Callback returning the attached descriptor address.
+  /// @param typeDeclaration LibraryType entry describing the class.
   function init(attach, typeDeclaration)
     this.attach = attach
     this.declaration = typeDeclaration
   end function
 
+  /// @internal
+  /// Invoke the attach callback to obtain the current descriptor address.
   private function _address()
     attach = this.attach
     return attach()
   end function
 
+  /// Return the qualified class name recorded in the manifest.
   function name()
     return this.declaration.name
   end function
 
+  /// Test whether a value carries this plugin class's type identifier.
+  /// @param value Candidate struct value to test.
   function isInstance(value)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if this.declaration.isAbstract or typeof(value) != "struct" then return false end if
@@ -76,6 +92,8 @@ class TypeInfo
   end function
 
   /// Use the plugin's method table to invoke a public parameterless method.
+  /// @param receiver Instance previously reported by isInstance.
+  /// @param methodName Public method name without arguments.
   function invoke0(receiver, methodName as string)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if not this.isInstance(receiver) then
@@ -115,6 +133,9 @@ class SharedLibrary
   private phase = "opening"
   private attachFailure = void
 
+  /// Discover, map and validate the plugin image before first use.
+  /// @param path Absolute path to the plugin DLL or SO.
+  /// @param deferred Skip runtime attachment until the first operation.
   function init(path as string, deferred as bool = false)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
 #if TARGET_OS == "windows"
@@ -175,6 +196,8 @@ class SharedLibrary
 #endif
   end function
 
+  /// @internal
+  /// Transition to attaching, returning readiness or the cached failure.
   private function synchronized beginAttach()
     if this.phase == "ready" then return false end if
     if this.phase == "failed" then return this.attachFailure end if
@@ -183,6 +206,8 @@ class SharedLibrary
     return true
   end function
 
+  /// @internal
+  /// Record the attach outcome and update the lifecycle phase.
   private function synchronized finishAttach(result, pinned)
     if typeof(result) == "error" then
       if pinned then
@@ -198,6 +223,8 @@ class SharedLibrary
 
   /// Internal entry gate for a factory or a TypeInfo handle. Binding pins the
   /// process image before any managed plugin instructions run.
+  /// @internal
+  /// Bind and initialize the runtime once, then return the descriptor address.
   private function _attachedAddress()
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
     if this.beginAttach() then
@@ -212,6 +239,8 @@ class SharedLibrary
 #endif
   end function
 
+  /// @internal
+  /// Guard the close transition against busy or already finished states.
   private function synchronized beginClose()
     if this.phase == "closed" then return false end if
     if this.phase == "attaching" or this.phase == "closing" then
@@ -226,6 +255,8 @@ class SharedLibrary
     return true
   end function
 
+  /// @internal
+  /// Finalize the close phase and release the module claim on success.
   private function synchronized finishClose(result)
     if typeof(result) == "error" then
       this.phase = "open"
@@ -243,6 +274,8 @@ class SharedLibrary
     return this.finishClose(try(this.image.close()))
   end function
 
+  /// Resolve a declared class by qualified name into a type handle.
+  /// @param qualifiedName Name recorded for the class in the manifest.
   function synchronized findType(qualifiedName as string)
     if this.phase != "open" and this.phase != "ready" then
       return error(1662, "Shared plugin is closed or busy")
@@ -271,6 +304,8 @@ end class
 
 /// With deferred=true, inspect the library and keep it eligible for physical
 /// unloading until the first operation that enters the shared runtime.
+/// @param path Absolute path to the plugin DLL or SO.
+/// @param deferred Attach the runtime lazily on first use.
 function loadLibrary(path as string, deferred as bool = false)
   return SharedLibrary(path, deferred)
 end function

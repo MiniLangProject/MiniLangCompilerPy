@@ -20,6 +20,7 @@ struct Domain
 end struct
 
 /// Parse an unsigned hexadecimal integer, optionally prefixed with 0x.
+/// @param text Hexadecimal digits, with or without a leading 0x.
 function fromHexInteger(text)
   if strs.startsWith(strs.toLowerAscii(text), "0x") then text = strs.substr(text, 2, len(text) - 2) end if
   if len(text) == 0 then return error(1753, "Expected a hexadecimal curve parameter") end if
@@ -42,6 +43,8 @@ function names()
   return result
 end function
 
+/// Map aliases such as P-256 or X25519 onto the canonical set name.
+/// @internal
 function _canonical(name)
   name = strs.toLowerAscii(name)
   if name == "p-192" or name == "prime192v1" then return "secp192r1" end if
@@ -55,6 +58,8 @@ function _canonical(name)
   return name
 end function
 
+/// Decode one parameter row into a curve, generator, and order.
+/// @internal
 function _domain(row)
   model = row[1]
   modulus = fromHexInteger(row[2])
@@ -82,6 +87,7 @@ end function
 
 /// Look up a named curve. Model aliases such as X25519 return curve parameters,
 /// with scalar and point encoding left to the calling protocol.
+/// @param name Curve name or alias, matched case-insensitively.
 function get(name)
   key = _canonical(name)
   rows = parameters.rows()

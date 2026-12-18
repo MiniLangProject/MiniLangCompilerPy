@@ -31,6 +31,8 @@ struct Modulus
   squareRadix
 end struct
 
+/// Drop trailing zero limbs so a magnitude stays normalized.
+/// @internal
 function _trim(limbs)
   width = len(limbs)
   while width > 0 and limbs[width - 1] == 0
@@ -40,10 +42,14 @@ function _trim(limbs)
   return arrays.slice(limbs, 0, width)
 end function
 
+/// Build a BigInt from a sign flag and its magnitude limbs.
+/// @internal
 function _value(negative, limbs)
   return BigInt(negative and len(limbs) != 0, limbs)
 end function
 
+/// Compare two nonnegative magnitudes from the most significant limb down.
+/// @internal
 function _compare(left, right)
   if len(left) != len(right) then return len(left) - len(right) end if
   if len(left) == 0 then return 0 end if
@@ -53,6 +59,8 @@ function _compare(left, right)
   return 0
 end function
 
+/// Add two nonnegative magnitudes with limb-wise carry propagation.
+/// @internal
 function _add(left, right)
   if len(left) < len(right) then return _add(right, left) end if
   if len(left) == 0 then return [] end if
@@ -69,6 +77,8 @@ function _add(left, right)
 end function
 
 // Requires left >= right.
+/// Subtract a smaller nonnegative magnitude from a larger or equal one.
+/// @internal
 function _subtract(left, right)
   if len(left) == 0 then return [] end if
   result = array(len(left), 0)
@@ -82,6 +92,8 @@ function _subtract(left, right)
   return _trim(result)
 end function
 
+/// Multiply two nonnegative magnitudes with schoolbook limb products.
+/// @internal
 function _multiply(left, right)
   if len(left) == 0 or len(right) == 0 then return [] end if
   result = array(len(left) + len(right), 0)
@@ -98,6 +110,8 @@ function _multiply(left, right)
   return _trim(result)
 end function
 
+/// Divide a magnitude by one limb, returning [quotient, remainder].
+/// @internal
 function _divideByLimb(limbs, divisor)
   if len(limbs) == 0 then return [[], 0] end if
   quotient = array(len(limbs), 0)
@@ -113,6 +127,8 @@ end function
 
 // Normalized long division. With 30-bit limbs a product plus two limbs
 // fits in a signed 61-bit MiniLang integer.
+/// Run normalized long division on two magnitudes, returning [quotient, remainder].
+/// @internal
 function _divide(dividend, divisor)
   width = len(divisor)
   if width == 0 then return error(BIGINT_ERROR, "BigInt division by zero") end if
@@ -170,6 +186,8 @@ function _divide(dividend, divisor)
   return [_trim(quotient), remainder]
 end function
 
+/// Count the significant bits of a nonnegative magnitude.
+/// @internal
 function _bitLength(limbs)
   if len(limbs) == 0 then return 0 end if
   count = (len(limbs) - 1) * LIMB_BITS
@@ -181,11 +199,14 @@ function _bitLength(limbs)
   return count
 end function
 
+/// Read one bit of a magnitude, counting from the least significant bit.
+/// @internal
 function _bit(limbs, index)
   return (limbs[index div LIMB_BITS] >> (index % LIMB_BITS)) & 1
 end function
 
 /// Convert an ordinary MiniLang integer.
+/// @param value Native integer to convert, sign included.
 function fromInt(value as int)
   negative = value < 0
   magnitude = value
@@ -197,6 +218,7 @@ function fromInt(value as int)
 end function
 
 /// Parse decimal text with optional surrounding whitespace and sign.
+/// @param text Decimal digits, optionally signed and padded with whitespace.
 function fromDecimal(text as string)
   digits = bytes(strings.trim(text))
   start = 0
@@ -224,6 +246,7 @@ function fromDecimal(text as string)
 end function
 
 /// Format a BigInt as a canonical decimal string.
+/// @param value Value to render, prefixed with '-' when negative.
 function toDecimal(value as BigInt)
   limbs = value.limbs
   if len(limbs) == 0 then return "0" end if
@@ -239,6 +262,8 @@ function toDecimal(value as BigInt)
   return output
 end function
 
+/// Pack little-endian bytes into limbs, optionally inverting for two's complement.
+/// @internal
 function _fromBytes(input, negative)
   if len(input) == 0 then return fromInt(0) end if
   limbs = array((len(input) * 8 + LIMB_BITS - 1) div LIMB_BITS, 0)
@@ -267,15 +292,19 @@ function _fromBytes(input, negative)
 end function
 
 /// Decode an unsigned little-endian magnitude. Empty input denotes zero.
+/// @param input Little-endian magnitude bytes, most significant byte last.
 function fromUnsignedBytesLE(input as bytes)
   return _fromBytes(input, false)
 end function
 
 /// Decode signed little-endian two's complement. Empty input denotes zero.
+/// @param input Two's complement bytes whose top bit selects the sign.
 function fromSignedBytesLE(input as bytes)
   return _fromBytes(input, len(input) > 0 and input[len(input) - 1] >= 128)
 end function
 
+/// Serialize a magnitude to little-endian bytes plus optional extra padding.
+/// @internal
 function _magnitudeBytes(limbs, extra)
   width = (_bitLength(limbs) + 7) >> 3
   if width == 0 then return bytes(1, 0) end if
@@ -297,12 +326,14 @@ function _magnitudeBytes(limbs, extra)
 end function
 
 /// Encode a nonnegative BigInt as minimal unsigned little-endian bytes.
+/// @param value Nonnegative value to encode; a negative input is an error.
 function toUnsignedBytesLE(value as BigInt)
   if value.negative then return error(BIGINT_ERROR, "Expected a nonnegative BigInt") end if
   return _magnitudeBytes(value.limbs, 0)
 end function
 
 /// Encode a BigInt as minimal signed little-endian two's complement.
+/// @param value Value to encode in two's complement form.
 function toSignedBytesLE(value as BigInt)
   output = _magnitudeBytes(value.limbs, 1)
   width = len(output)
@@ -321,11 +352,14 @@ function toSignedBytesLE(value as BigInt)
 end function
 
 /// Number of significant bits in the magnitude.
+/// @param value Value whose absolute magnitude is measured.
 function bitLength(value as BigInt)
   return _bitLength(value.limbs)
 end function
 
 /// Compare two signed values, returning a negative number, zero, or a positive number.
+/// @param left First operand of the comparison.
+/// @param right Second operand of the comparison.
 function compare(left as BigInt, right as BigInt)
   if left.negative != right.negative then
     if left.negative then return -1 end if
@@ -337,6 +371,8 @@ function compare(left as BigInt, right as BigInt)
 end function
 
 /// Add two signed values.
+/// @param left First summand.
+/// @param right Second summand.
 function add(left as BigInt, right as BigInt)
   if left.negative == right.negative then return _value(left.negative, _add(left.limbs, right.limbs)) end if
   order = _compare(left.limbs, right.limbs)
@@ -345,21 +381,29 @@ function add(left as BigInt, right as BigInt)
 end function
 
 /// Subtract two signed values.
+/// @param left Minuend.
+/// @param right Subtrahend.
 function subtract(left as BigInt, right as BigInt)
   return add(left, _value(not right.negative, right.limbs))
 end function
 
 /// Multiply two signed values.
+/// @param left First factor.
+/// @param right Second factor.
 function multiply(left as BigInt, right as BigInt)
   return _value(left.negative != right.negative, _multiply(left.limbs, right.limbs))
 end function
 
 /// Return [quotient, remainder], with quotient truncated toward zero.
+/// @param left Dividend of the division.
+/// @param right Nonzero divisor.
 function divRem(left as BigInt, right as BigInt)
   result = _divide(left.limbs, right.limbs)
   return [_value(left.negative != right.negative, result[0]), _value(left.negative, result[1])]
 end function
 
+/// Reduce a value by a magnitude, mapping negatives into [0, modulus).
+/// @internal
 function _remainder(value, modulus)
   remainder = _divide(value.limbs, modulus)[1]
   if value.negative and len(remainder) != 0 then return _subtract(modulus, remainder) end if
@@ -367,12 +411,16 @@ function _remainder(value, modulus)
 end function
 
 /// Return the canonical residue in [0, modulus) for a positive modulus.
+/// @param value Value to reduce.
+/// @param modulus Positive modulus defining the residue range.
 function mod(value as BigInt, modulus as BigInt)
   if modulus.negative or len(modulus.limbs) == 0 then return error(BIGINT_ERROR, "Expected a positive modulus") end if
   return _value(false, _remainder(value, modulus.limbs))
 end function
 
 /// Return the nonnegative greatest common divisor.
+/// @param left First operand of the gcd.
+/// @param right Second operand of the gcd.
 function gcd(left as BigInt, right as BigInt)
   a = left.limbs
   b = right.limbs
@@ -385,6 +433,8 @@ function gcd(left as BigInt, right as BigInt)
 end function
 
 /// Return the canonical multiplicative inverse modulo a positive modulus.
+/// @param value Value to invert; it must be coprime to the modulus.
+/// @param modulus Positive modulus of the inversion.
 function modInverse(value as BigInt, modulus as BigInt)
   remainder = modulus
   nextRemainder = mod(value, modulus)
@@ -402,6 +452,8 @@ function modInverse(value as BigInt, modulus as BigInt)
   return mod(coefficient, modulus)
 end function
 
+/// Serialize limbs as fixed-width little-endian 32-bit words.
+/// @internal
 function _pack(limbs, width)
   packed = bytes(width * 4, 0)
   i = 0
@@ -412,6 +464,8 @@ function _pack(limbs, width)
   return packed
 end function
 
+/// Rebuild trimmed limbs from fixed-width little-endian 32-bit words.
+/// @internal
 function _unpack(packed, width)
   limbs = array(width, 0)
   for i = 0 to width - 1
@@ -421,6 +475,7 @@ function _unpack(packed, width)
 end function
 
 /// Prepare a positive modulus for repeated multiplication and exponentiation.
+/// @param modulus Positive modulus; odd moduli additionally receive Montgomery data.
 function prepareModulus(modulus as BigInt)
   limbs = modulus.limbs
   width = len(limbs)
@@ -440,6 +495,9 @@ function prepareModulus(modulus as BigInt)
 end function
 
 /// Multiply modulo a prepared positive modulus. The result is canonical.
+/// @param left First factor, reduced into the modulus range.
+/// @param right Second factor, reduced into the modulus range.
+/// @param context Prepared modulus from prepareModulus.
 function multiplyMod(left as BigInt, right as BigInt, context as Modulus)
   a = _remainder(left, context.limbs)
   b = _remainder(right, context.limbs)
@@ -454,10 +512,14 @@ function multiplyMod(left as BigInt, right as BigInt, context as Modulus)
   return _value(false, _unpack(result, width))
 end function
 
+/// Raise CANCELLED_ERROR once the cancellation callback reports a stop.
+/// @internal
 function _checkCancellation(cancelled, state)
   if cancelled != void and cancelled(state) then return error(CANCELLED_ERROR, "BigInt exponentiation cancelled") end if
 end function
 
+/// Binary exponentiation with native integer arithmetic for single-limb moduli.
+/// @internal
 function _wordPower(base, exponent, count, modulus, cancelled, state)
   result = base
   for bit = count - 2 to 0
@@ -468,6 +530,8 @@ function _wordPower(base, exponent, count, modulus, cancelled, state)
   return result
 end function
 
+/// Binary exponentiation via long division for unprepared or even moduli.
+/// @internal
 function _divisionPower(base, exponent, count, limbs, cancelled, state)
   result = base
   for bit = count - 2 to 0
@@ -478,6 +542,8 @@ function _divisionPower(base, exponent, count, limbs, cancelled, state)
   return result
 end function
 
+/// Pick a sliding-window exponent size from bit length and popcount.
+/// @internal
 function _windowSize(exponent, count)
   if count < 128 then return 1 end if
   ones = 0
@@ -496,6 +562,8 @@ function _windowSize(exponent, count)
   return 4
 end function
 
+/// Sliding-window exponentiation over packed Montgomery residues.
+/// @internal
 function _montgomeryPower(base, exponent, count, context, cancelled, state)
   width = len(context.limbs)
   bufferSize = width * 4 + 4
@@ -561,6 +629,11 @@ end function
 /// Raise a BigInt to a nonnegative power using a prepared modulus. An optional
 /// cancelled(state) callback is polled during the computation. Exponentiation
 /// has data-dependent timing and is intended for general arithmetic.
+/// @param value Base to raise, reduced into the modulus range first.
+/// @param exponent Nonnegative exponent read bit by bit.
+/// @param context Prepared modulus from prepareModulus.
+/// @param cancelled Optional predicate polled for cancellation; void disables it.
+/// @param state Value handed to cancelled on each poll; unused without cancelled.
 function modPowWithContext(value as BigInt, exponent as BigInt, context as Modulus, cancelled = void, state = void)
   if exponent.negative then return error(BIGINT_ERROR, "Expected a nonnegative modular exponent") end if
   _checkCancellation(cancelled, state)
@@ -576,6 +649,11 @@ function modPowWithContext(value as BigInt, exponent as BigInt, context as Modul
 end function
 
 /// Raise a BigInt to a nonnegative power modulo a positive modulus.
+/// @param value Base to raise.
+/// @param exponent Nonnegative exponent.
+/// @param modulus Positive modulus for the reduction.
+/// @param cancelled Optional predicate polled for cancellation; void disables it.
+/// @param state Value handed to cancelled on each poll; unused without cancelled.
 function modPow(value as BigInt, exponent as BigInt, modulus as BigInt, cancelled = void, state = void)
   return modPowWithContext(value, exponent, prepareModulus(modulus), cancelled, state)
 end function

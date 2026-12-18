@@ -4,6 +4,41 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.34 - 2026-12-18
+
+- Add 64-bit word and IEEE-754 access to `std.bytes`: `readU64LE`, `readU64BE`,
+  `writeU64LE`, `writeU64BE`, `readU64Parts`, `writeU64Parts`,
+  `readI64LE`/`readI64BE`/`writeI64LE`/`writeI64BE` and
+  `readF32LE`/`readF32BE`/`readF64LE`/`readF64BE` with the matching writers.
+  Floats are transported through `binary struct` carriers, so their bit pattern
+  survives every magnitude.
+- Add `std.memory.readNative` and `std.memory.writeNative` for copying between
+  native addresses and managed bytes through `RtlMoveMemory`/`memmove`, with
+  range validation before any memory access.
+- Add `std.json`: RFC 8259 `parse`, `tryParse`, `stringify`,
+  `stringifyPretty`, `get`, `escape` and `typeName`. Numbers are converted
+  through `bigint` arithmetic and the IEEE-754 bit pattern, so parsing is
+  correctly rounded over the whole double range and rendering emits the shortest
+  digit string that reparses to the same bits.
+- Add process capture to `std.process`: `exec`, `capture`, `captureOut` return
+  a `CaptureResult` with exit code, standard output and standard error, and
+  `where` resolves executables through `PATH`/`PATHEXT`.
+- Add IPv6 and readiness polling to `std.net`: `parseIPv6`, `formatIPv6`,
+  `resolveAddress` and `pollSockets` (RFC 4291/RFC 5952 text form, system
+  resolver, `WSAPoll`/`poll(2)`).
+- Add `std.crypto.aes_ctr` (AES-128/192/256 CTR via an AES-ECB keystream,
+  because CNG has no CTR chaining mode) and `std.crypto.chacha20poly1305`
+  (RFC 8439 in MiniLang).
+- Add `std.crypto.ed25519.keyPair`, `publicKeyFromSeed` and `sign` (portable
+  RFC 8032 on Windows, OpenSSL raw keys on Linux) and
+  `std.crypto.rsa.generateKeyPair`, `signPkcs1`, `signPss` (keys from CNG or
+  OpenSSL, signatures computed in MiniLang with `std.math.bigint`).
+- Complete MiniDoc documentation for the compiler and the standard library and
+  record the MiniDoc 0.5.0 limitation for visibility-modified class methods in
+  `COMPILER_PARITY.md`.
+- Document the new byte, memory, process, networking and crypto surfaces in
+  `docs/PLATFORM_SERVICES.md`.
+
 ## 1.3.33 - 2026-12-18
 
 - Make `import ... as <alias>` file-local in both compilers. Two files may

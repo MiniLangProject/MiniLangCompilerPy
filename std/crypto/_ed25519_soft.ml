@@ -14,16 +14,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Portable RFC 8032 Ed25519 signature verification.
+// Portable RFC 8032 Ed25519 signature verification, key derivation and
+// signing.
 //
-// This module exists because no tested platform provider exposes Ed25519
-// verification on Windows: BCrypt has no Ed25519/EdDSA algorithm, even on
-// Windows 11 24H2 and later, and the "ed25519" ECCCurnveName property is
-// rejected. Verification only consumes public data (public key, message and
-// signature), so a portable implementation has no secret-dependent timing
-// requirement. Every other target uses the native provider instead.
+// This module exists because no tested platform provider exposes Ed25519 on
+// Windows: BCrypt has no Ed25519/EdDSA algorithm, even on Windows 11 24H2 and
+// later, and the "ed25519" ECCCurnveName property is rejected. Verification
+// only consumes public data (public key, message and signature), so a portable
+// implementation has no secret-dependent timing requirement. Signing and key
+// derivation handle secret scalars with the same plain double-and-add ladder
+// and therefore share that limitation; other targets use the native provider
+// instead.
 
-//! Provides the internal portable Ed25519 verifier.
+//! Provides the internal portable Ed25519 verifier and signer.
 package std.crypto._ed25519_soft
 
 import std.crypto as crypto
@@ -224,4 +227,147 @@ function ed25519Verify(publicKey, message, signature)
   right = _add(pointR, _multiply(pointA, scalarH, p, context, twiceD), p, context, twiceD)
   crypto.secureZero(digest)
   return _equal(left, right, p, context)
+end function
+
+/// Compute the curve constants shared by the portable signer.
+/// Returns [p, context, d, twiceD, sqrtMinusOne].
+/// @internal
+function _curveConstants()
+  p = _prime()
+  context = big.prepareModulus(p)
+  // d = -121665/121666 mod p
+  inverseDenominator = big.modInverse(big.fromInt(121666), p)
+  d = big.mod(big.subtract(p, big.mod(big.multiply(big.fromInt(121665), inverseDenominator), p)), p)
+  twiceD = big.mod(big.add(d, d), p)
+  // sqrt(-1) = 2^((p-1)/4) mod p
+  sqrtParts = big.divRem(big.subtract(p, big.fromInt(1)), big.fromInt(4))
+  sqrtExponent = sqrtParts[0]
+  sqrtMinusOne = big.modPowWithContext(big.fromInt(2), sqrtExponent, context)
+  return [p, context, d, twiceD, sqrtMinusOne]
+end function
+
+/// Return the standard base point B (y = 4/5 mod p, x even), or void.
+/// @internal
+function _basePoint(constants)
+  p = constants[0]
+  context = constants[1]
+  d = constants[2]
+  sqrtMinusOne = constants[4]
+  // Base point B: y = 4/5 mod p, x recovered with sign bit 0.
+  baseY = big.mod(big.multiply(big.fromInt(4), big.modInverse(big.fromInt(5), p)), p)
+  baseX = _recoverX(baseY, 0, p, context, d, sqrtMinusOne)
+  if typeof(baseX) == "void" then return void end if
+  return Point(baseX, baseY, big.fromInt(1), big.multiplyMod(baseX, baseY, context))
+end function
+
+/// Convert a projective extended-coordinate point to affine coordinates.
+/// @internal
+function _toAffine(point, p, context)
+  invZ = big.modInverse(point.z, p)
+  x = big.multiplyMod(point.x, invZ, context)
+  y = big.multiplyMod(point.y, invZ, context)
+  return Point(x, y, big.fromInt(1), big.multiplyMod(x, y, context))
+end function
+
+/// Encode a point with the RFC 8032 compressed form: little-endian y plus the
+/// low bit of x in the high bit of the last byte. The point must be affine.
+/// @internal
+function _encodePoint(point)
+  encoded = bytes(32, 0)
+  yBytes = big.toUnsignedBytesLE(point.y)
+  if typeof(yBytes) == "error" then return void end if
+  count = len(yBytes)
+  if count > 32 then count = 32 end if
+  copyBytes(encoded, 0, yBytes, 0, count)
+  oddParts = big.divRem(point.x, big.fromInt(2))
+  if big.compare(oddParts[1], big.fromInt(1)) == 0 then encoded[31] = encoded[31] | 0x80 end if
+  return encoded
+end function
+
+/// Clamp the first half of an SHA-512 digest into an Ed25519 scalar
+/// (RFC 8032 section 5.1.5).
+/// @internal
+function _clampScalar(digest)
+  scalarBytes = slice(digest, 0, 32)
+  scalarBytes[0] = scalarBytes[0] & 248
+  scalarBytes[31] = scalarBytes[31] & 127
+  scalarBytes[31] = scalarBytes[31] | 64
+  return big.fromUnsignedBytesLE(scalarBytes)
+end function
+
+/// Encode a canonical scalar as 32 fixed-width little-endian bytes.
+/// @internal
+function _scalarBytes(value)
+  encoded = bytes(32, 0)
+  minimal = big.toUnsignedBytesLE(value)
+  if typeof(minimal) == "error" then return void end if
+  count = len(minimal)
+  if count > 32 then count = 32 end if
+  copyBytes(encoded, 0, minimal, 0, count)
+  return encoded
+end function
+
+/// Derive the RFC 8032 public key for a 32-byte seed, or return void.
+/// @internal
+function ed25519PublicKeyFromSeed(seed)
+  if typeof(seed) != "bytes" or len(seed) != 32 then return void end if
+  digest = crypto.sha512(seed)
+  if typeof(digest) == "error" then return void end if
+  constants = _curveConstants()
+  scalar = _clampScalar(digest)
+  base = _basePoint(constants)
+  if typeof(base) == "void" then return void end if
+  point = _multiply(base, scalar, constants[0], constants[1], constants[3])
+  point = _toAffine(point, constants[0], constants[1])
+  encoded = _encodePoint(point)
+  crypto.secureZero(digest)
+  return encoded
+end function
+
+/// Sign a message with a 32-byte RFC 8032 seed, or return void on failure.
+/// The signature is the 64-byte `R || S` encoding of RFC 8032 section 5.1.6.
+/// @internal
+function ed25519Sign(privateKey, message)
+  if typeof(privateKey) != "bytes" or len(privateKey) != 32 then return void end if
+  if typeof(message) != "bytes" then return void end if
+
+  digest = crypto.sha512(privateKey)
+  if typeof(digest) == "error" then return void end if
+  scalar = _clampScalar(digest)
+  prefix = slice(digest, 32, 32)
+
+  constants = _curveConstants()
+  order = _order()
+  orderContext = big.prepareModulus(order)
+  base = _basePoint(constants)
+  if typeof(base) == "void" then return void end if
+
+  // A = [s]B
+  pointA = _multiply(base, scalar, constants[0], constants[1], constants[3])
+  pointA = _toAffine(pointA, constants[0], constants[1])
+  publicKey = _encodePoint(pointA)
+  if typeof(publicKey) != "bytes" then return void end if
+
+  // r = SHA-512(prefix || M) mod L
+  rDigest = crypto.sha512(prefix + message)
+  if typeof(rDigest) == "error" then return void end if
+  scalarR = big.mod(big.fromUnsignedBytesLE(rDigest), order)
+  crypto.secureZero(rDigest)
+  pointR = _multiply(base, scalarR, constants[0], constants[1], constants[3])
+  pointR = _toAffine(pointR, constants[0], constants[1])
+  encodedR = _encodePoint(pointR)
+  if typeof(encodedR) != "bytes" then return void end if
+
+  // k = SHA-512(R || A || M) mod L
+  kDigest = crypto.sha512(encodedR + publicKey + message)
+  if typeof(kDigest) == "error" then return void end if
+  scalarK = big.mod(big.fromUnsignedBytesLE(kDigest), order)
+  crypto.secureZero(kDigest)
+
+  // S = (r + k*s) mod L
+  scalarS = big.mod(big.add(big.multiplyMod(scalarK, scalar, orderContext), scalarR), order)
+  crypto.secureZero(digest)
+  scalarSBytes = _scalarBytes(scalarS)
+  if typeof(scalarSBytes) != "bytes" then return void end if
+  return encodedR + scalarSBytes
 end function

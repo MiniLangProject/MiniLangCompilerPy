@@ -1,5 +1,51 @@
 # Compiler parity and self-hosting
 
+## 1.3.34 release verification - 18 December 2026
+
+Both compilers implement the 1.3.34 standard-library additions: 64-bit word and
+IEEE-754 access in `std.bytes`, native memory copies in `std.memory`, the new
+`std.json`, child-process capture in `std.process`, IPv6 parsing plus readiness
+polling in `std.net`, AES-CTR, ChaCha20-Poly1305, Ed25519 key generation and
+signing, and RSA key generation with PKCS#1 v1.5/PSS signing. The parity corpus
+now contains eleven programs:
+
+| Program | Bytes |
+| --- | ---: |
+| `tests/language_suite.ml` | 1,407,488 |
+| `tests/codegen_optimizations.ml` | 463,360 |
+| `tests/crypto_modern.ml` | 2,356,736 |
+| `tests/binary_memory_space.ml` | 2,237,952 |
+| `tests/compression_codecs.ml` | 531,968 |
+| `tests/array_equality.ml` | 246,784 |
+| `tests/checksum_runtime.ml` | 193,536 |
+| `tests/json_runtime.ml` | 2,682,880 |
+| `tests/bytes_64bit.ml` | 2,474,496 |
+| `tests/crypto_stream.ml` | 886,272 |
+| `tests/crypto_keys.ml` | 2,133,504 |
+
+All eleven images matched byte for byte. The native harness reports 193 passes
+plus the same six failures that already exist in 1.3.33
+(`proven_check_elision`, `numeric_typeflow_boxing`, `language_packed_array`,
+`language_extensions`, `language_performance_features`,
+`language_async_variadic`); the 1.3.33 baseline reports 187 passes with those
+six failures, and the six new fixtures account for the increase. The Python
+reference suite reports 297 passes plus the same six failures (1.3.33 baseline:
+291 passes, six failures).
+
+`std/**/*.ml` is byte-identical in both repositories (82 files, zero
+differences). Strict MiniDoc 0.5.0 validation reports no warnings for the
+compiler profile (67 files, 4260 symbols). The standard-library profile reports
+16 warnings, all of them class methods with a visibility modifier in
+`std/reflect/_native_image.ml` and `std/reflect/shared.ml`: MiniDoc 0.5.0 does
+not associate a comment block with `private` or `synchronized` methods, which a
+minimal five-line class reproduces. The regenerated API reference under
+`docs/api/` is identical in both repositories (537 files).
+
+The crypto vectors stay unchanged: Ed25519 RFC 8032 vectors 1-3, the NIST
+SP 800-38A F.5.1/F.5.3/F.5.5 AES-CTR blocks, RFC 8439 ChaCha20-Poly1305 section
+2.8.2 and the RSA PKCS#1 v1.5 reference key all reproduce bit-exactly.
+
+
 ## 1.3.6 release verification — 14 November 2026
 
 The [OOP dispatch evaluation](docs/reports/OOP_DISPATCH_2026-11-14.md)

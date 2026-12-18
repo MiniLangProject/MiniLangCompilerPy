@@ -34,6 +34,8 @@ const MAX_PORTABLE_TIMEOUT_MS = 0x7FFFFFFF
 // the job's native mutex. The outer guards stay valid after any one job closes.
 const _WATCH_GUARD_COUNT = 32
 
+/// Allocate the fixed set of locks that guard observer registration and disposal.
+/// @internal
 function _newWatchGuards()
   guards = array(_WATCH_GUARD_COUNT)
   for i = 0 to _WATCH_GUARD_COUNT - 1
@@ -44,6 +46,8 @@ end function
 
 _watchGuards = _newWatchGuards()
 
+/// Map one job to the guard lock protecting its observer registrations.
+/// @internal
 function _watchGuard(job)
   identity = nativeRawValue(job)
   return _watchGuards[((identity >> 4) ^ (identity >> 12)) & (_WATCH_GUARD_COUNT - 1)]

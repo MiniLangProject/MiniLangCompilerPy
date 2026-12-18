@@ -8,6 +8,8 @@
 
 ## Symbols
 
+- [`std.concurrent.thread_pool._WATCH_GUARD_COUNT`](File-std-concurrent-thread-pool-ml-72857761.md#constant-constant-std-concurrent-thread-pool-watch-guard-count-const-watch-guard-count-32-std-concurrent-thread-pool-ml-1264573299) — constant
+- [`std.concurrent.thread_pool._watchGuards`](File-std-concurrent-thread-pool-ml-72857761.md#global-global-std-concurrent-thread-pool-watchguards-watchguards-std-concurrent-thread-pool-ml-1486812229) — global
 - [`std.concurrent.thread_pool.JOB_CANCELLED`](File-std-concurrent-thread-pool-ml-72857761.md#constant-constant-std-concurrent-thread-pool-job-cancelled-const-job-cancelled-cancelled-std-concurrent-thread-pool-ml-151839329) — constant
 - [`std.concurrent.thread_pool.JOB_COMPLETED`](File-std-concurrent-thread-pool-ml-72857761.md#constant-constant-std-concurrent-thread-pool-job-completed-const-job-completed-completed-std-concurrent-thread-pool-ml-1244463415) — constant
 - [`std.concurrent.thread_pool.JOB_FAILED`](File-std-concurrent-thread-pool-ml-72857761.md#constant-constant-std-concurrent-thread-pool-job-failed-const-job-failed-failed-std-concurrent-thread-pool-ml-919824707) — constant

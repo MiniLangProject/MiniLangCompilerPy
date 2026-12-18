@@ -12,7 +12,7 @@ struct Suite
 A named set of tests and optional lifecycle callbacks.
 
 
-Source: `std/test.ml:248`
+Source: `std/test.ml:249`
 
 ## Members
 
@@ -31,7 +31,7 @@ Register a test callback using default metadata.
 | `callback` | `dynamic` | — | Zero-argument test function. |
 
 
-Source: `std/test.ml:280`
+Source: `std/test.ml:281`
 
 <a id="method-method-std-test-suite-addcase-function-addcase-test-case-std-test-ml-1923928176"></a>
 ### addCase
@@ -47,7 +47,7 @@ Register a fully configured test case.
 | `test_case` | `dynamic` | — | TestCase to append. |
 
 
-Source: `std/test.ml:271`
+Source: `std/test.ml:272`
 
 <a id="field-field-std-test-suite-after-all-after-all-std-test-ml-1717980127"></a>
 ### after_all
@@ -59,7 +59,7 @@ after_all
 Optional suite-level cleanup callback.
 
 
-Source: `std/test.ml:256`
+Source: `std/test.ml:257`
 
 <a id="field-field-std-test-suite-after-each-after-each-std-test-ml-1666292567"></a>
 ### after_each
@@ -71,7 +71,7 @@ after_each
 Optional per-test cleanup callback.
 
 
-Source: `std/test.ml:260`
+Source: `std/test.ml:261`
 
 <a id="field-field-std-test-suite-before-all-before-all-std-test-ml-1234210229"></a>
 ### before_all
@@ -83,7 +83,7 @@ before_all
 Optional suite-level setup callback.
 
 
-Source: `std/test.ml:254`
+Source: `std/test.ml:255`
 
 <a id="field-field-std-test-suite-before-each-before-each-std-test-ml-400138663"></a>
 ### before_each
@@ -95,7 +95,7 @@ before_each
 Optional per-test setup callback.
 
 
-Source: `std/test.ml:258`
+Source: `std/test.ml:259`
 
 <a id="field-field-std-test-suite-cases-cases-std-test-ml-1484325443"></a>
 ### cases
@@ -107,7 +107,7 @@ cases
 Registered TestCase values.
 
 
-Source: `std/test.ml:252`
+Source: `std/test.ml:253`
 
 <a id="field-field-std-test-suite-name-name-std-test-ml-125367025"></a>
 ### name
@@ -119,7 +119,7 @@ name
 Suite display name.
 
 
-Source: `std/test.ml:250`
+Source: `std/test.ml:251`
 
 <a id="static_method-static-method-std-test-suite-new-static-function-new-name-std-test-ml-1686384689"></a>
 ### new
@@ -135,7 +135,7 @@ Create an empty suite.
 | `name` | `dynamic` | — | Suite display name. |
 
 
-Source: `std/test.ml:264`
+Source: `std/test.ml:265`
 
 <a id="method-method-std-test-suite-setafterall-function-setafterall-callback-std-test-ml-1919038420"></a>
 ### setAfterAll
@@ -151,7 +151,7 @@ Set the callback executed once after this suite.
 | `callback` | `dynamic` | — | Zero-argument cleanup function. |
 
 
-Source: `std/test.ml:295`
+Source: `std/test.ml:296`
 
 <a id="method-method-std-test-suite-setaftereach-function-setaftereach-callback-std-test-ml-1141614794"></a>
 ### setAfterEach
@@ -167,7 +167,7 @@ Set the callback executed after every selected test.
 | `callback` | `dynamic` | — | Zero-argument cleanup function. |
 
 
-Source: `std/test.ml:309`
+Source: `std/test.ml:310`
 
 <a id="method-method-std-test-suite-setbeforeall-function-setbeforeall-callback-std-test-ml-161451938"></a>
 ### setBeforeAll
@@ -183,7 +183,7 @@ Set the callback executed once before this suite.
 | `callback` | `dynamic` | — | Zero-argument setup function. |
 
 
-Source: `std/test.ml:288`
+Source: `std/test.ml:289`
 
 <a id="method-method-std-test-suite-setbeforeeach-function-setbeforeeach-callback-std-test-ml-923959146"></a>
 ### setBeforeEach
@@ -199,4 +199,4 @@ Set the callback executed before every selected test.
 | `callback` | `dynamic` | — | Zero-argument setup function. |
 
 
-Source: `std/test.ml:302`
+Source: `std/test.ml:303`

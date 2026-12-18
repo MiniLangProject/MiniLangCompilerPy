@@ -38,7 +38,7 @@ function clear()
 Replace all bucket arrays while retaining the current capacity.
 
 
-Source: `std/ds/concurrent_hashmap.ml:333`
+Source: `std/ds/concurrent_hashmap.ml:337`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-close-function-close-std-ds-concurrent-hashmap-ml-869858615"></a>
 ### close
@@ -50,7 +50,7 @@ function close()
 Drop all managed references and release the native lock.
 
 
-Source: `std/ds/concurrent_hashmap.ml:412`
+Source: `std/ds/concurrent_hashmap.ml:416`
 
 <a id="field-field-std-ds-concurrent-hashmap-threadsafehashmap-closed-closed-std-ds-concurrent-hashmap-ml-1144171657"></a>
 ### closed
@@ -74,7 +74,7 @@ function count()
 Return a synchronized snapshot of the live entry count.
 
 
-Source: `std/ds/concurrent_hashmap.ml:150`
+Source: `std/ds/concurrent_hashmap.ml:165`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-delete-function-delete-key-std-ds-concurrent-hashmap-ml-886823762"></a>
 ### delete
@@ -90,7 +90,7 @@ Alias for remove().
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:328`
+Source: `std/ds/concurrent_hashmap.ml:332`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-entriesarray-function-entriesarray-std-ds-concurrent-hashmap-ml-1527597983"></a>
 ### entriesArray
@@ -102,7 +102,7 @@ function entriesArray()
 Copy live pairs into detached Entry snapshots.
 
 
-Source: `std/ds/concurrent_hashmap.ml:391`
+Source: `std/ds/concurrent_hashmap.ml:395`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-get-function-get-key-std-ds-concurrent-hashmap-ml-113965598"></a>
 ### get
@@ -118,7 +118,7 @@ Return a key's value, or void when absent or unavailable.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:228`
+Source: `std/ds/concurrent_hashmap.ml:237`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-getor-function-getor-key-fallback-std-ds-concurrent-hashmap-ml-1939592210"></a>
 ### getOr
@@ -135,7 +135,7 @@ Return a key's value or the caller-supplied fallback.
 | `fallback` | `dynamic` | — | Value supplied for `fallback`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:247`
+Source: `std/ds/concurrent_hashmap.ml:256`
 
 <a id="field-field-std-ds-concurrent-hashmap-threadsafehashmap-guard-guard-std-ds-concurrent-hashmap-ml-1695504469"></a>
 ### guard
@@ -163,7 +163,7 @@ Test whether a supported key is present.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:216`
+Source: `std/ds/concurrent_hashmap.ml:225`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-increment-function-increment-key-delta-std-ds-concurrent-hashmap-ml-1786891598"></a>
 ### increment
@@ -180,7 +180,7 @@ Atomically add delta to an integer value, inserting delta when absent.
 | `delta` | `dynamic` | — | Value supplied for `delta`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:266`
+Source: `std/ds/concurrent_hashmap.ml:275`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-isclosed-function-isclosed-std-ds-concurrent-hashmap-ml-1082109163"></a>
 ### isClosed
@@ -192,7 +192,7 @@ function isClosed()
 Report whether storage and its native lock have been released.
 
 
-Source: `std/ds/concurrent_hashmap.ml:169`
+Source: `std/ds/concurrent_hashmap.ml:184`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-isempty-function-isempty-std-ds-concurrent-hashmap-ml-1917850989"></a>
 ### isEmpty
@@ -204,7 +204,7 @@ function isEmpty()
 Report whether the map contains no live entries.
 
 
-Source: `std/ds/concurrent_hashmap.ml:164`
+Source: `std/ds/concurrent_hashmap.ml:179`
 
 <a id="field-field-std-ds-concurrent-hashmap-threadsafehashmap-keys-keys-std-ds-concurrent-hashmap-ml-1696116269"></a>
 ### keys
@@ -228,7 +228,7 @@ function keysArray()
 Copy a consistent snapshot of all live keys.
 
 
-Source: `std/ds/concurrent_hashmap.ml:349`
+Source: `std/ds/concurrent_hashmap.ml:353`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-len-function-len-std-ds-concurrent-hashmap-ml-1950357417"></a>
 ### len
@@ -240,7 +240,7 @@ function len()
 Alias for count().
 
 
-Source: `std/ds/concurrent_hashmap.ml:159`
+Source: `std/ds/concurrent_hashmap.ml:174`
 
 <a id="static_method-static-method-std-ds-concurrent-hashmap-threadsafehashmap-new-static-function-new-std-ds-concurrent-hashmap-ml-2047700696"></a>
 ### new
@@ -268,7 +268,7 @@ Remove a live key and leave a tombstone for the probe chain.
 | `key` | `dynamic` | — | Value supplied for `key`. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:306`
+Source: `std/ds/concurrent_hashmap.ml:310`
 
 <a id="method-method-std-ds-concurrent-hashmap-threadsafehashmap-set-function-set-key-value-std-ds-concurrent-hashmap-ml-2134634419"></a>
 ### set
@@ -285,7 +285,7 @@ Insert or replace one key/value pair atomically.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/ds/concurrent_hashmap.ml:176`
+Source: `std/ds/concurrent_hashmap.ml:191`
 
 <a id="field-field-std-ds-concurrent-hashmap-threadsafehashmap-size-size-std-ds-concurrent-hashmap-ml-1543510903"></a>
 ### size
@@ -345,7 +345,7 @@ function valuesArray()
 Copy a consistent snapshot of all live values.
 
 
-Source: `std/ds/concurrent_hashmap.ml:370`
+Source: `std/ds/concurrent_hashmap.ml:374`
 
 <a id="static_method-static-method-std-ds-concurrent-hashmap-threadsafehashmap-withcapacity-static-function-withcapacity-minimumbuckets-std-ds-concurrent-hashmap-ml-1092752747"></a>
 ### withCapacity

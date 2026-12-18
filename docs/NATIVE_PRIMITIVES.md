@@ -58,24 +58,31 @@ PBKDF2-HMAC-SHA-256, PBKDF2-HMAC-SHA-384, X25519, secure random bytes,
 big-endian scalars, public keys use the 64-byte big-endian `X || Y`
 representation, and signatures use the fixed-width 64-byte IEEE-P1363
 `r || s` representation.
-`std.crypto.rsa` verifies RSA PKCS#1 v1.5 and PSS signatures over SHA-256,
-SHA-384, or SHA-512. Public keys are passed as raw big-endian modulus and
-exponent byte strings, which is the representation used by SSH `rsa-sha2-*`
-and JWK, so no DER/SPKI parser runs in MiniLang.
-`std.crypto.ed25519.verify(publicKey, message, signature)` verifies RFC 8032
-Ed25519 signatures over raw messages (32-byte keys, 64-byte `R || S`
-signatures).
+`std.crypto.rsa` verifies and produces RSA PKCS#1 v1.5 and PSS signatures
+over SHA-256, SHA-384, or SHA-512. Keys are passed as raw big-endian modulus,
+exponent and private exponent byte strings, which is the representation used by
+SSH `rsa-sha2-*` and JWK, so no DER/SPKI parser runs in MiniLang.
+`generateKeyPair(bits)` returns `modulus`, `exponent`, `d`, `p` and `q`.
+`std.crypto.aes_ctr` provides AES-128/192/256 CTR `seal`/`open` with a 16-byte
+initial counter; `std.crypto.chacha20poly1305` provides RFC 8439 `seal`/`open`
+with a 32-byte key, 12-byte nonce and additional authenticated data.
+`std.crypto.ed25519` offers `verify(publicKey, message, signature)`,
+`keyPair()`, `publicKeyFromSeed(seed)` and `sign(privateKey, message)` over RFC
+8032 (32-byte seeds and public keys, 64-byte `R || S` signatures).
 
 Cryptographic operations are delegated to Windows CNG (`bcrypt.dll`) or Linux
 OpenSSL 3 (`libcrypto.so.3`) rather than application-level MiniLang loops, with
-one documented exception: Ed25519 verification on Windows. No tested Windows
-build exposes an Ed25519 CNG algorithm (`BCryptOpenAlgorithmProvider` reports
-`STATUS_NOT_SUPPORTED` for `Ed25519`, `EdDSA`, and `Ed448`, including on
-Windows 11 26H2), so Windows uses the portable RFC 8032 verifier in
-`std/crypto/_ed25519_soft.ml`. That verifier processes only public data (public
-key, message, signature), so it has no secret-dependent timing requirement; it
-costs about 16 ms per verification on the reference machine and targets
-handshake-rate traffic rather than bulk verification. Linux uses OpenSSL's raw
+a few documented exceptions. AES-CTR is built as an AES-ECB keystream XORed in
+MiniLang, because CNG has no CTR chaining mode; the keystream blocks are
+encrypted by the platform cipher in one call, so only the XOR runs in MiniLang.
+ChaCha20-Poly1305 is implemented in MiniLang from RFC 8439 and therefore works
+on every target, including MinUX. No tested Windows build exposes an Ed25519
+CNG algorithm (`BCryptOpenAlgorithmProvider` reports `STATUS_NOT_SUPPORTED` for
+`Ed25519`, `EdDSA`, and `Ed448`, including on Windows 11 26H2), so Windows uses
+the portable RFC 8032 implementation in `std/crypto/_ed25519_soft.ml` for key
+derivation, signing and verification. Its verifier processes only public data;
+its signer runs on secret seeds and is not constant-time, so it is intended for
+handshake-rate traffic rather than bulk signing. Linux uses OpenSSL's raw
 Ed25519 EVP keys.
 
 The public API, validation and result layout are identical on Windows and
@@ -106,8 +113,17 @@ RSA verification imports public material only. PKCS#1 v1.5 and PSS use CNG
 `BCRYPT_PAD_PSS`, and OpenSSL `RSA_verify`/`RSA_verify_PKCS1_PSS_mgf1`. OpenSSL's
 PSS entry point expects the encoded message rather than the signature, so the
 Linux backend first recovers it with a raw public exponentiation
-(`RSA_public_decrypt` with `RSA_NO_PADDING`). RSA signing and RSA key generation
-are not provided.
+(`RSA_public_decrypt` with `RSA_NO_PADDING`).
+
+RSA signing does not call the platform provider at all: `signPkcs1` and
+`signPss` build the encoded message in MiniLang and raise it to `d` with
+`std.math.bigint.modPow`, so `n`, `e` and `d` produce the same signature on
+every target, including MinUX. PSS salts come from `std.crypto.secureRandom`.
+`generateKeyPair` also runs in MiniLang: it draws candidates from the platform
+CSPRNG, rejects small factors, confirms them with Miller-Rabin rounds and
+computes `d = e^-1 mod (p-1)(q-1)`, so key generation needs no provider beyond
+secure random bytes. A 2048-bit key takes roughly 0.7 s and a 1024-bit key
+roughly 0.05 s on the reference machine.
 
 X25519 uses CNG's `curve25519` provider on Windows and EVP raw X25519 keys on
 Linux. The Windows bridge converts CNG's raw-secret byte order to RFC 7748
@@ -124,10 +140,12 @@ caller-owned secret buffers.
 
 MinUX uses its mbedTLS shim for hashes, HMAC, HKDF, PBKDF2, AES-GCM, X25519 and
 P-256 verification. SHA-512/HMAC-SHA-512 require the rebuilt
-`native/minux/crypto.c` shim. P-256 key generation and signing, RSA verification,
-and Ed25519 verification have no MinUX provider yet: the corresponding
-`supported()`/`supportedSigning()` predicates return `false` and the typed wrappers
-report an unsupported-target error instead of silently degrading.
+`native/minux/crypto.c` shim. P-256 key generation and signing, RSA
+verification, AES-CTR and Ed25519 have no MinUX provider yet: the corresponding
+`supported()`/`supportedSigning()` predicates return `false` and the typed
+wrappers report an unsupported-target error instead of silently degrading. RSA
+signing, RSA key generation and ChaCha20-Poly1305 are portable MiniLang code and
+do work on MinUX.
 
 Security boundaries:
 

@@ -8,20 +8,32 @@ import std.fs as fs
 import std.path as paths
 import std.reflect.discovery as discovery
 
+/// Shared state for one dependency-graph traversal.
 struct DependencyWalk
+  /// Image target every candidate must match.
   target as string
+  /// Runtime flags every candidate must match.
   runtimeFlags as int
+  /// Search roots consulted for each dependency file.
   roots as array
+  /// Manifests cached by absolute file path.
   byPath,
+  /// Manifests cached by module identity.
   byIdentity,
+  /// Identities on the current recursion branch.
   visiting,
+  /// Resolved manifests in initialization order.
   ordered,
 end struct
 
+/// @internal
+/// Build the shared preflight error for dependency inspection.
 function _failed(message)
   return error(1661, message)
 end function
 
+/// @internal
+/// Inspect or reuse the cached manifest for one candidate path.
 function _manifest(walk, path)
   if walk.byPath.has(path) then return walk.byPath.get(path) end if
   candidate = discovery.inspectLibrary(path, walk.target)
@@ -32,6 +44,8 @@ function _manifest(walk, path)
   return candidate
 end function
 
+/// @internal
+/// Locate the dependency file in the requester directory or search roots.
 function _resolve(walk, requester, dependency)
   for each directory in [paths.directoryName(requester.path)] + walk.roots
     candidatePath = paths.join(directory, dependency.fileName)
@@ -49,6 +63,8 @@ function _resolve(walk, requester, dependency)
   return _failed("Missing MiniLang dependency " + dependency.fileName + " required by " + requester.path)
 end function
 
+/// @internal
+/// Depth-first resolve one manifest and append it in initialization order.
 function _visit(walk, candidate, depth)
   id = candidate.moduleId
   if walk.visiting.has(id) then return _failed("Cyclic MiniLang dependency at " + candidate.path) end if
@@ -75,6 +91,8 @@ end function
 /// Read an entry and resolve its transitive dependencies in initialization order.
 /// The requester's directory takes precedence over the supplied search roots.
 /// The returned manifests are data for deployment diagnostics.
+/// @param path Entry library file to plan from.
+/// @param searchDirectories Additional directories searched for dependencies.
 function planLibrary(path as string, searchDirectories as array = [])
   root = discovery.inspectLibrary(path)
   walk = DependencyWalk(root.target, root.runtimeFlags, searchDirectories,

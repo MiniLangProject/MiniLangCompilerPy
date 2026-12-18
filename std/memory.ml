@@ -1435,10 +1435,10 @@ function fromGraphFile(path)
 end function
 
 /// Copy a native byte range into newly allocated MiniLang bytes.
-/// The result never aliases the native region.
+/// The result never aliases the native region; invalid arguments yield
+/// `error(1604, ...)` instead of a partial copy.
 /// @param address Native source address.
 /// @param count Byte count to read.
-/// @returns A new bytes value, or error(1604) for invalid arguments.
 function readNative(address, count)
   if typeof(count) != "int" then
     return error(1604, "readNative expects an integer byte count")
@@ -1457,9 +1457,10 @@ function readNative(address, count)
 end function
 
 /// Copy MiniLang bytes into a native region.
+/// Returns the number of bytes written; invalid arguments yield
+/// `error(1604, ...)` before any native write.
 /// @param address Native destination address.
 /// @param value Bytes to write.
-/// @returns The number of bytes written, or error(1604) for invalid arguments.
 function writeNative(address, value)
   if typeof(value) != "bytes" then
     return error(1604, "writeNative expects bytes")

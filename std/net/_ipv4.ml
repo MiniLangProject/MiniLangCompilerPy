@@ -9,12 +9,40 @@ import std._native_memory as memory
 const AF_INET = 2
 
 #if TARGET_OS == "windows"
+/// Resolve a host name through the Windows resolver.
+/// @internal
+/// @param host UTF-16 host or service text.
+/// @param service Optional service pointer.
+/// @param hints addrinfo hints buffer.
+/// @param output Writable result pointer buffer.
+/// @returns Zero on success.
 extern function _getAddrInfo(host as wstr, service as ptr, hints as bytes, output as bytes) from "ws2_32.dll" symbol "GetAddrInfoW" returns i32
+/// Release a Windows addrinfo list.
+/// @internal
+/// @param result addrinfo list returned by _getAddrInfo.
 extern function _freeAddrInfo(result as ptr) from "ws2_32.dll" symbol "FreeAddrInfoW" returns void
+/// Enumerate Windows interface addresses.
+/// @internal
+/// @param family Address family filter.
+/// @param flags GetAdaptersAddresses flags.
+/// @param reserved Reserved pointer, must be zero.
+/// @param data Writable adapter buffer.
+/// @param size Writable buffer size.
+/// @returns Zero on success.
 extern function _getAdapters(family as u32, flags as u32, reserved as ptr, data as bytes, size as bytes) from "iphlpapi.dll" symbol "GetAdaptersAddresses" returns u32
 const ADDRINFO_ADDRESS_OFFSET = 32
 #else
+/// Resolve a host name through the Linux resolver.
+/// @internal
+/// @param host NUL-terminated host or service text.
+/// @param service Optional service pointer.
+/// @param hints addrinfo hints buffer.
+/// @param output Writable result pointer buffer.
+/// @returns Zero on success.
 extern function _getAddrInfo(host as cstr, service as ptr, hints as bytes, output as bytes) from "libc.so.6" symbol "getaddrinfo" returns i32
+/// Release a Linux addrinfo list.
+/// @internal
+/// @param result addrinfo list returned by _getAddrInfo.
 extern function _freeAddrInfo(result as ptr) from "libc.so.6" symbol "freeaddrinfo" returns void
 extern function _getIfAddrs(output as bytes) from "libc.so.6" symbol "getifaddrs" returns i32
 extern function _freeIfAddrs(result as ptr) from "libc.so.6" symbol "freeifaddrs" returns void

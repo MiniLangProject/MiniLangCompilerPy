@@ -25,6 +25,15 @@ source module imports it.
   lexical and do not touch the filesystem.
 - `std.process` provides the process ID, environment lookup, current directory
   lookup and current-directory changes.
+- `std.process` also runs child processes with pipes: `exec(command)`,
+  `capture(command)` and `captureOut(command)` return a `CaptureResult` with
+  the exit code, the captured standard output and standard error, and
+  `where(name)` resolves an executable through `PATHEXT`/`PATH`. Commands run
+  through the platform shell (`cmd.exe /c` on Windows, `/bin/sh -c` on Linux),
+  so quoting follows the shell rules of the target; output is read
+  incrementally, so large child output does not deadlock against the pipe
+  buffer. Exit codes are reported as signed values, and a child killed by a
+  signal reports the platform status instead of a fabricated zero.
 - `std.console` detects interactive input, disables Windows QuickEdit when
   requested, and reads echo-free secrets or confirmed passwords. Linux secret
   input uses `getpass`; the native temporary buffer is explicitly wiped before
@@ -103,6 +112,17 @@ Native socket timeouts are portable for integer millisecond values in
 `0..2147483647`; negative, oversized and non-integer values return a managed
 network error rather than being truncated by the platform ABI.
 
+IPv6 is available next to the IPv4 helpers: `parseIPv6(text)` and
+`formatIPv6(bytes)` implement RFC 4291 text form with RFC 5952 canonical
+output (lowercase, no leading zeros, longest zero run compressed, IPv4-mapped
+forms preserved), `resolveAddress(host)` returns the first address of either
+family as raw bytes with its family tag, and the socket helpers accept the
+16-byte form. `pollSockets(sockets, timeoutMilliseconds)` waits for readiness
+through `WSAPoll` on Windows and `poll(2)` on Linux and returns one entry per
+socket with `readable`, `writable` and `failed` flags; a closed or invalid
+handle is reported as failed rather than raising. Name resolution uses the
+system resolver (`GetAddrInfoW`/`getaddrinfo`) and may block.
+
 `tcpSendAll` sends directly from the source byte buffer even after a partial
 send. For allocation-free receives into an existing buffer, use
 `tcpRecvInto(socket, destination, offset, count)`, which returns the received
@@ -166,6 +186,20 @@ and still does not close its borrowed TCP socket. A `TcpConnection` wrapper
 can provide that socket through `connection.rawHandle()`; close the stream
 before closing the connection.
 
+## Bytes, floats and native memory
+
+`std.bytes` reads and writes 64-bit words (`readU64LE`, `readU64BE`,
+`writeU64LE`, `writeU64BE`, plus `readU64Parts`/`writeU64Parts` for the two
+unsigned 32-bit halves and the signed `readI64LE`/`writeI64LE` forms) and IEEE-754
+values (`readF32LE`/`writeF32LE`, `readF64LE`/`writeF64LE`). Floats travel
+through a `binary struct` carrier, so the exact bit pattern survives even for
+magnitudes that MiniLang float arithmetic would fold into the 61-bit int range.
+Values above `2^60` therefore arrive bit-exact but must be inspected through the
+float codecs rather than through arithmetic. `std.memory.readNative(address, count)` and
+`std.memory.writeNative(address, value)` copy between native addresses and
+managed bytes through `RtlMoveMemory`/`memmove`; both reject invalid ranges with
+`error(1604, ...)` before touching memory.
+
 ## Identifiers, derivation, and signatures
 
 `std.uuid` creates RFC 4122 version-4 UUIDs with `std.crypto.secureRandom` and
@@ -177,6 +211,27 @@ verifies PKCS#1 v1.5 and PSS signatures over raw modulus/exponent keys, and
 `std.crypto.ed25519` verifies RFC 8032 signatures. Only Ed25519 verification on
 Windows uses a portable MiniLang path, because CNG exposes no Ed25519 provider;
 see [native primitives](NATIVE_PRIMITIVES.md#cryptography).
+
+`std.crypto.ed25519` completes the key pair story: `keyPair()` draws a 32-byte
+seed from the platform CSPRNG and derives the RFC 8032 public key,
+`publicKeyFromSeed(seed)` reproduces that derivation deterministically, and
+`sign(privateKey, message)` signs on Windows through the portable RFC 8032
+implementation and on Linux through OpenSSL raw Ed25519 keys. `std.crypto.rsa`
+adds `generateKeyPair(bits)`, which exports raw big-endian modulus, exponent,
+`d`, `p` and `q` (prime candidates from the platform CSPRNG, confirmed by
+Miller-Rabin in MiniLang), plus `signPkcs1` and
+`signPss`. RSA signatures are computed in MiniLang from `n`, `e` and `d` with
+`std.math.bigint` modular exponentiation, so the same key produces the same
+PKCS#1 v1.5 signature on every target and PSS salts come from
+`std.crypto.secureRandom`.
+
+Symmetric cryptography adds `std.crypto.aes_ctr` (`seal`, `open`, 16/24/32-byte
+keys, 16-byte initial counter) and `std.crypto.chacha20poly1305` (`seal`,
+`open`, 32-byte key, 12-byte nonce, additional authenticated data). AES-CTR is
+implemented as an AES-ECB keystream XORed in MiniLang, because CNG has no CTR
+chaining mode; ChaCha20-Poly1305 is implemented in MiniLang from RFC 8439, so
+it also works on MinUX. `open` authenticates before it returns plaintext and
+never exposes a partially decrypted buffer.
 
 ## Portable compression
 

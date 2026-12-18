@@ -12,71 +12,120 @@ import std.reflect._module_image as image
 import std.sort as order
 import std.string as str
 
+/// Metadata for one type declared inside a native library image.
 struct LibraryType
+  /// Qualified name recorded for the declared type.
   name as string
+  /// Declaration form: struct, class, interface or enum.
   kind as string
+  /// Module identity that contributed the declaration.
   moduleId as string
+  /// Base type name for structs and classes, when declared.
   baseName as string?
+  /// Interfaces or base interfaces listed by the declaration.
   declaredInterfaces as array
+  /// True when the declaration is marked abstract.
   isAbstract as bool
+  /// True when the declaration is a binary struct.
   isBinary as bool
+  /// Attribute names attached to the type declaration.
   attributeNames as array
+  /// Property names declared by the type.
   propertyNames as array
+  /// Event names declared by the type.
   eventNames as array
 end struct
 
+/// ABI manifest decoded from one inspected native library file.
 struct LibraryManifest
+  /// File path the manifest was read from.
   path as string
+  /// Image target reported by the module header.
   target as string
+  /// Identity of the entry module inside the image.
   moduleId as string
+  /// Entry package name, when the image declares one.
   packageName as string?
+  /// CRC-32 and CRC-32C pair covering the module ABI.
   abiFingerprint as array
+  /// Export name carrying the module descriptor.
   descriptorExport as string
+  /// Runtime feature flags recorded for the module.
   runtimeFlags as int
+  /// Number of package records stored in the image.
   sourceModuleCount as int
+  /// Qualified names of parameterless integer entry functions.
   integerFunctions as array
+  /// createPlugin factory qualified with the entry package.
   sharedFactory as string?
+  /// File names of direct binary dependencies.
   dependencies as array
+  /// Identities and fingerprints required from dependencies.
   dependencyRequirements as array
+  /// All types declared across the image.
   types as array
+  /// Attributed functions collected for plugin metadata.
   attributedFunctions as array = []
+  /// Embedded resources listed in the image footer.
   resources as array = []
 end struct
 
+/// One named attribute with scalar arguments on a function.
 struct FunctionAttribute
+  /// Attribute name as written in the source.
   name as string
+  /// String, int or bool arguments supplied to the attribute.
   arguments as array
 end struct
 
+/// A collected callable with its decoded attributes.
 struct LibraryFunction
+  /// Qualified name including namespace prefixes.
   name as string
+  /// FunctionAttribute entries attached to the callable.
   attributes as array
 end struct
 
+/// One recorded dependency with the identity it must satisfy.
 struct LibraryDependency
+  /// File name expected for the dependency.
   fileName as string
+  /// Module identity the provider must expose.
   moduleId as string
+  /// ABI fingerprint pair recorded for the dependency.
   abiFingerprint as array
 end struct
 
+/// Outcome of scanning one directory for native libraries.
 struct DiscoveryResult
+  /// Manifests of libraries that inspected cleanly.
   libraries as array
+  /// Per-file failures recorded during the scan.
   failures as array
 end struct
 
+/// One file that could not be inspected during a scan.
 struct DiscoveryFailure
+  /// Path of the rejected library file.
   path as string
+  /// Error value produced while inspecting the file.
   failure,
 end struct
 
+/// @internal
+/// Build the shared malformed-image error used across discovery.
 function _malformed(message)
   return error(1661, message)
 end function
 
+/// @internal
+/// Accept only non-empty strings without embedded NUL bytes.
 function _name(value)
   return typeof(value) == "string" and value != "" and not str.contains(value, "\0")
 end function
 
+/// @internal
+/// Unwrap the standard [tag, payload] declaration array pair.
 function _array(value)
   if typeof(value) != "array" or len(value) != 2 or value[0] != "array" or typeof(value[1]) != "array" then
     return _malformed("Malformed MiniLang declaration array")
@@ -84,6 +133,8 @@ function _array(value)
   return value[1]
 end function
 
+/// @internal
+/// Decode one declaration node into a validated field map.
 function _fields(node)
   if typeof(node) != "array" or len(node) != 3 or node[0] != "node" or typeof(node[1]) != "string" or typeof(node[2]) != "array" then
     return _malformed("Malformed MiniLang declaration")
@@ -98,6 +149,8 @@ function _fields(node)
   return fields
 end function
 
+/// @internal
+/// Validate and return an optional list of plain names.
 function _names(value)
   if value is void then return [] end if
   names = _array(value)
@@ -107,6 +160,8 @@ function _names(value)
   return names
 end function
 
+/// @internal
+/// Collect member names of one declaration kind from the manifest.
 function _memberNames(value, kind)
   if value is void then return [] end if
   members = _array(value)
@@ -124,6 +179,8 @@ function _memberNames(value, kind)
   return names.toArray()
 end function
 
+/// @internal
+/// Extract attribute names from type attribute entries.
 function _typeAttributeNames(value)
   if value is void then return [] end if
   names = lists.List.new()
@@ -135,6 +192,8 @@ function _typeAttributeNames(value)
   return names.toArray()
 end function
 
+/// @internal
+/// Decode function attribute entries with scalar-only arguments.
 function _attributes(value)
   if value is void then return [] end if
   attributes = _array(value)
@@ -154,6 +213,8 @@ function _attributes(value)
   return result.toArray()
 end function
 
+/// @internal
+/// Record one attributed function under its qualified prefix.
 function _collectFunction(fields, prefix, callables)
   name = fields.get("name")
   if not _name(name) then return _malformed("Missing MiniLang function name") end if
@@ -161,6 +222,8 @@ function _collectFunction(fields, prefix, callables)
   if len(attributes) > 0 then callables.add(LibraryFunction(prefix + name, attributes)) end if
 end function
 
+/// @internal
+/// Recursively collect types and callables from declaration records.
 function _collect(value, prefix, moduleId, types, seen, functions, factories, callables, entry)
   declarations = _array(value)
   for each declaration in declarations
@@ -227,10 +290,14 @@ function _collect(value, prefix, moduleId, types, seen, functions, factories, ca
   end for
 end function
 
+/// @internal
+/// Accept only values inside the unsigned 32-bit range.
 function _crc(value)
   return typeof(value) == "int" and value >= 0 and value <= 0xFFFFFFFF
 end function
 
+/// @internal
+/// Format one unsigned 32-bit value as eight lowercase hex digits.
 function _hex32(value)
   digits = "0123456789abcdef"
   result = ""
@@ -242,12 +309,16 @@ function _hex32(value)
   return result
 end function
 
+/// @internal
+/// Derive the descriptor export name from the module identity CRCs.
 function _descriptorExport(id)
   raw = bytes(id)
   return "__ml_native_" + _hex32(crc32.compute(raw)) + _hex32(crc32c.compute(raw)) + "_v1"
 end function
 
 /// Read one MiniLang library as data. Pass a target to require its image format.
+/// @param path File path of the native library to inspect.
+/// @param target Required image target; empty accepts any supported target.
 function inspectLibrary(path as string, target as string = "")
   metadata = image.read_module(path, target)
   if len(metadata) != 7 or metadata[0] != "MiniLang-native-module" or metadata[1] != 1 then
@@ -309,11 +380,14 @@ function inspectLibrary(path as string, target as string = "")
     manifest[0], manifest[3], len(records), functions.toArray(), factory, dependencies.toArray(), requirements.toArray(), types.toArray(), callables.toArray(), resourceReader.list(path))
 end function
 
+/// @internal
+/// Compare two file names byte-wise for deterministic ordering.
 function _filenameLess(left, right)
   return bytesCompare(bytes(left), bytes(right)) < 0
 end function
 
 /// Inspect the immediate directory, preserving per-file errors in filename order.
+/// @param directory Directory to enumerate for native library files.
 function scan(directory as string)
 #if TARGET_OS == "windows" or TARGET_OS == "linux"
 #if TARGET_OS == "windows"
