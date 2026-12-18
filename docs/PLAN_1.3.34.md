@@ -33,37 +33,45 @@ negative offset, or out-of-range). `I64` uses two's complement; `F32`/`F64`
 use IEEE-754 bit patterns and must round-trip `-0.0`, `NaN` payloads and
 `Inf` unchanged.
 
-Tests: round-trip for 0, 1, `2^63-1`, `-2^63`, `0x8000_0000_0000_0000`;
-float round-trips including `NaN`, `-0.0`; range/type failures; SQLite-style
+Implementation note (final): MiniLang integers are signed 61-bit values, so
+`readU64LE`/`writeU64LE` cover `0 .. 2^60-1` and additionally accept the
+negative bit patterns that fit the register. The full unsigned 64-bit range
+uses the split helpers `readU64Parts`/`writeU64Parts` (`[low, high]` words).
+Floats move through `binary struct` carriers with `f32`/`f64` fields and
+`nativeBinaryPtr`; plain arithmetic would normalize exact integral doubles to
+61-bit ints and destroy large magnitudes. Because of that bit-exact transport,
+signed zero and NaN payloads are preserved as encoded, which a plain literal
+cannot express (`-0.0` folds to `0`).
+
+Tests: round-trip for 0, 1, `2^60-1`, `-2^60`, `0x8000_0000_0000_0000`
+via the parts API, `-1`/all-ones; float round-trips including `NaN` payloads,
+`Inf`, `-0.0` and the smallest subnormal; range/type failures; SQLite-style
 `readU64LE(pointerBytes, 0)` case from MiniSecureSSHClient.
 
-## 2. Native memory builtins
+## 2. Native memory wrappers
 
-Current state: `nativeBytesPtr(bytes)` exists; there is no way to copy a native
-region *into* managed bytes without `extern _copy`/`RtlCopyMemory` handwork.
+Current state: `nativeBytesPtr(bytes)` exists; there was no way to copy a
+native region *into* managed bytes without `extern _copy`/RtlCopyMemory
+handwork.
 
-```minilang
-// builtin, documented in docs/NATIVE_PRIMITIVES.md
-nativeReadBytes(pointer, count) -> bytes   // copies count bytes from a native address
-nativeWriteBytes(pointer, value as bytes)  -> int   // copies value into a native address, returns count
-```
-
-Contract: `pointer == 0` with `count > 0` is an error value
-(`error(1604, ...)`), negative or oversized counts are rejected before any
-read/write, and the result never aliases native memory. Semantics and error
-codes follow the internal `__ml_lib_bytes`/`__ml_lib_copy_bytes` helpers in
-`mlc/library_support.ml`.
-
-Wrappers in `std.memory`:
+Decision (final): no new codegen builtin. `std.memory` already binds
+`RtlMoveMemory`/`memmove` as `_copyNative(destination as ptr, source as ptr,
+count as u64)`, so the public wrappers live in `std.memory` and work on both
+targets without touching the compiler:
 
 ```minilang
-function readNative(pointer, count)   // equals nativeReadBytes, keeps std.memory the public home
-function writeNative(pointer, value as bytes)
+function readNative(address, count)           // new bytes copy, error(1604) on bad arguments
+function writeNative(address, value as bytes) // bytes written, error(1604) on bad arguments
 ```
 
-Tests: `VirtualAlloc`/`mmap` round-trip, zero length, null guard, 1 MiB payload,
-managed bytes stays valid after the native region is freed, both targets
-(Windows guard pages, Linux `mmap`).
+Contract: `address == 0` with `count > 0` is `error(1604, ...)`, negative or
+oversized counts are rejected before any read/write, and the result never
+aliases native memory. Error codes stay compatible with the internal
+`__ml_lib_bytes`/`__ml_lib_copy_bytes` helpers in `mlc/library_support.ml`.
+
+Tests: `nativeBytesPtr` round-trip in both directions, zero length, null guard
+and type guard; exercised through `tests/bytes_64bit.ml`. Allocation and
+protection paths stay covered by the existing `std.memory` suite.
 
 ## 3. `std.json`
 
@@ -230,7 +238,7 @@ green; it is not a blocker for MiniSecureSSHClient.
 
 - Both compilers implement every builtin; parity images for all new tests are
   byte-identical (`COMPILER_PARITY.md`).
-- New native builtins documented in `docs/NATIVE_PRIMITIVES.md`, platforms and
+- New stdlib entry points documented in the API reference, platforms and
   error codes included.
 - Tests registered in `tests/runtests.ml` and `tests/run_tests.py`; crypto
   vectors added to `tests/crypto_modern.ml`.
