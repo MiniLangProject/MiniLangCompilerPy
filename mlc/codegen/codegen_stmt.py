@@ -7556,7 +7556,7 @@ class CodegenStmt:
                     qn0 = _flatten_member_chain(e.callee)
                     if isinstance(qn0, str) and qn0:
                         parts0 = qn0.split(".")
-                        aliases0 = getattr(self, "import_aliases", None) or {}
+                        aliases0 = self._alias_map(e)
                         qn = qn0
                         if parts0 and parts0[0] in aliases0:
                             ali = str(aliases0[parts0[0]])
@@ -7627,10 +7627,10 @@ class CodegenStmt:
                     parts.append(str(cur.name))
                     parts.reverse()
                     qn0 = ".".join(parts)
-                    aliases = getattr(self, "import_aliases", None) or {}
+                    aliases = self._alias_map(e)
                     if parts and parts[0] in aliases:
                         return
-                    qn = self._apply_import_alias(qn0)
+                    qn = self._apply_import_alias(qn0, e)
                     if qn in allowed_function_names or qn in allowed_struct_names or qn in allowed_extern_names:
                         return
                 # Preserve the legacy member-analysis behavior. Runtime member

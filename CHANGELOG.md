@@ -4,6 +4,15 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.33 - 2026-12-18
+
+- Make `import ... as <alias>` file-local in both compilers. Two files may
+  reuse the same alias for different packages, an alias declared in an imported
+  file is no longer visible to its importers, and a duplicate alias inside one
+  file still fails with `refers to multiple packages ... in this file`.
+- Fix `std._native_memory._copy` to declare `ptr` parameters so that importing
+  `std.net` together with `std.memory` no longer reports an incompatible ABI
+  signature for `RtlMoveMemory`.
 - Add SHA-512, HMAC-SHA-512 and HKDF-SHA-512 to `std.crypto`, plus
   `RtlZeroMemory`/`explicit_bzero`-backed `secureZero`.
 - Add ECDSA P-256 key generation and signing (`std.crypto.ecdsa_p256`

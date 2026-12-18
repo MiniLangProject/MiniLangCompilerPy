@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.32"
+    expected = "MiniLang Compiler 1.3.33"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -1454,6 +1454,152 @@ def test_import_as_alias(*, name: str, mlc_runner: Path) -> TestResult:
                               stderr=rr.stderr, )
 
         return TestResult(name=name, status="PASS", stdout=rr.stdout, stderr=rr.stderr)
+
+
+def test_import_alias_scopes_are_file_local(*, name: str, mlc_runner: Path) -> TestResult:
+    """`import ... as X` is file-local: equal aliases in different files must not collide."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libb").mkdir(parents=True, exist_ok=True)
+        (td_path / "libmid").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libb" / "pkg_b.ml").write_text(
+            "\n".join(["package libb.pkg_b", "", "function b1(x)", "  return x + 2", "end function", ]) + "\n",
+            encoding="utf-8", )
+        # `memory` in this file means libb.pkg_b. The entry file below reuses
+        # the same alias name for liba.pkg_a. Without file-local alias scopes
+        # this was a hard "alias refers to multiple packages" collision.
+        (td_path / "libmid" / "mid.ml").write_text(
+            "\n".join(["package libmid.mid", "", "import libb.pkg_b as memory", "", "function call(x)",
+                       "  return memory.b1(x)", "end function", ]) + "\n", encoding="utf-8", )
+
+        main_ml = td_path / "main_alias_scopes.ml"
+        main_ml.write_text("\n".join([
+            "import liba.pkg_a as memory",
+            "import libmid.mid as mid",
+            "import std.assert as t",
+            "",
+            "function assertEq(actual, expected, label)",
+            "  return t.assertEq(actual, expected, label)",
+            "end function",
+            "",
+            'print "=== ALIAS SCOPES ==="',
+            'assertEq(memory.a1(41), 42, "entry alias memory -> liba.pkg_a")',
+            'assertEq(mid.call(40), 42, "mid alias memory -> libb.pkg_b")',
+            'print "=== DONE ==="',
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_scopes.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode != 0:
+            return TestResult(name=name, status="FAIL", details=f"compile failed (exit {cr.returncode})",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        rr = run_exe(exe, timeout_s=180)
+        if rr.returncode == 999:
+            return TestResult(name=name, status="SKIP", details=rr.stderr, stdout=cr.stdout, stderr=rr.stderr)
+        if rr.returncode != 0:
+            return TestResult(name=name, status="FAIL", details=f"runtime failed (exit {rr.returncode})",
+                              stdout=rr.stdout, stderr=rr.stderr, )
+
+        out = normalize_out(rr.stdout)
+        if "[FAIL]" in out:
+            return TestResult(name=name, status="FAIL", details="program printed at least one [FAIL]", stdout=rr.stdout,
+                              stderr=rr.stderr, )
+        if "=== ALIAS SCOPES ===" not in out or "=== DONE ===" not in out or "[OK]" not in out:
+            return TestResult(name=name, status="FAIL", details="missing expected output markers", stdout=rr.stdout,
+                              stderr=rr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=rr.stdout, stderr=rr.stderr)
+
+
+def test_import_alias_not_visible_to_importers(*, name: str, mlc_runner: Path) -> TestResult:
+    """An alias declared in an imported file must not leak into the importing file."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libmid").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libmid" / "mid.ml").write_text(
+            "\n".join(["package libmid.mid", "", "import liba.pkg_a as helper", "", "function call(x)",
+                       "  return helper.a1(x)", "end function", ]) + "\n", encoding="utf-8", )
+
+        # `helper` is only declared inside libmid/mid.ml, so the entry file must
+        # not resolve it (previously the alias leaked into every file).
+        main_ml = td_path / "main_alias_leak.ml"
+        main_ml.write_text("\n".join([
+            "import libmid.mid as mid",
+            "",
+            "function main(args)",
+            '  print "leak=" + helper.a1(1)',
+            "  return 0",
+            "end function",
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_leak.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="expected compile to fail: alias helper must not be visible in the entry file",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        out = normalize_out((cr.stdout or "") + "\n" + (cr.stderr or ""))
+        if "Undefined variable" not in out or "helper" not in out:
+            return TestResult(name=name, status="FAIL",
+                              details="compile failed, but not with an undefined-alias diagnostic",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=cr.stdout, stderr=cr.stderr)
+
+
+def test_import_alias_duplicate_same_file_rejected(*, name: str, mlc_runner: Path) -> TestResult:
+    """The same alias for two packages inside one file remains an error."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libb").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libb" / "pkg_b.ml").write_text(
+            "\n".join(["package libb.pkg_b", "", "function b1(x)", "  return x + 2", "end function", ]) + "\n",
+            encoding="utf-8", )
+
+        main_ml = td_path / "main_alias_dup.ml"
+        main_ml.write_text("\n".join([
+            "import liba.pkg_a as dup",
+            "import libb.pkg_b as dup",
+            "",
+            "function main(args)",
+            "  return dup.a1(1)",
+            "end function",
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_dup.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="expected compile to fail due to duplicate alias in one file",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        out = normalize_out((cr.stdout or "") + "\n" + (cr.stderr or ""))
+        if "refers to multiple packages" not in out or "dup" not in out:
+            return TestResult(name=name, status="FAIL",
+                              details="compile failed, but not with a duplicate-alias diagnostic",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=cr.stdout, stderr=cr.stderr)
 
 
 def test_import_module_package_mismatch(*, name: str, mlc_runner: Path) -> TestResult:
@@ -4166,7 +4312,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.32", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.33", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4881,6 +5027,12 @@ def main() -> int:
     tests.append(lambda: test_package_basic(name="package directive (basic)", mlc_runner=mlc_runner))
     tests.append(lambda: test_package_dotted(name="package directive (dotted)", mlc_runner=mlc_runner))
     tests.append(lambda: test_import_as_alias(name="import: as alias", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_scopes_are_file_local(
+        name="import: alias scopes are file-local", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_not_visible_to_importers(
+        name="import: alias does not leak to importers", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_duplicate_same_file_rejected(
+        name="import: duplicate alias in one file rejected", mlc_runner=mlc_runner))
     tests.append(lambda: test_import_module_package_mismatch(name="import: module/package mismatch rejected",
                                                              mlc_runner=mlc_runner))
     tests.append(

@@ -3344,20 +3344,40 @@ def _language_type_declarations(program: List[Stmt]) -> List[tuple[str, Stmt]]:
     return declarations
 
 
-def _language_resolve_alias(name: str, import_aliases: Optional[dict[str, str]]) -> str:
+def _language_alias_target(import_aliases: Optional[dict], filename: Optional[str], alias: str) -> Optional[str]:
+    """Return the package `alias` denotes inside `filename`.
+
+    Import aliases are file-local, so the lookup is keyed by the origin file
+    (`import_aliases` maps file -> {alias: package}). A plain flat map is still
+    accepted for callers that only have the entry scope.
+    """
+    if not isinstance(import_aliases, dict) or not isinstance(alias, str) or not alias:
+        return None
+    if isinstance(filename, str) and filename:
+        scoped = import_aliases.get(filename)
+        if isinstance(scoped, dict):
+            return scoped.get(alias)
+    if any(isinstance(value, dict) for value in import_aliases.values()):
+        # Per-file map, but this caller has no origin file to select a scope.
+        return None
+    return import_aliases.get(alias)
+
+
+def _language_resolve_alias(name: str, import_aliases: Optional[dict] = None,
+                            filename: Optional[str] = None) -> str:
     """Resolve declaration references by the same import aliases as codegen."""
     for _ in range(8):
         if "." not in name:
             break
         first, rest = name.split(".", 1)
-        target = (import_aliases or {}).get(first)
+        target = _language_alias_target(import_aliases, filename, first)
         if not target:
             break
         name = target + "." + rest
     return name
 
 
-def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> None:
+def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
     """Resolve single inheritance before ordinary struct lowering and codegen."""
     declarations: dict[str, StructDef] = {}
 
@@ -3438,7 +3458,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]
         return node
 
     def resolve_base(raw: str, qname: str) -> str:
-        raw = _language_resolve_alias(raw, import_aliases)
+        raw = _language_resolve_alias(raw, import_aliases, getattr(declarations.get(qname), "_filename", None))
         prefix = qname.rsplit(".", 1)[0] + "." if "." in qname else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations:
@@ -3554,7 +3574,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]
     def resolve_class_type(raw: Optional[str], current: str) -> Optional[str]:
         if not raw:
             return None
-        raw = _language_resolve_alias(raw, import_aliases)
+        raw = _language_resolve_alias(raw, import_aliases, getattr(declarations.get(current), "_filename", None))
         prefix = current.rsplit(".", 1)[0] + "." if "." in current else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations and declarations[candidate].is_class:
@@ -3673,7 +3693,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict[str, str]
             method.name = getattr(method, "_hidden_name", method.name)
 
 
-def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> None:
+def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
     global LANGUAGE_INTERFACE_NAMES, LANGUAGE_INTERFACE_METHODS
     interfaces: dict[str, InterfaceDef] = {}
     structs: List[tuple[str, StructDef]] = []
@@ -3708,8 +3728,8 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str,
     for qname in interfaces:
         simple.setdefault(qname.rsplit(".", 1)[-1], []).append(qname)
 
-    def resolve_interface(raw: str, prefix: str) -> str:
-        raw = _language_resolve_alias(raw, import_aliases)
+    def resolve_interface(raw: str, prefix: str, node: Any = None) -> str:
+        raw = _language_resolve_alias(raw, import_aliases, getattr(node, "_filename", None))
         for candidate in (prefix + raw, raw):
             if candidate in interfaces:
                 return candidate
@@ -3733,7 +3753,7 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str,
         merged: dict[str, FunctionDef] = {}
         ancestors: List[str] = []
         for raw_base in iface.bases:
-            base = resolve_interface(raw_base, prefix)
+            base = resolve_interface(raw_base, prefix, iface)
             expand_interface(base)
             ancestors.extend([base] + list(getattr(interfaces[base], "_interface_ancestors", [])))
             for method in interfaces[base].methods:
@@ -3760,7 +3780,7 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict[str,
         methods = dict(getattr(struct, "_effective_methods", {m.name: m for m in struct.methods}))
         resolved_interfaces: List[str] = []
         for raw_name in struct.interfaces:
-            iface_name = resolve_interface(raw_name, prefix)
+            iface_name = resolve_interface(raw_name, prefix, struct)
             resolved_interfaces.extend([iface_name] + interfaces[iface_name].bases)
             for requirement in interfaces[iface_name].methods:
                 actual = methods.get(requirement.name)
@@ -3834,7 +3854,7 @@ def _make_class_factories(program: List[Stmt]) -> None:
     program.extend(generated)
 
 
-def prepare_language_features(program: List[Stmt], import_aliases: Optional[dict[str, str]] = None) -> List[Stmt]:
+def prepare_language_features(program: List[Stmt], import_aliases: Optional[dict] = None) -> List[Stmt]:
     """Validate contracts and lower new syntax before semantic analysis/codegen."""
     _expand_classes(program, import_aliases)
     _validate_interfaces(program, import_aliases)
@@ -3891,7 +3911,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.32",
+    "MINILANG_VERSION": "1.3.33",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

@@ -4024,7 +4024,7 @@ class CodegenExpr:
             is_struct_type_ref = False
 
         # Import-alias base: treat as namespace unless shadowed by local/param.
-        aliases0 = getattr(self, 'import_aliases', None) or {}
+        aliases0 = self._alias_map(expr)
         if base0 in aliases0 and not base_localish:
             for cand in self._qname_with_prefixes(full_m):
                 if self._qname_exists(cand):
@@ -5354,7 +5354,7 @@ class CodegenExpr:
                         except Exception:
                             b0 = None
                     base_bound = b0 is not None
-                    aliases0 = getattr(self, "import_aliases", None) or {}
+                    aliases0 = self._alias_map(e)
                     if base0 in aliases0:
                         # Import-alias bases behave like compile-time namespaces unless shadowed.
                         if b0 is None:

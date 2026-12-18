@@ -35,7 +35,9 @@ class CodegenCore:
     """Own shared backend state, labels, helper tracking and call emission."""
 
     def __init__(self, minilang_mod: Any, source: str, filename: str, *, heap_config: Optional[Dict[str, Any]] = None,
-                 import_aliases: Optional[Dict[str, str]] = None, extern_sigs: Optional[Dict[str, Any]] = None,
+                 import_aliases: Optional[Dict[str, str]] = None,
+                 import_aliases_by_file: Optional[Dict[str, Dict[str, str]]] = None,
+                 extern_sigs: Optional[Dict[str, Any]] = None,
                  extern_structs: Optional[Dict[str, Any]] = None, call_profile: bool = False, trace_calls: bool = False,
                  subsystem: str = 'console', target: str = 'windows-x64', debug_info: bool = False):
         """Initialize one compilation's shared backend state and target policy."""
@@ -49,8 +51,10 @@ class CodegenCore:
         # Root directory of the entry file (used for stable, short script paths).
         try:
             self.entry_root = os.path.dirname(os.path.realpath(os.path.abspath(filename)))
+            self.entry_file_key = os.path.realpath(os.path.abspath(filename))
         except Exception:
             self.entry_root = ""
+            self.entry_file_key = ""
 
         def _pretty_script(p: str) -> str:
             """Prefer a short, stable display path (relative to entry root when possible)."""
@@ -91,8 +95,14 @@ class CodegenCore:
         self.subsystem = str(subsystem or 'console').lower()
         self.is_windows_subsystem = self.subsystem == 'windows'
 
-        # `import ... as alias` maps alias -> package name (compile-time only)
+        # `import ... as alias` maps alias -> package name (compile-time only).
+        # `import_aliases` is the entry file's alias map and stays the fallback
+        # for synthesized nodes that carry no origin file; `import_aliases_by_file`
+        # holds the alias scope of every loaded source file.
         self.import_aliases: Dict[str, str] = dict(import_aliases or {})
+        self.import_aliases_by_file: Dict[str, Dict[str, str]] = {
+            str(k): dict(v) for k, v in (import_aliases_by_file or {}).items() if isinstance(v, dict)
+        }
 
         # `extern function` declarations collected by the compiler (qname -> signature dict)
         self.extern_sigs: Dict[str, Any] = dict(extern_sigs or {})
@@ -764,15 +774,40 @@ class CodegenCore:
 
     # ---------- var access (global or function-params on stack) ----------
 
-    def _apply_import_alias(self, qname: str) -> str:
+    def _alias_map(self, node: Any = None) -> Dict[str, str]:
+        """Return the import-alias scope that applies to `node`.
+
+        Aliases declared by an import belong to the importing file only. The
+        origin file is taken from the node itself when available (the loader
+        stamps `_filename` onto every parsed node) and otherwise from the
+        declaration context currently being emitted (`_current_fn_file`). The
+        entry file's map remains the fallback for synthesized nodes.
+        """
+        by_file = getattr(self, 'import_aliases_by_file', None)
+        if isinstance(by_file, dict) and by_file:
+            fn = getattr(node, '_filename', None) if node is not None else None
+            if not (isinstance(fn, str) and fn):
+                fn = getattr(self, '_current_fn_file', None)
+            if not (isinstance(fn, str) and fn):
+                fn = getattr(self, 'entry_file_key', None)
+            if isinstance(fn, str) and fn:
+                scope = by_file.get(fn)
+                if isinstance(scope, dict):
+                    return scope
+        return getattr(self, 'import_aliases', None) or {}
+
+    def _apply_import_alias(self, qname: str, node: Any = None) -> str:
         """Rewrite qualified names using `import ... as ...` aliases.
 
         Only applies to names of the form '<alias>.<rest>'. Rewrites repeatedly
         to support chained aliases (with a small cycle guard).
+
+        `node` selects the alias scope: aliases are file-local, so the origin
+        file of the expression/declaration decides which imports are visible.
         """
         if not isinstance(qname, str) or '.' not in qname:
             return qname
-        aliases = getattr(self, 'import_aliases', None) or {}
+        aliases = self._alias_map(node)
         out = qname
         for _ in range(8):
             if '.' not in out:

@@ -26,7 +26,7 @@ from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.32"
+COMPILER_VERSION = "1.3.33"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -460,7 +460,7 @@ def load_modules_recursive(
     max_errors: int = 20,
     syntax: str = "auto",
     target: str = "windows-x64",
-) -> tuple[str, List[Any], Dict[str, str], Dict[str, Optional[str]]]:
+) -> tuple[str, List[Any], Dict[str, Dict[str, str]], Dict[str, Optional[str]]]:
     """Load entry file + all transitive imports.
 
     - Imports resolved relative to importing file's directory.
@@ -475,7 +475,13 @@ def load_modules_recursive(
     :class:`~mlc.errors.MultiCompileError` is raised at the end.
 
     Returns:
-      (entry_source, merged_program_stmts, import_aliases, packages_by_file)
+      (entry_source, merged_program_stmts, import_aliases_by_file, packages_by_file)
+
+    ``import_aliases_by_file`` maps each loaded file (absolute real path) to the
+    aliases that file's own import statements declare. Aliases are file-local:
+    equal alias names in unrelated files denote different packages without
+    conflicting, and an alias never leaks into a file that merely imports the
+    declaring module.
     """
 
     if not isinstance(max_errors, int) or max_errors <= 0:
@@ -518,7 +524,7 @@ def load_modules_recursive(
     visiting_edges: List[Optional[_ImportEdge]] = []
     order: List[str] = []
     packages: Dict[str, Optional[str]] = {}
-    import_aliases: Dict[str, str] = {}
+    import_aliases_by_file: Dict[str, Dict[str, str]] = {}
 
     diags: List[Diagnostic] = []
     stop_now = False
@@ -695,11 +701,12 @@ def load_modules_recursive(
                     sources[canonical] = ''
                     packages[canonical] = package
                     order.append(canonical)
+                native_file_aliases = import_aliases_by_file.setdefault(ap, {})
                 for alias, package in imported.aliases:
-                    previous_alias = import_aliases.get(alias)
+                    previous_alias = native_file_aliases.get(alias)
                     if previous_alias is not None and previous_alias != package:
-                        raise CompileError(f"Import alias {alias} refers to multiple packages: {previous_alias} and {package}", filename=ap)
-                    import_aliases[alias] = package
+                        raise CompileError(f"Import alias {alias} refers to multiple packages in this file: {previous_alias} and {package}", filename=ap)
+                    native_file_aliases[alias] = package
                 entry_record = next(record for record in imported.records if record[0] == imported.entry_id)
                 packages[ap] = entry_record[1]
                 cache[ap] = []
@@ -745,6 +752,9 @@ def load_modules_recursive(
                         pkg_name = nm
                     break
             packages[ap] = pkg_name
+            # Aliases declared by *this* file. Files never share alias scopes,
+            # so equal names in unrelated modules cannot conflict.
+            file_aliases: Dict[str, str] = import_aliases_by_file.setdefault(ap, {})
             module_id = native_imports.source_id(ap, entry_root, pkg_name)
             source_records[module_id] = (ap, stmts)
             known_native = native_records.get(module_id)
@@ -896,10 +906,10 @@ def load_modules_recursive(
                             module_failed = True
                             continue
                         raise ce
-                    prev = import_aliases.get(alias)
+                    prev = file_aliases.get(alias)
                     if prev is not None and prev != target_pkg:
                         ce = CompileError(
-                            f"import alias {alias} refers to multiple packages: {prev} and {target_pkg}",
+                            f"import alias {alias} refers to multiple packages in this file: {prev} and {target_pkg}",
                             pos=_node_pos(st),
                             filename=_node_filename(st) or ap,
                         )
@@ -908,7 +918,7 @@ def load_modules_recursive(
                             module_failed = True
                             continue
                         raise ce
-                    import_aliases[alias] = target_pkg
+                    file_aliases[alias] = target_pkg
 
                 # Implicit aliasing (quality-of-life): import std.fs => fs.delete(...)
                 if not (isinstance(alias, str) and alias):
@@ -918,13 +928,13 @@ def load_modules_recursive(
                         if implicit in _RESERVED_IDENTIFIERS:
                             pass
                         else:
-                            prev = import_aliases.get(implicit)
+                            prev = file_aliases.get(implicit)
                             if prev is None:
-                                import_aliases[implicit] = target_pkg
+                                file_aliases[implicit] = target_pkg
                             elif prev != target_pkg:
                                 ce = CompileError(
-                                    f"Implicit import alias '{implicit}' is ambiguous between packages {prev} and {target_pkg}. "
-                                    f"Use 'import ... as <alias>' to disambiguate.",
+                                    f"Implicit import alias '{implicit}' is ambiguous between packages {prev} and {target_pkg} "
+                                    f"in this file. Use 'import ... as <alias>' to disambiguate.",
                                     pos=_node_pos(st),
                                     filename=_node_filename(st) or ap,
                                 )
@@ -998,7 +1008,7 @@ def load_modules_recursive(
     for ap in order:
         merged.extend(cache.get(ap, []))
 
-    return sources.get(entry_abs, ""), merged, import_aliases, packages
+    return sources.get(entry_abs, ""), merged, import_aliases_by_file, packages
 
 @dataclass(frozen=True)
 class ExternSig:
@@ -1611,12 +1621,17 @@ def compile_to_exe(
     configure_defines = getattr(ml, "set_compile_defines", None)
     if callable(configure_defines):
         configure_defines(compile_defines or {})
-    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax, target=target)
+    source, program, import_aliases_by_file, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax, target=target)
+    # Aliases are file-local, so consumers that need a single flat map for
+    # identity purposes get one keyed by `<file>::<alias>`.
+    import_alias_identity = {f"{path}::{alias}": pkg
+                             for path, scope in import_aliases_by_file.items()
+                             for alias, pkg in scope.items()}
     library_mode = emit == 'library'
     from . import native_imports, native_link, native_module, native_semantics, shared_runtime
     native_dependencies = list(getattr(ml, '_native_imports', []))
     native_enabled = target in ('windows-x64', 'linux-x64') and (library_mode or bool(native_dependencies))
-    module_snapshot = (native_imports.snapshot(ml, program, packages_by_file, import_aliases,
+    module_snapshot = (native_imports.snapshot(ml, program, packages_by_file, import_alias_identity,
                         input_ml, target, native_dependencies) if library_mode and native_enabled else None)
     if native_dependencies:
         incremental_cache = None
@@ -1628,7 +1643,7 @@ def compile_to_exe(
     # Validate interface contracts and lower lambdas, iterators and async sugar
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
-        program = ml.prepare_language_features(program, import_aliases)
+        program = ml.prepare_language_features(program, import_aliases_by_file)
     if native_enabled:
         # A private/protected method's native symbol includes the mangled
         # declaration name. Preserve the defining class on inherited methods.
@@ -1658,7 +1673,10 @@ def compile_to_exe(
         source,
         input_ml,
         heap_config=copy.deepcopy(heap_config),
-        import_aliases=import_aliases,
+        # Entry-file aliases double as the fallback scope for synthesized nodes
+        # that carry no origin file; every parsed node resolves its own file.
+        import_aliases=import_aliases_by_file.get(os.path.realpath(os.path.abspath(input_ml)), {}),
+        import_aliases_by_file=import_aliases_by_file,
         extern_sigs=extern_sigs,
         extern_structs=extern_structs,
         call_profile=bool(call_profile),

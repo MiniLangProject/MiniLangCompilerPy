@@ -4,13 +4,15 @@ package std._native_memory
 
 import std.bytes as bin
 
+// The declaration must stay ABI-identical to std.memory._copyNative: both bind
+// RtlMoveMemory, and one native symbol cannot carry two signatures.
 #if TARGET_OS == "windows"
-extern function _copy(destination as bytes, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
+extern function _copy(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
 #else
 #if TARGET_OS == "minux"
-extern function _copy(destination as bytes, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
+extern function _copy(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memcpy" returns ptr
 #else
-extern function _copy(destination as bytes, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
+extern function _copy(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memcpy" returns ptr
 #endif
 #endif
 
@@ -18,7 +20,7 @@ extern function _copy(destination as bytes, source as ptr, count as u64) from "l
 /// @internal
 function readBytes(address, size)
   result = bytes(size)
-  if size > 0 then _copy(result, address, size) end if
+  if size > 0 then _copy(nativeBytesPtr(result), address, size) end if
   return result
 end function
 
