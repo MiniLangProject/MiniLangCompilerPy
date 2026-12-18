@@ -4,6 +4,32 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.35 - 2026-12-18
+
+- Format Linux x64 doubles exactly like the Windows CRT. The runtime imports
+  `snprintf`, rounds 17 digits to 15 with the Windows discriminator and lays out
+  the shortest form itself (`100.`, `1.e+015`, `123456789012345`, `-0.`,
+  `1.#QNAN`, `-1.#IND`). All 9,103 recorded Windows cases match.
+- Bind Windows `RtlMoveMemory` as `returns void` in `std.bytes`, `std.memory`,
+  `std._native_memory` and `std.concurrent.shared_value`. The 1.3.34 `returns
+  ptr` declarations conflicted with the compiler's own `void` helper, so every
+  `--emit library` build importing `std.bytes` failed with an incompatible ABI
+  signature.
+- Fix self-hosted `async`/`await` compilation: dead-function pruning tried to
+  read the synthetic source name `__ml_generated__` and aborted the compile. The
+  pass now bails out conservatively for missing sources, like the Python
+  compiler.
+- Add `std.math.vector` and `std.math.matrix` with shared helpers in
+  `std.math._linear`: vector arithmetic, dot/cross/norms, matrix arithmetic,
+  transpose, determinant, solve and inverse. Documented in
+  `docs/LINEAR_ALGEBRA.md`.
+- Add `tests/std_library_abi.ml2` as a unified-suite gate that emits libraries
+  for `windows-x64` and `linux-x64` from a consumer importing `std.bytes`,
+  `std.memory` and `std.concurrent.shared_value`.
+- Extend `tests/linux_float_format.ml` to the full formatting contract and pin
+  the refreshed Linux runtime blob (2,639 bytes, 96 labels, four `FF 15` patch
+  sites including the new `snprintf` thunk) in `scripts/run_tests.ps1`.
+
 ## 1.3.34 - 2026-12-18
 
 - Add 64-bit word and IEEE-754 access to `std.bytes`: `readU64LE`, `readU64BE`,

@@ -8,7 +8,15 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.34.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.35.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.35 fixes three regressions: Linux x64 doubles now print exactly
+like the Windows CRT (`1.e+015`, `100.`, `-0.`), `--emit library` builds can
+import `std.bytes` again after the Windows `RtlMoveMemory` bindings were aligned
+with the compiler helper, and the self-hosted compiler compiles `async`/`await`
+again. It also adds vector and matrix arithmetic in `std.math.vector` and
+`std.math.matrix`. See the [release notes](RELEASE_NOTES_1.3.35.md) and
+[linear algebra](docs/LINEAR_ALGEBRA.md).
 
 Version 1.3.34 adds `std.json` with correctly rounded number parsing and
 shortest round-trip output, 64-bit word and IEEE-754 access plus native memory
