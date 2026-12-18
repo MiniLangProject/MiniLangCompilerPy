@@ -4269,6 +4269,8 @@ def main() -> int:
     compression_codecs_ml = find_file_by_name(tests_root, "compression_codecs.ml")
     ecdsa_p256_ml = find_file_by_name(tests_root, "ecdsa_p256.ml")
     crypto_modern_ml = find_file_by_name(tests_root, "crypto_modern.ml")
+    bytes_64bit_ml = find_file_by_name(tests_root, "bytes_64bit.ml")
+    process_spawn_ml = find_file_by_name(tests_root, "process_spawn.ml")
     platform_services_ml = find_file_by_name(tests_root, "platform_services.ml")
     object_entry_inline_ml = find_file_by_name(tests_root, "object_entry_inline.ml")
     inline_asm_ml = find_file_by_name(tests_root, "inline_asm.ml")
@@ -4646,6 +4648,10 @@ def main() -> int:
         ("ecdsa_p256.ml (cross-platform signature verification)", ecdsa_p256_ml, "[OK] ECDSA-P256"),
         ("crypto_modern.ml (SHA-512, ECDSA signing, RSA and Ed25519 vectors)",
          crypto_modern_ml, "crypto_modern: all checks passed"),
+        ("bytes_64bit.ml (64-bit words, IEEE-754 floats and native memory wrappers)",
+         bytes_64bit_ml, "OK bytes 64-bit"),
+        ("process_spawn.ml (shell capture, exit codes and large output)",
+         process_spawn_ml, "OK std.process"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
         ("object_entry_inline.ml (entry initializer inline)", object_entry_inline_ml, "[OK] object entry inline"),
         ("inline_asm.ml (typed x64 operations and bytes access)", inline_asm_ml, "[OK] inline asm core"),
