@@ -735,6 +735,34 @@ def test_linux_dynamic_import_module(*, name: str, tests_root: Path) -> TestResu
     return TestResult(name=name, status="PASS", stdout=result.stdout, stderr=result.stderr)
 
 
+def test_std_library_emit(*, name: str, mlc_runner: Path, tests_root: Path) -> TestResult:
+    """Library consumers importing std must keep one native copy ABI per symbol.
+
+    Regression for the 1.3.34 std: ``std.bytes._copyWords`` bound
+    ``RtlMoveMemory`` with ``returns ptr`` while the compiler support helper
+    binds the same symbol with ``returns void``, so every ``--emit library``
+    build importing ``std.bytes`` failed with an ABI conflict.
+    """
+    fixture = tests_root / "std_library_abi.ml2"
+    outputs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mltests_stdlib_") as td:
+        root = Path(td)
+        for suffix, target in (("dll", "windows-x64"), ("so", "linux-x64")):
+            out = root / f"std_library_abi.{suffix}"
+            compiled = compile_native(mlc_runner, fixture, out, timeout_s=240,
+                                      extra_args=["--emit", "library", "--target", target])
+            outputs.extend((compiled.stdout, compiled.stderr))
+            if compiled.returncode != 0:
+                return TestResult(name=name, status="FAIL",
+                                  details=f"{target} library emit failed (exit {compiled.returncode})",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+            if not out.is_file() or out.stat().st_size == 0:
+                return TestResult(name=name, status="FAIL",
+                                  details=f"{target} library emit produced no artifact",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+    return TestResult(name=name, status="PASS", stdout="".join(outputs))
+
+
 def test_compaction_unit_modules(*, name: str, tests_root: Path) -> TestResult:
     """Keep encoder, native-runtime, packing and optimization proofs in local runs."""
     for pattern in ('test_codegen_compaction.py', 'test_packing.py', 'test_native_packing.py', 'test_asm_opcodes.py',
@@ -4331,6 +4359,9 @@ def main() -> int:
         name="linux-x64 ELF, argv, shared heap and native threads", mlc_runner=mlc_runner, tests_root=tests_root))
     tests.append(lambda: test_linux_dynamic_import_module(
         name="linux-x64 exact dynamic-library identity", tests_root=tests_root))
+    tests.append(lambda: test_std_library_emit(
+        name="std library consumer keeps a unique native copy ABI",
+        mlc_runner=mlc_runner, tests_root=tests_root))
     if linux_windows_ffi_error_ml is not None:
         tests.append(lambda: test_compile_expected_fail(
             name="linux-x64 rejects unguarded Windows DLL imports",

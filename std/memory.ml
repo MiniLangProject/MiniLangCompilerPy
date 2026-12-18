@@ -42,15 +42,13 @@ extern function _protect(address as ptr, size as u64, protection as u32, oldProt
 /// @param destination Native address receiving the copied bytes.
 /// @param source Source bytes or native source address, according to the binding signature.
 /// @param count Maximum number of bytes to transfer.
-/// @returns Native copy result, unused by this module.
-extern function _copy(destination as ptr, source as bytes, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copy(destination as ptr, source as bytes, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 /// Moves bytes between two native addresses.
 /// @internal
 /// @param destination Native address receiving the copied bytes.
 /// @param source Source bytes or native source address, according to the binding signature.
 /// @param count Maximum number of bytes to transfer.
-/// @returns Native move result, unused by this module.
-extern function _copyNative(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 /// Positions a Windows file handle before a direct region read.
 /// @internal
 /// @param handle Open native file handle.

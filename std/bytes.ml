@@ -894,8 +894,7 @@ end struct
 /// @param destination Native destination address.
 /// @param source Native source address or managed buffer base.
 /// @param count Byte count to move.
-/// @returns The native destination address.
-extern function _copyWords(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function _copyWords(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 #else
 #if TARGET_OS == "minux"
 /// Move raw words between native and managed storage.
