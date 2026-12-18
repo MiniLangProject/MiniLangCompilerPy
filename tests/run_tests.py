@@ -4272,6 +4272,7 @@ def main() -> int:
     bytes_64bit_ml = find_file_by_name(tests_root, "bytes_64bit.ml")
     process_spawn_ml = find_file_by_name(tests_root, "process_spawn.ml")
     net_ipv6_ml = find_file_by_name(tests_root, "net_ipv6.ml")
+    json_runtime_ml = find_file_by_name(tests_root, "json_runtime.ml")
     platform_services_ml = find_file_by_name(tests_root, "platform_services.ml")
     object_entry_inline_ml = find_file_by_name(tests_root, "object_entry_inline.ml")
     inline_asm_ml = find_file_by_name(tests_root, "inline_asm.ml")
@@ -4655,6 +4656,8 @@ def main() -> int:
          process_spawn_ml, "OK std.process"),
         ("net_ipv6.ml (IPv6 parse/format, resolver and poll)",
          net_ipv6_ml, "OK std.net ipv6"),
+        ("json_runtime.ml (strict JSON parsing, shortest round-trip output)",
+         json_runtime_ml, "OK std.json"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
         ("object_entry_inline.ml (entry initializer inline)", object_entry_inline_ml, "[OK] object entry inline"),
         ("inline_asm.ml (typed x64 operations and bytes access)", inline_asm_ml, "[OK] inline asm core"),
