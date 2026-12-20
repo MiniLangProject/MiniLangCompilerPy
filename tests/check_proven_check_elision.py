@@ -198,8 +198,12 @@ def inspect_assembly(fixture, assembly, *, gc_concurrent=False):
         for name, guarded in (("literalContracts", False),
                               ("literalFloatIsNotInt", True),
                               ("normalizedLiteralIsNotFloat", True),
-                              ("localContract", True)):
+                              ("localContract", True),
+                              ("GuardQuery.literalContract", True),
+                              ("GuardQuery.fixedContract", False),
+                              ("GuardQuery.dynamicContract", True)):
             contains(name, "type_guard_valid_", guarded)
+        contains("GuardQuery.explicitQuery", "call fn_user_GuardQuery.typeof", True)
 
     if fixture == "language_packed_array":
         contains("main", "packed_i32_index_", True)
@@ -221,7 +225,8 @@ def inspect_assembly(fixture, assembly, *, gc_concurrent=False):
                     "noFuseGlobal", "noFuseSynchronized", "noFuseCapture",
                     "noFuseConstantChild", "noFuseIntRight", "noFusePlainIntChild",
                     "fallibleConverted", "capturedConversionError", "capturedVoid",
-                    "capturedError")
+                    "capturedError", "NumericConversionScope.converted",
+                    "NumericConversionScope.qualifiedConverted", "lexicalConversion")
         for name in positive:
             contains(name, "float_parent_nobox_fast_", True)
             contains(name, "type_guard_valid_", True)

@@ -4074,8 +4074,7 @@ class CodegenExpr:
         # Leave invalid named builtin calls on the normal diagnostic path.
         if any(name is not None for name in (getattr(e, 'arg_names', []) or [])):
             return None
-        # A declaration may normalize defaults or resolve inside a namespace;
-        # it must retain the ordinary call path rather than builtin semantics.
+        # A declared function may normalize defaults or resolve in a namespace.
         call_name = self._qname_of(callee)
         if call_name != 'typeof' or call_name in (getattr(self, 'user_functions', {}) or {}):
             return None
@@ -4533,6 +4532,10 @@ class CodegenExpr:
                 self._emit_typeof_literal_check(loaded, canonical)
         elif canonical in primitives:
             check = ml.Bin(ml.Call(ml.Var('typeof'), [loaded]), '==', ml.Str(canonical))
+            if self._qname_of(check.left.callee) != 'typeof':
+                # This check is inserted by the compiler. A namespace may
+                # shadow explicit typeof calls without capturing the guard.
+                check = DeclaredDefault(check, '', '')
             self.emit_expr(check)
         else:
             check = ml.IsType(loaded, raw_type, False)
@@ -7462,11 +7465,12 @@ class CodegenExpr:
             callee_name = self._qname_of(callee_expr) if callee_expr is not None else None
             if callee_name is not None:
                 callee_name = self._apply_import_alias(str(callee_name))
-                if callee_name in self.struct_fields:
+                if (callee_name in self.struct_fields
+                        or callee_name == 'toFloat'):
                     binding = self.resolve_binding(callee_name)
                     if binding is not None and getattr(binding, 'kind', None) != 'global':
-                        # A parameter/local/capture can have the same spelling
-                        # as a root constructor. Its value decides the call.
+                        # The lexical value selects the call, including when
+                        # it shares a spelling with a builtin or constructor.
                         callee_name = None
 
             # --- Type-qualified helper calls for struct instance methods (no `this` usage) ---

@@ -1335,7 +1335,7 @@ class CodegenStmt:
                         return 'float'
                 if raw in ('len',):
                     return 'int' if not extended or self._opt_builtin_name_is_direct('len', call_shadows) else None
-                if raw in ('typeof', 'typeName'):
+                if raw in ('typeof', 'typeName') and self._opt_builtin_name_is_direct(raw, call_shadows):
                     return 'string'
                 try:
                     fn_qname = self._opt_static_user_fn(getattr(expr, 'callee', None), call_shadows)

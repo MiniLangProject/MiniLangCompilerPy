@@ -905,7 +905,7 @@ class CodegenCore:
             return name_s
 
         fn_prefix = self._current_function_prefix()
-        pkg_prefix = self._current_file_package_prefix() or fn_prefix
+        pkg_prefix = self._current_file_package_prefix()
 
         # Hoisted constructors are global bindings. A root constructor must not
         # shadow an equally named declaration in the function's own package.
@@ -973,7 +973,9 @@ class CodegenCore:
                 except Exception:
                     pass
 
-        # Unique suffix match within package
+        # A namespace-only file has no package prefix. Use the function
+        # prefix for the suffix search only, after the root/sibling lookup.
+        pkg_prefix = pkg_prefix or fn_prefix
         if pkg_prefix:
             suffix = '.' + name_s
             matches: list[str] = []

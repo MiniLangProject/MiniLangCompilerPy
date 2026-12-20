@@ -4,6 +4,14 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.39 - 2026-12-20
+
+- Correct packed-array method dispatch in namespace-only files.
+- Resolve compiler-inserted legacy type checks against the root validator
+  and preserve namespace lookup for explicit `typeof` calls.
+- Respect lexical `toFloat` calls and infer builtin return types only for
+  calls that resolve to the builtin.
+
 ## 1.3.38 - 2026-12-20
 
 - Validate Linux shared-object layout and relocation bounds before packing,

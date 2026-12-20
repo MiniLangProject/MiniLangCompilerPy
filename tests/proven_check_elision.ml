@@ -203,8 +203,8 @@ function localFromTypedFailure()
   return checked
 end function
 
-// Guards currently resolve this namespaced spelling to the builtin typeof.
-// Preserve that existing lookup behavior as well as the result value.
+// Explicit queries use their namespace. Compiler-inserted checks keep the
+// root validator even when the namespace defines its own typeof function.
 namespace GuardQuery
   calls = 0
   function typeof(value, label = "string")
@@ -215,6 +215,17 @@ namespace GuardQuery
   function literalContract()
     checked as int = 1
     return checked
+  end function
+  function fixedContract()
+    var checked as int = 1
+    return checked
+  end function
+  function dynamicContract(value)
+    checked as int = value
+    return checked
+  end function
+  function explicitQuery(value)
+    return typeof(value)
   end function
 end namespace
 
@@ -415,8 +426,13 @@ function main(args)
   expectError(try(localFromTypedFailure()), 1308, "Expected value of type int", "typed call propagates its return-contract error")
   expectEq(trace, 4, "fallible typed call evaluated once")
   expectEq(entered, 0, "propagated call error stops continuation")
-  expectEq(GuardQuery.literalContract(), 1, "guard keeps existing builtin lookup")
-  expectEq(GuardQuery.calls, 0, "namespace typeof is not called by the guard")
+  expectEq(GuardQuery.literalContract(), 1, "compiler-inserted guard keeps the root validator")
+  expectEq(GuardQuery.fixedContract(), 1, "fixed binding checks the actual type")
+  expectEq(GuardQuery.dynamicContract(7), 7, "dynamic legacy guard accepts an int")
+  expectError(try(GuardQuery.dynamicContract("wrong")), 1308, "Expected value of type int", "dynamic legacy guard rejects a string")
+  expectEq(GuardQuery.calls, 0, "compiler-inserted checks skip namespace typeof")
+  expectEq(GuardQuery.explicitQuery(1), "string", "explicit query resolves in its namespace")
+  expectEq(GuardQuery.calls, 1, "explicit query calls namespace typeof once")
 
   exact = inferredNumberInts(9007199254740992, 1)
   expectEq(typeof(exact), "int", "number int/int result tag")
