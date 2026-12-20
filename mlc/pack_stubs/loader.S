@@ -71,22 +71,13 @@ initialize:
     syscall
     test rax, rax
     js shared_failed
-    mov rax, [rbx + 32]       // Original DT_INIT (relative), 0 when unused.
-    test rax, rax
-    jz shared_done
-    add rax, rbx
-    pop r13
-    pop r12
-    pop rbx
-    jmp rax
-shared_done:
     pop r13
     pop r12
     pop rbx
     xor eax, eax
     ret
 shared_failed:
-    mov eax, 60               // exit(127): a corrupted library is fatal.
+    mov eax, 231              // exit_group(127), including when dlopen runs on a worker.
     mov edi, 127
     syscall
     ud2
@@ -117,6 +108,7 @@ shared_failed:
     js failed
 #endif
 #endif
+#ifndef SHARED_STUB
     mov rsi, [rbx + 0]        // Compressed LZ4 block.
     mov rcx, [rbx + 24]
     mov rdi, [rbx + 8]        // Original .text address.
@@ -203,14 +195,12 @@ failed:
 #endif
     ud2
 #endif
+#endif
 
 // Verify the compressed code before changing protections or executing it.
 verify_payload:
     mov rsi, [rbx]
-#ifdef WINDOWS_STUB
-    add rsi, rbx
-#endif
-#ifdef SHARED_STUB
+#if defined(WINDOWS_STUB) || defined(SHARED_STUB)
     add rsi, rbx
 #endif
     mov rcx, [rbx + 24]

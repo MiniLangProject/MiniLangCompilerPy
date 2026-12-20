@@ -72,18 +72,18 @@ A shared object has no entry point, so the stub runs as `DT_INIT`. The dynamic
 loader maps the library, applies its relocations and calls the stub before any
 caller can reach an exported function. The stub checks the compressed block,
 makes the original code pages writable, decompresses them in place and restores
-read-and-execute protection. Exported symbols, their addresses and the load-time
-metadata stay unchanged; the packed file is a drop-in replacement that is still
-found through the normal library search path.
+read-and-execute protection. Exported symbols and load addresses are preserved.
+The dynamic loader finds packed libraries through the normal search path.
 
 The packer accepts only compiler-generated `ET_DYN` libraries without `PT_INTERP`
 that keep their code in one executable segment. Position-independent executables,
 libraries with `DT_INIT`/`DT_FINI`/init-array code, text relocations or RELR are
 rejected instead of being packed unsafely. The dynamic table is copied into a new
 writable segment because the compiled table has no free `DT_NULL` slot, and a
-checked `PT_NULL` marker records the compacted trailer so `--unpack-exe` still
-recreates the original bytes exactly. A corrupted compressed block aborts the
-load instead of executing the library.
+checked `PT_NULL` marker records the compacted trailer. Program headers describe
+the packed file. `--unpack-exe` restores the original file and its section
+headers byte-for-byte. If verification, decompression or memory protection
+fails, the startup stub terminates the process with status 127.
 
 ## How the built-in image starts
 

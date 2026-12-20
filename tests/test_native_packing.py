@@ -63,6 +63,8 @@ class NativePackingSharedObjectTests(unittest.TestCase):
         packed = packing.pack_image(image)
         self.assertLess(len(packed), len(image))
         self.assertEqual(packing.unpack_image(packed), image)
+        self.assertEqual(struct.unpack_from('<Q', packed, 40)[0], 0)  # No on-disk sections.
+        self.assertEqual(struct.unpack_from('<HHH', packed, 58), (0, 0, 0))
         headers = _program_headers(packed)
         hole = [row for row in headers if row[0] == 1 and row[2] == 0x1000
                 and row[3] == 0x1000]

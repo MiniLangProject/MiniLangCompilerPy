@@ -638,13 +638,22 @@ def emit_linux_runtime(cg: Any) -> None:
     a.mov_r32_imm32('eax', 1)                 # AL: one vector argument
     a.call_rip_qword('elfiat_runtime_snprintf')
     a.mov_r64_r64('rsi', 'r12')
+    a.cmp_r32_imm('eax', 64)                 # unsigned: also rejects negative errors
+    a.jcc('ae', 'linux_gcvt_done')
     a.mark('linux_gcvt_find_e')
     a.movzx_r32_membase_disp('eax', 'rsi', 0)
     a.cmp_r32_imm('eax', 101)                # 'e'
     a.jcc('e', 'linux_gcvt_exp_found')
+    a.test_r32_r32('eax', 'eax')
+    a.jcc('e', 'linux_gcvt_done')
     a.inc_r64('rsi')
     a.jmp('linux_gcvt_find_e')
     a.mark('linux_gcvt_exp_found')
+    # The precision fixes the fraction's byte count. Work back from the
+    # exponent so a multibyte locale radix is skipped in full.
+    a.mov_r64_r64('r15', 'rsi')
+    a.sub_r64_r64('r15', 'r13')
+    a.sub_r64_imm8('r15', 5)
     a.inc_r64('rsi')                         # exponent sign
     a.xor_r32_r32('r14d', 'r14d')
     a.xor_r32_r32('ebx', 'ebx')              # negative-exponent flag
@@ -682,10 +691,11 @@ def emit_linux_runtime(cg: Any) -> None:
     a.jcc('ne', 'linux_gcvt_digits_start')
     a.inc_r64('r10')
     a.mark('linux_gcvt_digits_start')
+    a.mov_r64_r64('r11', 'r15')             # start of the fractional digits
     a.lea_r64_membase_disp('r15', 'rsp', 16)  # working digit string
     a.mov_r8_membase_disp('al', 'r10', 0)
     a.mov_membase_disp_r8('r15', 0, 'al')
-    a.add_r64_imm8('r10', 2)                 # skip the decimal point
+    a.mov_r64_r64('r10', 'r11')
     a.mov_r32_imm32('ebx', 16)
     a.mark('linux_gcvt_digits_copy')
     a.mov_r8_membase_disp('al', 'r10', 0)

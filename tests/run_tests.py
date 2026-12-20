@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.37"
+    expected = "MiniLang Compiler 1.3.38"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -4460,7 +4460,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.37", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.38", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4760,9 +4760,16 @@ def main() -> int:
         tests.append(lambda: TestResult(name="stdlib_unit_tests.ml (stdlib unit)", status="SKIP",
                                         details="stdlib_unit_tests.ml not found"))
 
+    # These fixtures print the result and assert its exact value via exit status.
+    for test_name, filename in [
+        ("struct namespace: imported constructor arity", "arity_collision.ml"),
+        ("struct namespace: same-arity field order", "field_order.ml"),
+    ]:
+        tests.append(lambda n=test_name, p=filename: test_program_no_fail(
+            name=n, mlc_runner=mlc_runner, ml_path=tests_root / "struct_namespace_identity" / p,
+            must_contain=["22"], require_ok_marker=False))
+
     for test_name, test_path, marker in [
-        ("struct namespace: imported constructor arity", tests_root / "struct_namespace_identity/arity_collision.ml", "22"),
-        ("struct namespace: same-arity field order", tests_root / "struct_namespace_identity/field_order.ml", "22"),
         ("struct namespace: declared type context", tests_root / "struct_namespace_identity/typed_returns.ml", "[OK] struct namespace declared type context"),
         ("struct namespace: lexical identity and constructor values", tests_root / "struct_namespace_identity/lexical_bindings.ml", "[OK] struct namespace lexical identity"),
         ("struct namespace: entry fallback compatibility", tests_root / "struct_namespace_identity/global_fallback.ml", "[OK] struct namespace entry fallback"),
@@ -5131,7 +5138,7 @@ def main() -> int:
         name="extern ABI: invalid struct field rejected",
         mlc_runner=mlc_runner,
         entry_ml=tests_root / "extern_abi_validation_bad_field.ml",
-        must_contain_err="unsupported field type",
+        must_contain_err="unsupported or optional field type 'float'",
     ))
     tests.append(lambda: test_compile_expected_fail(
         name="extern ABI: out parameters must be trailing",

@@ -6,7 +6,9 @@ diagnostics and call bookkeeping used by the expression and statement passes.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from .. import native_semantics
@@ -43,6 +45,7 @@ class CodegenCore:
         """Initialize one compilation's shared backend state and target policy."""
         self.ml = minilang_mod
         self.source = source
+        self._dbg_newlines: dict[str, list[int] | None] = {}
         self.filename = filename
         self.target = str(target or 'windows-x64').lower()
         self.debug_info = bool(debug_info)
@@ -589,33 +592,24 @@ class CodegenCore:
             # A few rewritten nodes only carry a source position, not `_line`.
             # The self-hosted backend always derives the callsite line from the
             # node position, so mirror that here to keep both backends identical.
-            pos0 = getattr(node, '_pos', None)
-            fn0 = getattr(node, '_filename', None)
-            if isinstance(pos0, int) and pos0 >= 0 and isinstance(fn0, str) and fn0:
-                src = None
-                try:
-                    same_file = (os.path.realpath(os.path.abspath(fn0))
-                                 == os.path.realpath(os.path.abspath(self.filename)))
-                except Exception:
-                    same_file = False
-                if same_file and isinstance(getattr(self, 'source', None), str):
-                    src = self.source
-                else:
-                    cache = getattr(self, '_dbg_src_cache', None)
-                    if cache is None:
-                        cache = {}
-                        self._dbg_src_cache = cache
-                    if fn0 in cache:
-                        src = cache[fn0]
-                    else:
-                        try:
-                            with open(fn0, 'r', encoding='utf-8', errors='replace') as fh:
-                                src = fh.read()
-                        except Exception:
-                            src = None
-                        cache[fn0] = src
-                if src:
-                    ln = src.count("\n", 0, min(pos0, len(src))) + 1
+            pos = getattr(node, '_pos', None)
+            if isinstance(pos, int) and pos >= 0 and isinstance(src_file, str) and src_file:
+                if src_file not in self._dbg_newlines:
+                    try:
+                        if os.path.realpath(src_file) == os.path.realpath(self.filename):
+                            source = self.source
+                        else:
+                            with open(src_file, 'r', encoding='utf-8', errors='replace') as fh:
+                                source = fh.read()
+                    except (OSError, ValueError):
+                        source = ''
+                    # Preserve the absence of a line for unreadable or empty sources.
+                    self._dbg_newlines[src_file] = (
+                        [match.start() for match in re.finditer('\n', source)] if source else None
+                    )
+                newlines = self._dbg_newlines[src_file]
+                if newlines is not None:
+                    ln = bisect_left(newlines, pos) + 1
         if isinstance(ln, int) and ln > 0:
             if self.debug_info:
                 filename = getattr(node, '_filename', None) or getattr(self, '_current_fn_file', None)

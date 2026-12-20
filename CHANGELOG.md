@@ -4,6 +4,15 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.38 - 2026-12-20
+
+- Validate Linux shared-object layout and relocation bounds before packing,
+  clear stale ELF section offsets in packed images and terminate all threads
+  when the decompression stub fails.
+- Bound Linux float formatting and handle multibyte decimal separators.
+- Cache debug line indexes in the Python backend, preserve LF in shell
+  scripts for WSL and correct three Python test expectations.
+
 ## 1.3.37 - 2026-12-20
 
 - Pack Linux x64 shared objects with the built-in packer. `--emit library

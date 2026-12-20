@@ -48,7 +48,7 @@ def main() -> int:
     def linux(path: Path) -> str:
         path = path.resolve()
         if path not in linux_cache:
-            linux_cache[path] = run(['wsl', '-d', 'Ubuntu', '--', 'wslpath', '-a',
+            linux_cache[path] = run(['wsl', '-d', 'Ubuntu', '-e', 'wslpath', '-a',
                                      '-u', str(path)]).stdout.strip()
         return linux_cache[path]
 
@@ -57,7 +57,7 @@ def main() -> int:
         ('windows-ml', [str(args.windows_compiler.resolve())], False),
     ]
     if args.linux_compiler:
-        hosts.append(('linux-ml', ['wsl', '-d', 'Ubuntu', '--',
+        hosts.append(('linux-ml', ['wsl', '-d', 'Ubuntu', '-e',
                                    linux(args.linux_compiler)], True))
 
     def compile_with(host, output: Path, target: str, pipeline: str | None,
@@ -118,8 +118,8 @@ def main() -> int:
             if target == 'windows-x64':
                 execution = run([str(canonical)])
             else:
-                run(['wsl', '-d', 'Ubuntu', '--', 'chmod', '+x', linux(canonical)])
-                execution = run(['wsl', '-d', 'Ubuntu', '--', linux(canonical)])
+                run(['wsl', '-d', 'Ubuntu', '-e', 'chmod', '+x', linux(canonical)])
+                execution = run(['wsl', '-d', 'Ubuntu', '-e', linux(canonical)])
             if execution.stdout.strip() != 'native pack 17 [OK]':
                 raise AssertionError(f'packed program output mismatch: {execution.stdout!r}')
 
@@ -154,8 +154,8 @@ def main() -> int:
             if target == 'windows-x64':
                 rc = subprocess.run([str(corrupted_code)], timeout=30).returncode
             else:
-                run(['wsl', '-d', 'Ubuntu', '--', 'chmod', '+x', linux(corrupted_code)])
-                rc = subprocess.run(['wsl', '-d', 'Ubuntu', '--', linux(corrupted_code)],
+                run(['wsl', '-d', 'Ubuntu', '-e', 'chmod', '+x', linux(corrupted_code)])
+                rc = subprocess.run(['wsl', '-d', 'Ubuntu', '-e', linux(corrupted_code)],
                                     timeout=30).returncode
             if rc != 127:
                 raise AssertionError(f'corrupt code did not stop safely: {target}: {rc}')
@@ -206,9 +206,9 @@ def main() -> int:
         compile_with(hosts[0], consumer, 'linux-x64', None, pack=False,
                      source_path=consumer_source, include_path=library_dirs[0])
         expected_shared = 'native shared total 55 / native shared pack [OK]'
-        run(['wsl', '-d', 'Ubuntu', '--', 'chmod', '+x', linux(consumer)])
+        run(['wsl', '-d', 'Ubuntu', '-e', 'chmod', '+x', linux(consumer)])
         for host, directory in zip(hosts, library_dirs):
-            execution = run(['wsl', '-d', 'Ubuntu', '--', 'env',
+            execution = run(['wsl', '-d', 'Ubuntu', '-e', 'env',
                              f'LD_LIBRARY_PATH={linux(directory)}', linux(consumer)])
             if execution.stdout.strip() != expected_shared:
                 raise AssertionError(
@@ -222,7 +222,7 @@ def main() -> int:
         broken_dir.mkdir()
         (broken_dir / f'{library}.so').write_bytes(packed_image)
         failure = subprocess.run(
-            ['wsl', '-d', 'Ubuntu', '--', 'env', f'LD_LIBRARY_PATH={linux(broken_dir)}',
+            ['wsl', '-d', 'Ubuntu', '-e', 'env', f'LD_LIBRARY_PATH={linux(broken_dir)}',
              linux(consumer)], capture_output=True, text=True, timeout=60)
         if failure.returncode == 0 or expected_shared in failure.stdout:
             raise AssertionError('corrupt packed shared object still loaded')
