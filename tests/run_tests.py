@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.36"
+    expected = "MiniLang Compiler 1.3.37"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -719,6 +719,67 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
             if missing:
                 return TestResult(name=name, status="FAIL", details="missing Linux marker(s): " + ", ".join(missing),
                                   stdout=executed.stdout, stderr=executed.stderr)
+    return TestResult(name=name, status="PASS", stdout="".join(outputs))
+
+
+def test_linux_shared_packing(*, name: str, mlc_runner: Path, tests_root: Path) -> TestResult:
+    """A packed Linux shared object must restore exactly and stay loadable."""
+    if os.name == "nt" and shutil.which("wsl.exe") is None:
+        return TestResult(name=name, status="SKIP", details="WSL is not installed")
+    library = "native_packing_shared"
+    marker = "native shared total 55 / native shared pack [OK]"
+    outputs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mltests_shared_") as td:
+        root = Path(td)
+        plain_dir, packed_dir, restored_dir = (root / name for name in ("plain", "packed", "restored"))
+        for directory in (plain_dir, packed_dir, restored_dir):
+            directory.mkdir()
+        plain, packed = plain_dir / f"{library}.so", packed_dir / f"{library}.so"
+        restored = restored_dir / f"{library}.so"
+        source = tests_root / f"{library}.ml"
+        for out, extra in ((plain, []), (packed, ["--pack"])):
+            compiled = compile_native(
+                mlc_runner, source, out,
+                extra_args=["--emit", "library", "--target", "linux-x64", *extra],
+                timeout_s=180)
+            if compiled.returncode != 0:
+                return TestResult(name=name, status="FAIL", details=f"Linux library emit failed for {out.name}",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+            outputs.append(compiled.stdout)
+        if packed.stat().st_size >= plain.stat().st_size:
+            return TestResult(name=name, status="FAIL", details="packed shared object did not shrink")
+        unpacked = run_cmd([sys.executable, str(mlc_runner), "--unpack-exe", str(packed), str(restored)],
+                           cwd=mlc_runner.parent, timeout_s=180)
+        if unpacked.returncode != 0 or restored.read_bytes() != plain.read_bytes():
+            return TestResult(name=name, status="FAIL", details="packed shared object did not restore exactly",
+                              stdout=unpacked.stdout, stderr=unpacked.stderr)
+        consumer = root / "consumer" / "consumer.elf"
+        consumer.parent.mkdir()
+        consumer_source = consumer.parent / f"{library}_consumer.ml"
+        consumer_source.write_bytes((tests_root / f"{library}_consumer.ml").read_bytes())
+        compiled = compile_native(
+            mlc_runner, consumer_source, consumer,
+            extra_args=["--target", "linux-x64", "-I", str(packed_dir)], timeout_s=180)
+        if compiled.returncode != 0:
+            return TestResult(name=name, status="FAIL", details="consumer compile failed",
+                              stdout=compiled.stdout, stderr=compiled.stderr)
+        if os.name == "nt":
+            def linux_path(path: Path) -> str:
+                converted = run_cmd(["wsl.exe", "wslpath", "-a", "-u", str(path).replace("\\", "/")],
+                                    timeout_s=30)
+                return normalize_out(converted.stdout).strip()
+
+            image = linux_path(consumer)
+            library_path = linux_path(packed_dir)
+            run_cmd(["wsl.exe", "chmod", "+x", image], timeout_s=30)
+            executed = run_cmd(["wsl.exe", "env", f"LD_LIBRARY_PATH={library_path}", image], timeout_s=130)
+        else:
+            consumer.chmod(0o755)
+            executed = run_cmd(["env", f"LD_LIBRARY_PATH={packed_dir}", str(consumer)], timeout_s=120)
+        outputs.append(executed.stdout)
+        if executed.returncode != 0 or marker not in normalize_out(executed.stdout):
+            return TestResult(name=name, status="FAIL", details="packed shared object did not load",
+                              stdout=executed.stdout, stderr=executed.stderr)
     return TestResult(name=name, status="PASS", stdout="".join(outputs))
 
 
@@ -4399,7 +4460,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.36", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.37", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -5319,6 +5380,9 @@ def main() -> int:
         mlc_runner=mlc_runner, ml_path=tests_root / "native_packing_workload.ml",
         must_contain=["native pack 17"],
         timeout_compile_s=120, timeout_run_s=120))
+    tests.append(lambda: test_linux_shared_packing(
+        name="packing: Linux shared object roundtrip and load",
+        mlc_runner=mlc_runner, tests_root=tests_root))
     tests.append(lambda: test_program_no_fail(
         name="codegen: proven check elision preserves contracts and errors",
         mlc_runner=mlc_runner, ml_path=tests_root / "proven_check_elision.ml",

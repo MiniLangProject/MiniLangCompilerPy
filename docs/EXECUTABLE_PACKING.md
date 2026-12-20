@@ -1,7 +1,8 @@
 # Dependency-free executable packing
 
 Both compilers provide the same built-in packer for their Windows x64 PE and
-Linux x64 ELF output. `--pack` needs no UPX installation, external executable,
+Linux x64 ELF output, including Linux x64 shared objects built with
+`--emit library`. `--pack` needs no UPX installation, external executable,
 or compression library at build or run time. Packing is optional and off by
 default. Existing unpacked builds retain their normal layout and behavior.
 
@@ -55,7 +56,34 @@ The `MLNPACK1` footer precedes any MiniLang resource table and native module
 metadata. These remain uncompressed and readable through ordinary imports,
 `std.reflect.resources` and plugin discovery. Restoration also checks the
 original data and metadata. The Windows-specific extensions do not support
-UPX, debug builds, signed input, third-party DLLs or Linux shared objects.
+UPX, debug builds, signed input or third-party DLLs.
+
+## Linux shared objects
+
+Linux x64 shared objects use the same built-in packer:
+
+```sh
+python3 mlc_win64.py lib.ml lib.so --emit library --target linux-x64 --pack
+python3 mlc_win64.py --pack-exe lib.so lib-packed.so
+python3 mlc_win64.py --unpack-exe lib-packed.so lib-original.so
+```
+
+A shared object has no entry point, so the stub runs as `DT_INIT`. The dynamic
+loader maps the library, applies its relocations and calls the stub before any
+caller can reach an exported function. The stub checks the compressed block,
+makes the original code pages writable, decompresses them in place and restores
+read-and-execute protection. Exported symbols, their addresses and the load-time
+metadata stay unchanged; the packed file is a drop-in replacement that is still
+found through the normal library search path.
+
+The packer accepts only compiler-generated `ET_DYN` libraries without `PT_INTERP`
+that keep their code in one executable segment. Position-independent executables,
+libraries with `DT_INIT`/`DT_FINI`/init-array code, text relocations or RELR are
+rejected instead of being packed unsafely. The dynamic table is copied into a new
+writable segment because the compiled table has no free `DT_NULL` slot, and a
+checked `PT_NULL` marker records the compacted trailer so `--unpack-exe` still
+recreates the original bytes exactly. A corrupted compressed block aborts the
+load instead of executing the library.
 
 ## How the built-in image starts
 

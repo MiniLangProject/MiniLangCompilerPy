@@ -33,6 +33,64 @@ initialize:
     test eax, eax
     jz failed
 #else
+#ifdef SHARED_STUB
+    // A shared object has no entry point. This code runs as DT_INIT, i.e. after
+    // the dynamic loader applied the relocations but before any caller can use
+    // exported functions. All addresses are offsets from the parameter table so
+    // the library still works with a randomized load base. SysV callee-saved
+    // registers used by the decoder must survive the return to ld.so.
+    push rbx
+    push r12
+    push r13
+    lea rbx, [rip + params]
+    call verify_payload
+    test eax, eax
+    jz shared_failed
+    mov eax, 10               // mprotect
+    mov rdi, [rbx + 8]
+    add rdi, rbx
+    mov rsi, [rbx + 56]
+    mov edx, 3                // PROT_READ | PROT_WRITE
+    syscall
+    test rax, rax
+    js shared_failed
+    mov rsi, [rbx + 0]        // Compressed LZ4 block, relative to params.
+    add rsi, rbx
+    mov rcx, [rbx + 24]
+    mov rdi, [rbx + 8]        // Original .text, relative to params.
+    add rdi, rbx
+    mov rdx, [rbx + 16]
+    call decode_lz4
+    test eax, eax
+    jz shared_failed
+    mov eax, 10
+    mov rdi, [rbx + 8]
+    add rdi, rbx
+    mov rsi, [rbx + 56]
+    mov edx, 5                // PROT_READ | PROT_EXEC
+    syscall
+    test rax, rax
+    js shared_failed
+    mov rax, [rbx + 32]       // Original DT_INIT (relative), 0 when unused.
+    test rax, rax
+    jz shared_done
+    add rax, rbx
+    pop r13
+    pop r12
+    pop rbx
+    jmp rax
+shared_done:
+    pop r13
+    pop r12
+    pop rbx
+    xor eax, eax
+    ret
+shared_failed:
+    mov eax, 60               // exit(127): a corrupted library is fatal.
+    mov edi, 127
+    syscall
+    ud2
+#else
 #ifdef MINUX_STUB
     push rdi                   // ld-minux passes argc/argv/envp in registers.
     push rsi
@@ -57,6 +115,7 @@ initialize:
 #endif
     test rax, rax
     js failed
+#endif
 #endif
     mov rsi, [rbx + 0]        // Compressed LZ4 block.
     mov rcx, [rbx + 24]
@@ -149,6 +208,9 @@ failed:
 verify_payload:
     mov rsi, [rbx]
 #ifdef WINDOWS_STUB
+    add rsi, rbx
+#endif
+#ifdef SHARED_STUB
     add rsi, rbx
 #endif
     mov rcx, [rbx + 24]

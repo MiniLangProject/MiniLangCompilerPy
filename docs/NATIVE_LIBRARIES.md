@@ -454,9 +454,9 @@ state; distinct images have independent state.
 - Libraries include the runtime they need. Standard-library modules retain
   their usual operating-system dependencies; this is not a guarantee of zero
   external platform libraries.
-- Windows x64 DLLs support the [built-in packer](EXECUTABLE_PACKING.md)
-  with `--pack`. Object-pipeline linking and program debugging switches
-  remain unavailable for libraries.
+- Windows x64 DLLs and Linux x64 shared objects support the
+  [built-in packer](EXECUTABLE_PACKING.md) with `--pack`. Object-pipeline
+  linking and program debugging switches remain unavailable for libraries.
 
 ## Verification
 

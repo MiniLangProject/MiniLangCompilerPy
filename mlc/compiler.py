@@ -26,7 +26,7 @@ from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.36"
+COMPILER_VERSION = "1.3.37"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -2423,12 +2423,13 @@ def main(argv: List[str]) -> int:
         args.emit = 'library'
     embedded = project_build.resources if project_build is not None else ()
     packed_windows = args.target == 'windows-x64' and not pack_options.upx
+    library_builtin = args.target in ('windows-x64', 'linux-x64') and not pack_options.upx
     if embedded and ((pack_options.mode and not packed_windows) or args.target not in ('windows-x64', 'linux-x64')):
         print("CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image")
         return 2
 
-    if args.emit == 'library' and ((pack_options.mode and not packed_windows) or args.object_pipeline or args.debug_info or args.pdb):
-        print('CompileOptionError: library packing requires the built-in Windows x64 packer and no object linking or debug options')
+    if args.emit == 'library' and ((pack_options.mode and not library_builtin) or args.object_pipeline or args.debug_info or args.pdb):
+        print('CompileOptionError: library packing requires the built-in Windows or Linux x64 packer and no object linking or debug options')
         return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')

@@ -4,6 +4,23 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.37 - 2026-12-20
+
+- Pack Linux x64 shared objects with the built-in packer. `--emit library
+  --target linux-x64 --pack`, `--pack-exe lib.so` and `--unpack-exe` work like
+  their executable counterparts. The stub runs as `DT_INIT`, unpacks the code
+  in place and returns to the dynamic loader, so exports, dependency metadata
+  and the normal library search path stay unchanged.
+- Pack shared objects without moving segments: the executable segment becomes a
+  zero-filled hole, the following content is compacted, and the stub, compressed
+  code and a copied dynamic table are appended behind it. A checked `PT_NULL`
+  marker restores the exact original bytes. PIE images, libraries with entry
+  code, text relocations or RELR are rejected instead of packed unsafely.
+- Add seven shared-object unit tests and extend `tests/check_native_packing.py`
+  with a shared-object matrix across both compilers (byte parity, exact
+  restoration, consumer execution, corruption rejection). The Python unified
+  suite and the self-hosted Linux section gain packing/restoring/loading gates.
+
 ## 1.3.36 - 2026-12-18
 
 - Keep the fixed-width fields of binary structs when decoding library metadata.

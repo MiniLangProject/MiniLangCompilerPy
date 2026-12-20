@@ -1,5 +1,18 @@
 # Compiler parity and self-hosting
 
+## 1.3.37 release verification - 20 December 2026
+
+1.3.37 adds built-in packing for Linux x64 shared objects. Both compilers pack
+the same `--emit library --target linux-x64` fixture to byte-identical images
+(721.030 to 289.590 bytes), each host restores the packed file to the original
+bytes, and a consumer program loads the packed library from `LD_LIBRARY_PATH`
+and prints the same result as with the unpacked library. A corrupted payload is
+rejected before any exported code runs. The shared-object support shares the
+stub generator, the LZ4 encoder and the footer format with executable packing,
+so the existing PE/ELF parity corpus remains byte-identical. Both compilers
+report `MiniLang Compiler 1.3.37`.
+
+
 ## 1.3.36 release verification - 18 December 2026
 
 1.3.36 fixes library metadata decoding. A library that exports functions using

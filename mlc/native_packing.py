@@ -12,6 +12,15 @@ from . import pack_loader_bytes
 MAGIC = b'MLNPACK1'
 IMAGE_LIMIT = 1 << 30
 FOOTER = struct.Struct('<10I8s')
+# PT_NULL marker in a packed shared object. It reports how many bytes after the
+# last load segment belong to neither a segment nor the native module trailer.
+# Stored as b'MLNPKS1\0' in file order. The magic must stay below 2^60 so both
+# compilers carry it unchanged: MiniLang integers are signed 61-bit values.
+SHARED_MARKER = 0x0031534B504E4C4D
+DT_NULL, DT_PLTRELSZ, DT_RELA, DT_RELASZ = 0, 2, 7, 8
+DT_INIT, DT_FINI, DT_REL, DT_RELSZ, DT_TEXTREL = 12, 13, 17, 18, 22
+DT_JMPREL, DT_INIT_ARRAY, DT_FINI_ARRAY = 23, 25, 26
+DT_PREINIT_ARRAY, DT_RELRSZ, DT_RELR, DT_RELRENT = 32, 35, 36, 37
 
 
 class NativePackingError(ValueError):
@@ -173,6 +182,129 @@ def pack_elf(original,stub):
     result[packed_off:packed_off+len(packed)]=packed
     return bytes(result), text[2], len(original_text), packed_off, len(packed)
 
+def pack_shared_elf(original,stub):
+    """Pack a compiler-generated ELF shared object without moving its segments.
+
+    Only the executable segment becomes a zero-filled hole. The loader stub and
+    the compressed code are stored inside that hole, so no existing file offset
+    changes and the native module trailer stays byte-identical. DT_INIT points at
+    the stub; the dynamic table is copied because it has no free NULL slot.
+    """
+    if (len(original)<4096 or original[:4]!=b'\x7fELF' or original[4:6]!=b'\x02\x01'):
+        raise NativePackingError('only compiler-generated ELF64 images are supported')
+    eh=list(struct.unpack_from('<HHIQQQIHHHHHH',original,16))
+    if eh[0]!=3 or eh[1]!=62 or eh[4]!=64 or eh[7]!=64 or eh[8]!=56 or eh[3]!=0:
+        raise NativePackingError('only ET_DYN shared objects without an entry point are supported')
+    phoff=eh[4];phnum=eh[9]
+    if phoff!=64 or phoff+(phnum+3)*56>4096:
+        raise NativePackingError('unsupported ELF program headers')
+    ph=[list(struct.unpack_from('<IIQQQQQQ',original,phoff+i*56)) for i in range(phnum)]
+    loads=[row for row in ph if row[0]==1]
+    text=[row for row in loads if row[1]&1]
+    if len(text)!=1:
+        raise NativePackingError('expected exactly one executable ELF segment')
+    text=text[0]
+    if (text[2]!=4096 or text[3]!=4096 or text[5]<=0 or text[5]!=text[6] or
+            text[2]+text[5]>len(original)):
+        raise NativePackingError('invalid ELF text segment')
+    if any(row[0]==3 for row in ph):
+        raise NativePackingError('position-independent executables are not supported')
+    hole_end=4096+align(text[5])
+    for row in ph:
+        if row is not text and row[2] and 4096<row[2]<hole_end:
+            raise NativePackingError('unsupported ELF segment layout')
+    dynamic=[row for row in ph if row[0]==2]
+    if len(dynamic)!=1:
+        raise NativePackingError('expected exactly one ELF dynamic segment')
+    dynamic=dynamic[0]
+    if dynamic[5]<16 or dynamic[5]%16 or dynamic[2]+dynamic[5]>len(original):
+        raise NativePackingError('invalid ELF dynamic segment')
+    entries=[struct.unpack_from('<qQ',original,dynamic[2]+i*16) for i in range(dynamic[5]//16)]
+    if entries[-1][0]!=DT_NULL:
+        raise NativePackingError('unterminated ELF dynamic segment')
+    while entries and entries[-1][0]==DT_NULL:
+        entries.pop()
+    unsupported={DT_INIT,DT_FINI,DT_TEXTREL,DT_INIT_ARRAY,DT_FINI_ARRAY,DT_PREINIT_ARRAY,
+                 DT_RELRSZ,DT_RELR,DT_RELRENT}
+    if not entries or any(tag in unsupported for tag,_ in entries):
+        raise NativePackingError('shared objects with entry code, text relocations or RELR are not supported')
+    tags={tag:value for tag,value in entries}
+    def file_offset(address):
+        for row in loads:
+            if row[3]<=address<row[3]+row[5]:
+                return row[2]+address-row[3]
+        raise NativePackingError('unmapped ELF relocation address')
+    for address,size,width in ((tags.get(DT_RELA),tags.get(DT_RELASZ),24),
+                               (tags.get(DT_REL),tags.get(DT_RELSZ),16),
+                               (tags.get(DT_JMPREL),tags.get(DT_PLTRELSZ),24)):
+        if not size:
+            continue
+        if not address or size%width or address+size>IMAGE_LIMIT:
+            raise NativePackingError('invalid ELF relocation table')
+        position=file_offset(address)
+        for index in range(0,size,width):
+            target=struct.unpack_from('<Q',original,position+index)[0]
+            if target<4096 or text[3]<=target<text[3]+text[6]:
+                raise NativePackingError('text relocations are not supported')
+    original_text=original[text[2]:text[2]+text[5]]
+    packed=lz4_encode(original_text)
+    end=_content_end(original)
+    shift=hole_end-text[2]
+    if end<hole_end:
+        raise NativePackingError('invalid ELF image size')
+    trail_start=max(row[2]+row[5] for row in loads)
+    if trail_start>end:
+        raise NativePackingError('invalid ELF image size')
+    packed_content=original[hole_end:end]
+    loader_va=align(max(row[3]+row[6] for row in loads))
+    loader_off=align(text[2]+len(packed_content))
+    packed_off=align(loader_off+len(stub))
+    packed_va=loader_va+packed_off-loader_off
+    dynamic_size=(len(entries)+2)*16
+    dynamic_off=align(packed_off+len(packed))
+    dynamic_va=loader_va+dynamic_off-loader_off
+    payload_end=dynamic_off+dynamic_size
+    blob=bytearray(stub)
+    params_va=loader_va+len(stub)-9*8
+    for index,value in enumerate((packed_va-params_va,text[3]-params_va,len(original_text),
+                                  len(packed),0,0,0,align(text[6]),fnv32(packed))):
+        marker=bytes([(index+1)*0x11])*8
+        position=blob.find(marker)
+        if position<0:
+            raise NativePackingError('missing shared loader patch marker')
+        struct.pack_into('<q',blob,position,value)
+    table=bytearray(dynamic_size)
+    for index,(tag,value) in enumerate(entries):
+        struct.pack_into('<qQ',table,index*16,tag,value)
+    struct.pack_into('<qQ',table,len(entries)*16,DT_INIT,loader_va)
+    rows=[]
+    for row in ph:
+        if row is text:
+            row[5]=0
+        elif row is dynamic:
+            row[2]=dynamic_off
+            row[4]=row[3]=dynamic_va
+            row[5]=row[6]=dynamic_size
+        elif row[2]>=hole_end:
+            row[2]-=shift
+        rows.append(row)
+    rows.extend(([1,5,loader_off,loader_va,loader_va,len(blob),len(blob),4096],
+                 [1,6,packed_off,packed_va,packed_va,payload_end-packed_off,payload_end-packed_off,4096],
+                 [0,0,SHARED_MARKER,0,0,end-trail_start,shift,0]))
+    base=bytearray(original[:text[2]])+bytearray(packed_content)
+    base.extend(bytes(loader_off-len(base)))
+    base[loader_off:loader_off+len(blob)]=blob
+    base.extend(bytes(packed_off-len(base)))
+    base[packed_off:packed_off+len(packed)]=packed
+    base.extend(bytes(dynamic_off-len(base)))
+    base[dynamic_off:payload_end]=table
+    eh[9]=len(rows)
+    struct.pack_into('<HHIQQQIHHHHHH',base,16,*eh)
+    for index,row in enumerate(rows):
+        struct.pack_into('<IIQQQQQQ',base,phoff+index*56,*row)
+    return bytes(base),text[2],len(original_text),packed_off,len(packed)
+
+
 def pe_imports(original,sections,import_rva):
     """Locate the Windows loader functions needed by the startup stub."""
     def file_offset(rva):
@@ -315,19 +447,32 @@ def _elf_loads(image):
             if row[0]==1 and row[2]!=0}
 
 
+def _elf_shared_trail(image):
+    """Return the compacted non-segment trailer size and file shift of a shared pack."""
+    if image[:4]!=b'\x7fELF':return 0,0
+    phoff=struct.unpack_from('<Q',image,32)[0]
+    count=struct.unpack_from('<H',image,56)[0]
+    if phoff+count*56>len(image):raise NativePackingError('invalid ELF program headers')
+    for row in (struct.unpack_from('<IIQQQQQQ',image,phoff+i*56) for i in range(count)):
+        if row[0]==0 and row[2]==SHARED_MARKER:
+            if row[5]>IMAGE_LIMIT or row[6]>IMAGE_LIMIT:
+                raise NativePackingError('invalid ELF trailing data')
+            return row[5],row[6]
+    return 0,0
+
+
 def _content_end(image):
     """Preserve the resource directory and native module envelope at EOF."""
     end=len(image)
-    if image[:2]==b'MZ':
-        for magic in (b'MLNMIR01',b'MLRES001'):
-            if end<24 or image[end-24:end-16]!=magic:
-                continue
-            version,size,extra=struct.unpack_from('<III',image,end-16)
-            if magic==b'MLRES001':
-                size+=extra
-            if version!=1 or size>end-24:
-                raise NativePackingError('invalid MiniLang overlay')
-            end-=24+size
+    for magic in (b'MLNMIR01',b'MLRES001'):
+        if end<24 or image[end-24:end-16]!=magic:
+            continue
+        version,size,extra=struct.unpack_from('<III',image,end-16)
+        if magic==b'MLRES001':
+            size+=extra
+        if version!=1 or size>end-24:
+            raise NativePackingError('invalid MiniLang overlay')
+        end-=24+size
     return end
 
 
@@ -377,6 +522,17 @@ def unpack_image(image):
             if row[5]!=other[5] or row[2]+row[5]>original_size or other[2]+row[5]>base_size:
                 raise NativePackingError('invalid ELF segment')
             result[row[2]:row[2]+row[5]]=base[other[2]:other[2]+row[5]]
+        trail,shift=_elf_shared_trail(base)
+        if trail:
+            start=max(row[2]+row[5] for row in originals.values())
+            source=start-shift
+            if (shift<=0 or source<0 or start+trail>original_size-len(tail) or
+                    source+trail>base_size):
+                raise NativePackingError('invalid ELF trailing data')
+            for row in packed.values():
+                if row[2]<source+trail and row[2]+row[5]>source:
+                    raise NativePackingError('invalid ELF trailing data')
+            result[start:start+trail]=base[source:source+trail]
     else:
         raise NativePackingError('invalid original image header')
     if zlib.crc32(result)!=original_crc:
@@ -405,9 +561,14 @@ def pack_image(original):
         if original[:2]==b'MZ':
             base,text_off,text_size,packed_off,packed_size=pack_pe(original,pack_loader_bytes.WINDOWS)
         elif original[:4]==b'\x7fELF':
-            is_minux=is_minux_elf(original)
-            stub = pack_loader_bytes.MINUX if is_minux else pack_loader_bytes.LINUX
-            base,text_off,text_size,packed_off,packed_size=pack_elf(original,stub)
+            if struct.unpack_from('<H',original,16)[0]==3:
+                base,text_off,text_size,packed_off,packed_size=pack_shared_elf(
+                    original,pack_loader_bytes.SHARED)
+                is_minux=False
+            else:
+                is_minux=is_minux_elf(original)
+                stub = pack_loader_bytes.MINUX if is_minux else pack_loader_bytes.LINUX
+                base,text_off,text_size,packed_off,packed_size=pack_elf(original,stub)
         else:
             raise NativePackingError('only MiniLang PE/ELF images are supported')
     except (IndexError, KeyError, StopIteration, UnicodeError, struct.error, ValueError) as exc:

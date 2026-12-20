@@ -60,12 +60,18 @@ def main() -> int:
         hosts.append(('linux-ml', ['wsl', '-d', 'Ubuntu', '--',
                                    linux(args.linux_compiler)], True))
 
-    def compile_with(host, output: Path, target: str, pipeline: str,
-                     *, pack: bool) -> None:
+    def compile_with(host, output: Path, target: str, pipeline: str | None,
+                     *, pack: bool, library: bool = False,
+                     source_path: Path | None = None,
+                     include_path: Path | None = None) -> None:
         _, command, is_linux = host
         convert = linux if is_linux else str
-        argv = [*command, convert(source), convert(output), '-I', convert(include),
-                '--target', target, pipeline]
+        argv = [*command, convert(source_path or source), convert(output),
+                '-I', convert(include_path or include), '--target', target]
+        if library:
+            argv += ['--emit', 'library']
+        elif pipeline is not None:
+            argv.append(pipeline)
         if pack:
             argv.append('--pack')
         run(argv)
@@ -155,6 +161,73 @@ def main() -> int:
                 raise AssertionError(f'corrupt code did not stop safely: {target}: {rc}')
             print(f'[OK] {target}: {len(digests)} identical packed images, '
                   'exact restoration, execution, corruption rejected')
+
+        # Shared objects: every host must emit the same packed .so, restore it
+        # exactly and stay loadable through the normal imported-library path.
+        library = 'native_packing_shared'
+        library_source_dir = folder / 'shared-source'
+        library_source_dir.mkdir()
+        library_source = library_source_dir / f'{library}.ml'
+        library_source.write_text((root / f'tests/{library}.ml').read_text(encoding='utf-8'),
+                                  encoding='utf-8')
+        consumer_dir = folder / 'shared-consumer'
+        consumer_dir.mkdir()
+        consumer_source = consumer_dir / 'consumer.ml'
+        consumer_source.write_text(
+            (root / f'tests/{library}_consumer.ml').read_text(encoding='utf-8'),
+            encoding='utf-8')
+        plain_dir = folder / 'shared-plain'
+        plain_dir.mkdir()
+        original_library = plain_dir / f'{library}.so'
+        compile_with(hosts[0], original_library, 'linux-x64', None, pack=False,
+                     library=True, source_path=library_source,
+                     include_path=library_source_dir)
+        library_digests = []
+        library_dirs = []
+        for host in hosts:
+            directory = folder / f'shared-{host[0]}'
+            directory.mkdir()
+            packed = directory / f'{library}.so'
+            compile_with(host, packed, 'linux-x64', None, pack=True, library=True,
+                         source_path=library_source, include_path=library_source_dir)
+            digest = sha(packed)
+            library_digests.append(digest)
+            library_dirs.append(directory)
+            rows.append({'target': 'linux-x64', 'kind': 'shared-library', 'host': host[0],
+                         'bytes': packed.stat().st_size, 'sha256': digest})
+            restored = folder / f'shared-{host[0]}-restored.so'
+            standalone(host, '--unpack-exe', packed, restored)
+            if sha(restored) != sha(original_library):
+                raise AssertionError(f'shared object restoration mismatch: {host[0]}')
+        if len(set(library_digests)) != 1:
+            raise AssertionError('packed shared object parity failed')
+
+        consumer = consumer_dir / 'consumer'
+        compile_with(hosts[0], consumer, 'linux-x64', None, pack=False,
+                     source_path=consumer_source, include_path=library_dirs[0])
+        expected_shared = 'native shared total 55 / native shared pack [OK]'
+        run(['wsl', '-d', 'Ubuntu', '--', 'chmod', '+x', linux(consumer)])
+        for host, directory in zip(hosts, library_dirs):
+            execution = run(['wsl', '-d', 'Ubuntu', '--', 'env',
+                             f'LD_LIBRARY_PATH={linux(directory)}', linux(consumer)])
+            if execution.stdout.strip() != expected_shared:
+                raise AssertionError(
+                    f'packed shared object output mismatch ({host[0]}): {execution.stdout!r}')
+
+        packed_image = bytearray((library_dirs[0] / f'{library}.so').read_bytes())
+        footer_start = packed_image.rfind(b'MLNPACK1') - 40
+        packed_off = struct.unpack_from('<I', packed_image, footer_start + 12)[0]
+        packed_image[packed_off + 100] ^= 1
+        broken_dir = folder / 'shared-broken'
+        broken_dir.mkdir()
+        (broken_dir / f'{library}.so').write_bytes(packed_image)
+        failure = subprocess.run(
+            ['wsl', '-d', 'Ubuntu', '--', 'env', f'LD_LIBRARY_PATH={linux(broken_dir)}',
+             linux(consumer)], capture_output=True, text=True, timeout=60)
+        if failure.returncode == 0 or expected_shared in failure.stdout:
+            raise AssertionError('corrupt packed shared object still loaded')
+        print(f'[OK] linux-x64 shared object: {len(library_digests)} identical packed '
+              'images, exact restoration, consumer execution, corruption rejected')
 
     result = {'images': rows, 'total': len(rows)}
     args.output.parent.mkdir(parents=True, exist_ok=True)

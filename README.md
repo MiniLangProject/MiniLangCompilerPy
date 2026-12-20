@@ -8,7 +8,12 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.36.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.37.md) and [changelog](CHANGELOG.md).
+
+Version 1.3.37 packs Linux x64 shared objects: `--emit library --target
+linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
+before the first call, and `--unpack-exe` restores the original bytes. See the
+[release notes](RELEASE_NOTES_1.3.37.md).
 
 Version 1.3.36 repairs `--emit library` chains: a library that exports functions
 using the `std.bytes` float accessors can be imported by another library or
