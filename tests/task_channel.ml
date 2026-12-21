@@ -158,7 +158,7 @@ function main(args)
   queued = tasks.runCancellable(cancelPool, cancellableLoop, 0)
   if tasks.whenAnyFor([blocker], 0) != -1 then return 28 end if
   started = time.ticks()
-  if tasks.whenAnyFor([blocker], 50) != -1 then return 41 end if
+  if tasks.whenAnyFor(array(129, blocker), 50) != -1 then return 41 end if
   elapsed = time.ticks() - started
   if elapsed < 40 or elapsed > 500 then return 42 end if
   if not queued.Cancel() or not queued.WaitFor(10000) or queued.status() != "Cancelled" then return 29 end if
@@ -166,7 +166,7 @@ function main(args)
   signalPool = threadPool.ThreadPool.withQueueCapacity(1, 2)
   signaller = tasks.run(signalPool, signalSoon, gate)
   if typeof(signaller) != "struct" then return 48 end if
-  if tasks.whenAnyFor([blocker], 10000) != 0 then return 48 end if
+  if tasks.whenAnyFor(array(129, blocker), 10000) != 0 then return 48 end if
   if not signaller.WaitFor(10000) or not signaller.result() or not signaller.Dispose() then return 49 end if
   if not signalPool.Shutdown() or not signalPool.AwaitTerminationFor(10000) or not signalPool.Dispose() then return 50 end if
   if not blocker.WaitFor(10000) or blocker.result() != 77 then return 31 end if

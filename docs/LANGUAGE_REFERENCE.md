@@ -758,7 +758,8 @@ value caught with `try(...)` to `var name as error` or `error?` stores it.
 Use `var` on the first write to a new variable. The existing syntax
 `name as Type = expression` checks that assignment, and function parameter
 and return annotations check the function boundary. Those forms keep their
-previous semantics.
+legacy primitive checks. A runtime check can call a root-level `typeof`
+validator. An explicit `typeof` call can resolve to a namespace function.
 
 Both compilers remove redundant checks for proven primitive copies and
 supported integer expressions. Other writes are checked before storing their

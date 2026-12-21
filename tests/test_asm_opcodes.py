@@ -55,6 +55,7 @@ def _current_asm_methods() -> list[str]:
         "patches",
         "buf",
         "mark",
+        "mark_debug_location",
         "finalize",
         "enable_listing",
         "disable_listing",
@@ -117,6 +118,51 @@ def _assemble_with_nasm(lines: list[str]) -> bytes:
 
 
 class TestAsmOpcodeVectors(unittest.TestCase):
+    def test_debug_locations_record_metadata_without_emitting_instructions(self):
+        """Source markers refer to code offsets without inserting opcode bytes."""
+        import sys
+        sys.path.insert(0, str(_project_root()))
+        from mlc.asm import Asm
+
+        a = Asm()
+        a.nop()
+        a.mark_debug_location('fixture.ml', 7, 3, 'main')
+        a.nop()
+        a.mark_debug_location('fixture.ml', 8, 1, 'main')
+        self.assertEqual(a.finalize(), b'\x90\x90')
+        self.assertEqual(len(a.debug_locations), 2)
+        for location, offset, line, column in zip(a.debug_locations, (1, 2), (7, 8), (3, 1)):
+            label, filename, actual_line, actual_column, function = location
+            self.assertEqual(a.labels[label], offset)
+            self.assertEqual((filename, actual_line, actual_column, function),
+                             ('fixture.ml', line, column, 'main'))
+
+    def test_word_and_scalar_single_memory_encodings(self):
+        """Pin prefixes, REX/SIB and disp8/disp32 bytes independently of codegen.
+
+        These x86-64 instruction encodings were specified independently and
+        cross-checked with GNU as, not copied from the emitter under test.
+        Register arguments use the emitter's existing 8/32/64-bit spellings;
+        the r16 helpers select the word operation with the 0x66 prefix.
+        """
+        vectors = [
+            ('mov_membase_disp_r16', ['rbp', -16, 'r11'], '6644895df0'),
+            ('mov_r16_membase_disp', ['r11', 'rbp', -16], '66448b5df0'),
+            ('movss_membase_disp_xmm', ['rbp', -16, 'xmm9'], 'f3440f114df0'),
+            ('movss_xmm_membase_disp', ['xmm9', 'rbp', -16], 'f3440f104df0'),
+            ('mov_r16_membase_disp', ['rax', 'rax', 0], '668b00'),
+            ('mov_r16_membase_disp', ['r15', 'r12', 128], '66458bbc2480000000'),
+            ('mov_membase_disp_r16', ['rsp', 0, 'rcx'], '66890c24'),
+            ('mov_membase_disp_r16', ['r13', -129, 'r8'], '664589857fffffff'),
+            ('movss_xmm_membase_disp', ['xmm0', 'rax', 0], 'f30f1000'),
+            ('movss_xmm_membase_disp', ['xmm15', 'r12', 128], 'f3450f10bc2480000000'),
+            ('movss_membase_disp_xmm', ['rsp', 0, 'xmm1'], 'f30f110c24'),
+            ('movss_membase_disp_xmm', ['r13', -129, 'xmm8'], 'f3450f11857fffffff'),
+        ]
+        for method, args, expected in vectors:
+            with self.subTest(method=method, args=args):
+                self.assertEqual(_emit_bytes(method, args, {}).hex(), expected)
+
     def test_listing_toggle_preserves_state_and_spill_hooks(self):
         """Listing changes only observation, including for encoder subclasses."""
         import sys

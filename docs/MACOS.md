@@ -65,7 +65,7 @@ this metadata is not evidence that every selected framework feature works on
 | Strings | Dynamically built UTF-8 strings, conversions, concatenation and the existing string/encoding APIs. |
 | Objects | Structs, classes, constructors, fields, inheritance, access checks and the shared language dispatch rules. |
 | Closures | Lexical captures, mutable captured bindings, nested functions and collected environments. |
-| Floating point | Existing immediate/boxed float representation, native ARM floating operations, binary `f32`/`f64` fields and correctly preserved float roots. Darwin libc formats finite values, exponents, NaN and infinity. |
+| Floating point | Existing immediate/boxed float representation, native ARM floating operations, binary `f32`/`f64` fields and correctly preserved float roots. Darwin libc supplies decimal digits; the shared formatter preserves MiniLang's output across targets. |
 | Functions and control flow | Default/named/variadic MiniLang arguments, first-class functions and externs, modules, errors, iterators and the shared Classic/Modern language constructs. |
 | Threads and tasks | Native pthread workers, independent TLS/root contexts, shared heap, native-call transitions, safepoints, joins and the existing `Thread`/task/async APIs. |
 | Native callbacks | Typed C callbacks into named functions or capturing closures with an explicit C userdata parameter, including allocation/GC, nested reentry and temporary collector attachment for foreign pthreads. |

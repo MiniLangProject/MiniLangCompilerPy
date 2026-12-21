@@ -293,6 +293,26 @@ namespace NumericConversionScope
   end function
 end namespace
 
+function exactReplacement(value)
+  return 9007199254740993
+end function
+
+function lexicalConversion(toFloat, value as int)
+  number = toFloat(value)
+  return number + 1
+end function
+
+namespace NumericTypeQuery
+  function typeof(value)
+    return 9007199254740993
+  end function
+
+  function returnedTag(value)
+    number = typeof(value)
+    return typeName(number)
+  end function
+end namespace
+
 function main(args)
   global failures, effects
   same(fusedAddInts(9007199254740993, -9007199254740992, false), 1.25, "exact int child above 2^53")
@@ -356,8 +376,10 @@ function main(args)
   expectError(try(parameterIndex([1], 0.0)), 1301, "typed float index remains catchable")
   expectError(try(nestedIndex([1], true)), 1301, "nested float index remains catchable")
   same(nestedIndex([1], false), 7, "unused invalid index is not evaluated")
-  same(NumericConversionScope.converted(1), 2, "unqualified toFloat retains builtin lookup")
+  same(NumericConversionScope.converted(1), 9007199254740994, "unqualified toFloat resolves in its namespace")
   same(NumericConversionScope.qualifiedConverted(1), 9007199254740994, "qualified toFloat is a user function")
+  same(lexicalConversion(exactReplacement, 1), 9007199254740994, "lexical toFloat keeps the exact integer result")
+  same(NumericTypeQuery.returnedTag(1), "int", "type flow treats namespaced typeof as a user function")
 
   // Construct only valid float32-immediate Values. This avoids target-specific
   // FFI and parser overflow cases; no NaN/Inf is sent to the string formatter.

@@ -112,6 +112,44 @@ recognize such an instance. Cycles and conflicting inherited method signatures
 are compile errors. Interfaces declare contracts; they do not provide default
 method bodies.
 
+## Auto-properties, events and function attributes
+
+An auto-property stores a value per instance. It uses ordinary member reads
+and writes, with the declared type, optionality and visibility checked by
+the compiler and runtime. A property without an initializer follows the
+same constructor rules as a field. Reflection lists it under `propertyNames`.
+
+```ml
+class Counter
+  property value as int = 0
+  event Changed(value as int)
+
+  @[Example.Operation("increment", 1)]
+  function increment()
+    this.value = this.value + 1
+    this.emit_Changed(this.value)
+  end function
+end class
+```
+
+In Modern source, write `property int value = 0;` and
+`event Changed(int value);`. The attribute syntax is the same in both
+dialects. Properties and events are available on ordinary classes.
+
+Subscribe with `counter.subscribe_Changed(handler)` and unsubscribe with
+`counter.unsubscribe_Changed(handler)`. The emitter is private to the
+declaring class. It calls a snapshot of the subscriptions in registration
+order. A callback can change subscriptions during delivery and the changes
+apply to later emissions. Subscribing the same callable twice uses one
+subscription.
+
+Attributes can annotate functions, methods and interface requirements.
+An attribute accepts a qualified name and optional string, integer and
+boolean arguments. Multiple attributes preserve their source order. The
+native library manifest exposes these declarations in
+`attributedFunctions`, with each attribute's name and arguments.
+Reading the manifest does not execute the annotated code.
+
 ## Current limits
 
 Classes have one base class, methods use exact override signatures rather than
@@ -143,3 +181,127 @@ static methods, and inherited interfaces. The regression compares both build
 pipelines and runs a canonical image for each fixture and target. The current
 matrix includes single- and two-implementation dispatch, a nine-argument call,
 wrong-receiver errors and guarded typed parameters.
+
+## Discovering native library declarations
+
+`std.reflect.discovery` reads MiniLang module metadata directly from the
+contents of a DLL or SO without executing library code.
+
+```ml
+import std.reflect.discovery as discovery
+
+catalog = discovery.scan("plugins")
+for each library in catalog.libraries
+  for each declaration in library.types
+    if declaration.moduleId == library.moduleId then
+      print declaration.name
+    end if
+  end for
+end for
+```
+
+`inspectLibrary(path)` reads one library and can inspect either x64 target
+from a supported host. `inspectLibrary(path, "windows-x64")` also checks the
+expected target. `scan` checks the current target's library files in the
+immediate directory, returns them in filename order, and reports rejected
+files through `catalog.failures`.
+
+Type records describe the declaration and its owning source module. Names for
+bases, interfaces and attributes retain their original spelling. The reader
+checks the metadata checksums and reports the recorded ABI fingerprint.
+
+## Opening a standalone native library
+
+For trusted MiniLang libraries on Windows and Linux x64, the runtime reader
+can open an absolute path that was unknown when the host was compiled.
+It checks the module's exported descriptor against the metadata before
+providing access. The library uses its own MiniLang runtime.
+
+```ml
+import std.reflect.runtime as reflect
+
+function inspectPlugin(pluginPath)
+  library = reflect.loadLibrary(pluginPath)
+  defer library.close()
+  for each declaration in library.types()
+    print declaration.name
+  end for
+  print library.callInt0("example.plugin.version")
+end function
+```
+
+`callInt0` accepts the qualified name of a top-level function declared with
+no parameters and return type `int`. Libraries with compiled MiniLang DLL or
+SO dependencies continue to use a compiled import. The loader allows one
+runtime handle per module identity and holds it during each call. `close()`
+runs the library's shutdown before releasing the OS handle. A busy shutdown
+leaves the handle available for a later close attempt.
+
+Type declarations returned by `types()` are metadata. Creating a managed
+class in the host requires that the type be part of the compiled program.
+
+## Checking a plugin deployment
+
+`std.reflect.deployment.planLibrary(path, searchDirectories)` inspects an
+entry DLL or SO and its transitive MiniLang dependencies. It checks the
+recorded module identities, ABI fingerprints, target and runtime flags and
+returns the manifests in dependency-first order. A sibling file takes
+precedence over the explicitly supplied directories. Use consistently
+qualified paths when passing directories and entry files.
+
+```ml
+import std.reflect.deployment as deployment
+
+function checkPlugin(pluginPath, bundleDirectory)
+  order = deployment.planLibrary(pluginPath, [bundleDirectory])
+  for each module in order
+    print module.path
+  end for
+end function
+```
+
+The plan is suitable for diagnostics before binding a plugin. It reads files
+as data, with no module initialization.
+
+## Attaching a plugin to a managed host
+
+`std.reflect.shared.loadLibrary(path)` opens a trusted MiniLang DLL or SO
+built after the executable. The host must import the plugin's native
+dependencies when the host is compiled. The loader matches those dependencies
+by module identity and ABI and attaches the plugin to the host's heap.
+
+A plugin for this API has one entry package. It can provide a parameterless
+`createPlugin()` factory and declare ordinary classes. A host invokes the
+factory with `shared.loadLibrary(pluginPath).create()`. It can instantiate a
+named class with `library.findType("example.plugin.Counter").create()` when
+the class is concrete and its constructor accepts zero arguments.
+`TypeInfo.isInstance(value)` checks the resulting class identity.
+`TypeInfo.invoke0(value, methodName)` invokes a public parameterless method.
+
+Plugin classes receive runtime type IDs. The host can pass plugin instances
+to typed parameters, use `is` with an imported interface and invoke its
+methods using ordinary member-call syntax. Dispatch also recognizes
+inherited interfaces. Rebuild the plugin with a compiler that emits the
+dynamic dispatch table to use this feature.
+
+```ml
+function run(counter as contract.Countable)
+  return counter.increment()
+end function
+
+library = shared.loadLibrary(absolutePluginPath)
+counter = library.findType("example.plugin.Counter").create()
+print run(counter)
+```
+
+`shared.loadLibrary(path, true)` opens the image and defers attachment
+until the first managed operation. Closing during this phase releases the
+OS reference and lets the host load the same module identity again.
+`close()` returns true when it releases that reference. A managed call
+attaches and initializes the library on first use.
+
+After attachment, `close()` closes access through the library and its
+`TypeInfo` handles and returns false. The image stays mapped until process
+exit so existing objects, callbacks, static literals and active code on the
+shared heap remain valid. For libraries using their own runtime,
+`std.reflect.runtime` supports physical unload following managed shutdown.

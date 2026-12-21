@@ -1,0 +1,16 @@
+import std.reflect.deployment as deployment;
+
+int main(dynamic args)
+{
+    dynamic plan = try(deployment.planLibrary(args[0], [args[1]]));
+    if (typeof(plan) == "error")
+    {
+        print(plan.message);
+        return 0;
+    }
+    foreach (library in plan)
+    {
+        print(library.moduleId);
+    }
+    return 0;
+}

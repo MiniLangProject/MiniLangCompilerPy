@@ -1,0 +1,271 @@
+{
+  "version": "1.3.22",
+  "date": "2026-12-09",
+  "buildHost": "Linux x86-64",
+  "feature": "Windows/Linux native libraries, ordinary MiniLang imports, shared managed values and replaceable library implementations",
+  "sourceTags": {
+    "native": "MiniLangProject/MiniLangCompilerML@v1.3.22",
+    "python": "MiniLangProject/MiniLangCompilerPy@v1.3.22"
+  },
+  "verification": {
+    "compilerVersion": "Python and native Linux CLIs report MiniLang Compiler 1.3.22; Windows and restored MinUX compiler images embed the same version text",
+    "versionDirectives": {
+      "compilations": 12,
+      "linuxExecutions": 4,
+      "dialects": [
+        "classic",
+        "modern"
+      ],
+      "targets": [
+        "linux-x64",
+        "windows-x64",
+        "minux-x64"
+      ],
+      "compilers": [
+        "python",
+        "native-linux"
+      ],
+      "assertedCompileValues": [
+        "MINILANG_VERSION",
+        "TARGET_OS",
+        "TARGET_ARCH",
+        "TARGET_ABI",
+        "TARGET_FORMAT",
+        "POINTER_SIZE"
+      ],
+      "expectedVersion": "1.3.22",
+      "windowsStructure": "Four PE32+ AMD64 outputs checked, including section bounds and embedded success markers",
+      "minuxStructure": "Four ELF64 x86-64 outputs checked, including segment bounds, entry point and MinUX-specific header mapping"
+    },
+    "nativeImportRelease": {
+      "driver": "tests/check_native_imports.py",
+      "compiler": "native Linux release compiler 1.3.22",
+      "targets": [
+        "linux-x64",
+        "windows-x64"
+      ],
+      "successfulLibraryBuildsPerTarget": 5,
+      "successfulHostBuildsPerTarget": 3,
+      "expectedCompileFailuresPerTarget": 2,
+      "linuxSuccessfulHostExecutions": 7,
+      "linuxExpectedRuntimeAbiRejection": 1,
+      "modernSemanticAssertionsPerRun": 37,
+      "classicSemanticAssertionsPerRun": 6,
+      "checks": [
+        "Three-library dependency chain compiled without any dependency sources present",
+        "Managed arrays and objects preserve identity, mutation, aliasing and GC reachability across libraries",
+        "Defaults, variadics, namespaces, closures, callbacks, interfaces and inheritance",
+        "Replacing only library machine code changes the result while Modern and Classic host SHA-256 values remain unchanged",
+        "Explicit import-path priority and deployment of the selected library bytes",
+        "Corrupt metadata and foreign libraries rejected at compilation",
+        "Incompatible runtime interface rejected before module initialization on Linux"
+      ],
+      "linuxUnchangedHostSha256": {
+        "modern": "2b5c1d59ce973643a943919f2c497e475cd6d5faea9405c63a57734e548156f8",
+        "classic": "f39e8abe75cab42d4ff8693983543b31b049c39953f36a3a88de71d65c27e51c"
+      },
+      "windows": "PE structures, imports, deployment, metadata and compiler diagnostics passed; runtime and ABI rejection were not executed"
+    },
+    "pythonSourceArchiveSmoke": {
+      "compiler": "Python 1.3.22, executed from a cleanly extracted source preview archive",
+      "target": "linux-x64",
+      "driver": "tests/check_native_imports.py",
+      "result": "passed: source-free imports, 37 Modern assertions, Classic, library replacement with unchanged host hashes, deployment and negative diagnostics",
+      "scope": "Preview archive smoke precedes the final release archive; final package checksums are recorded separately"
+    },
+    "implementationGates": {
+      "scope": "Additional focused implementation checks ran before release stamping, using native bootstraps labelled 1.3.21; v4 or v5 is named where applicable. Checks of the actual 1.3.22 compiler and imports are listed separately",
+      "crossCompilerSemantics": {
+        "driver": "tests/check_native_import_semantics.py",
+        "nativeCompiler": "final implementation bootstrap v5",
+        "target": "linux-x64",
+        "producerHostCombinations": 4,
+        "producersAndHosts": [
+          "python",
+          "native-linux"
+        ],
+        "hostExecutions": 8,
+        "semanticAssertionsPerRun": 20,
+        "legacyCWorkerExecutions": 2,
+        "result": "passed: shifted struct/enum IDs, hidden members, arbitrary host constructors and binary types, field access, eight-argument methods, binary introspection, function-declared globals and library-only replacement"
+      },
+      "typedGlobalBindings": {
+        "driver": "tests/check_native_import_bindings.py",
+        "nativeCompiler": "implementation bootstrap v4",
+        "target": "linux-x64",
+        "producerHostCombinations": 4,
+        "result": "passed: fixed scalar and typed-array write contracts, checked bindings, runtime rejection and compile-time rejection"
+      },
+      "generalCAbi": {
+        "driver": "tests/check_general_libraries.py",
+        "compilers": [
+          "python",
+          "native implementation bootstrap v5"
+        ],
+        "linux": "passed: generated shared-library structure, ctypes worker and compiled C/pthread caller",
+        "windows": "PE32+ structure, exports and generated headers passed; runtime not executed"
+      },
+      "asyncIteratorGcAndCaches": {
+        "driver": "tests/check_native_import_async_cache.py",
+        "compilers": [
+          "python",
+          "native implementation bootstrap v4"
+        ],
+        "target": "linux-x64",
+        "result": "passed: async/iterator roots, cache-hit deployment and transitive dependency invalidation"
+      },
+      "cDependencyLifecycle": {
+        "driver": "tests/check_native_dependency_lifecycle.py",
+        "compilers": [
+          "python",
+          "native implementation bootstrap v4"
+        ],
+        "linux": "passed: C entry through dependent libraries, GC, busy shutdown and retained handle lifetime",
+        "windows": "Native-producer library structures passed; runtime not executed"
+      },
+      "cReentryAndShutdown": "Linux C re-entry and library shutdown probes passed with native implementation bootstrap v5; no aggregate execution count is claimed",
+      "focusedPythonUnitTests": {
+        "tests": 14,
+        "passed": 14,
+        "suites": {
+          "tests/test_native_module.py": 6,
+          "tests/test_shared_runtime_asm.py": 8
+        },
+        "scope": "Module envelope/metadata validation and shared-runtime assembler routing; this is not a claim that the complete Python suite was rerun for this release"
+      },
+      "nativeMetadataAndSemanticCatalog": "Passed cross-compiler AST/metadata parity, malformed-data rejection, preservation of 200 requested semantic keys through map growth, source-AST immutability and canonical source identity"
+    },
+    "linuxBuild": "Self-hosted release build passed version, monolithic/MLO parity and project smoke execution",
+    "mainRebuild": "All three unpacked compiler images and all four host-tool images rebuilt on main with byte-identical hashes to the validated images",
+    "windowsBuild": "Cross-built by the Linux release compiler; PE32+ AMD64 structure and embedded version checked; Windows/Wine execution unavailable",
+    "minuxBuild": {
+      "compiler": "Python bootstrap",
+      "structure": "ELF64 x86-64 with the MinUX header mapping",
+      "packingFormat": "MLNPACK1 with a compatible raw LZ4 code block",
+      "releaseCompressor": "LZ4 HC 1.10.0, level 12",
+      "packingTool": "scripts/repack_minux_hc.py",
+      "restoration": "Packed image restored byte-for-byte to the original compiler image by both the Python decoder and the native Linux release compiler",
+      "sameCompressorLinuxSmoke": "Linux compiler packed with the same LZ4 HC encoder starts, reports version 1.3.22, and compiles a hello program that executes successfully",
+      "runtimeDependencyAdded": false,
+      "loaderLimitBytes": 16777216,
+      "packedBytes": 13759743,
+      "runtime": "not-run: MinUX guest execution unavailable"
+    },
+    "linuxTools": {
+      "mlfmt": {
+        "help": "passed",
+        "modernFormatting": "passed",
+        "idempotence": "passed",
+        "formattedProgramRuntime": "passed"
+      },
+      "mltest": {
+        "help": "passed",
+        "classicMetadataDiscovery": "passed",
+        "discoveredTests": 3
+      }
+    },
+    "windowsTools": "Both tool images checked as PE32+ AMD64; runtime not executed"
+  },
+  "compilerImages": {
+    "windowsX64": {
+      "bytes": 84712960,
+      "sha256": "fc9b09ee9666299698fdac47f9ef3ba77ae306d4894ff347e29cda4f0bc819c1"
+    },
+    "linuxX64": {
+      "bytes": 84730032,
+      "sha256": "0c5e15f65d25426e684f29e9a96707b426a644c7f59f1d4f47ddce3b63af2559"
+    },
+    "minuxX64Packed": {
+      "bytes": 13759743,
+      "sha256": "5922d9d84f2d2b75d2ace9cf01cde0ce458a312a380dc35b537af69c3a29b256"
+    }
+  },
+  "bundledTools": {
+    "windows-x64": [
+      "mlfmt.exe",
+      "mltest.exe"
+    ],
+    "linux-x64": [
+      "mlfmt",
+      "mltest"
+    ],
+    "minux-x64": []
+  },
+  "toolImages": {
+    "linux-x64": {
+      "mlfmt": {
+        "bytes": 1856192,
+        "sha256": "d6e90ae2c2508a0f36492ec8cbb560cb957cc49c2cea8f8e89b3e9c3a803983d",
+        "structure": "passed"
+      },
+      "mltest": {
+        "bytes": 1446128,
+        "sha256": "53d1629fc2e9d58e1b6fc7fc1f13619a56e1aa8fa63f12b49fce106a1ee07c05",
+        "structure": "passed"
+      }
+    },
+    "windows-x64": {
+      "mlfmt": {
+        "bytes": 1811456,
+        "sha256": "62b00bdca742aef4e41dc9e6135e5d1c29a8ad606efe08b48c9162def4c93bfe",
+        "structure": "passed"
+      },
+      "mltest": {
+        "bytes": 1438720,
+        "sha256": "97c81a14f8d4e69d40a2f3e8f570a9f364e1dfb9297654826a772a5dcd01e996",
+        "structure": "passed"
+      }
+    }
+  },
+  "runtimeLibraries": {
+    "sourceRelease": "v1.3.20",
+    "sourceDiff": "native/video and native/minux unchanged",
+    "archiveAndLibraryHashesVerified": true,
+    "archiveVerification": "Original official release archive SHA-256 values match the published sidecars and GitHub asset digests",
+    "records": [
+      {
+        "platform": "linux-x64",
+        "archive": "MiniLangCompilerML-1.3.20-linux-x64.tar.gz",
+        "archiveSha256": "1fdac481d19e8ad4e0cb98143d954c76201abbcc47da989a563416614d35d06e",
+        "sidecarVerified": true,
+        "buildInfoBridgeVerified": true,
+        "runtimeFilesSha256": {
+          "libminilang_video.so": "1af3a2a2cf599707177757353a105c842998502382b968a2268aa24f04a983e2"
+        }
+      },
+      {
+        "platform": "windows-x64",
+        "archive": "MiniLangCompilerML-1.3.20-windows-x64.zip",
+        "archiveSha256": "04eb2764ecbc28d2801ea3a34de184dc2a4e19dbe4b3cb348fd2d724ce06068e",
+        "sidecarVerified": true,
+        "buildInfoBridgeVerified": true,
+        "runtimeFilesSha256": {
+          "minilang_video.dll": "37e6c0c17b91e2fe9c9571b7d80c38f01f2b98ebb1e9610e616866db7e9b5558"
+        }
+      },
+      {
+        "platform": "minux-x64",
+        "archive": "MiniLangCompilerML-1.3.20-minux-x64.tar.gz",
+        "archiveSha256": "959c62110402e05b0bc7a698c5d9ced202d3cf9c2096d5874e92f087d0ba0819",
+        "sidecarVerified": true,
+        "buildInfoBridgeVerified": true,
+        "runtimeFilesSha256": {
+          "ca-certificates.crt": "f66dff1bdf8f96060b8177976f8b7d9254bc89bc4db933d769f7384d28480bc9",
+          "libminigui_minux.so": "f5702c0038a4cad6c3d7af38f36c5a1170d550b6a4ee23d556906268fb6d9419",
+          "libminilang_minux.so": "c362af10637dec83423ba26b3d8a6b26069511f1b3ca623f55e803b443bece5e",
+          "libminilang_video.so": "c87dca57dd11b77f125a1d0333ed632235a59b4850729d17abe8ded5701a57df",
+          "runtime-manifest.json": "2d9c2dafc53ac068a586dc8e7be0ce769cca4abe3af87d000beef85cfd4ab33b"
+        },
+        "minuxManifestVerified": true
+      }
+    ]
+  },
+  "limits": [
+    "Windows/Wine and MinUX guest execution were unavailable on the Linux build host; structural checks are not runtime passes",
+    "The full managed native-library and ordinary binary-import path targets Windows x64 and Linux x64; MinUX retains its earlier restricted runtime-free i64 library path",
+    "MinUX package omits mlfmt/mltest because their host metadata helpers support Windows/Linux",
+    "The default fast packing of the full MinUX compiler exceeds the 16 MiB loader limit; the release image uses the documented compatible LZ4 HC packing step",
+    "Library replacement must retain a compatible interface and satisfy the host native-binding catalog; incompatible changes require rebuilding consumers",
+    "Final source and binary package checksums are separate sidecars to avoid including self-referential archive hashes in this report"
+  ]
+}

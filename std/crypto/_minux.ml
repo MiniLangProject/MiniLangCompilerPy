@@ -43,6 +43,7 @@ extern function _verify(publicKey as ptr, digest as ptr, signature as ptr) from 
 function _algorithm(name)
   if name == "SHA256" then return 256 end if
   if name == "SHA384" then return 384 end if
+  if name == "SHA512" then return 512 end if
   return 0
 end function
 /// Write a digest or HMAC into the supplied output buffer.
@@ -89,4 +90,27 @@ end function
 /// @internal
 function ecdsaP256Verify(publicKey, digest, signature)
   return _verify(nativeBytesPtr(publicKey), nativeBytesPtr(digest), nativeBytesPtr(signature))
+end function
+/// Report that native P-256 key generation is not available on this target.
+/// @internal
+function ecdsaP256GenerateKey(privateKey, publicKey)
+  fillBytes(privateKey, 0, len(privateKey), 0)
+  fillBytes(publicKey, 0, len(publicKey), 0)
+  return false
+end function
+/// Report that native P-256 signing is not available on this target.
+/// @internal
+function ecdsaP256Sign(privateKey, publicKey, digest, signature)
+  fillBytes(signature, 0, len(signature), 0)
+  return false
+end function
+/// Report that native RSA verification is not available on this target.
+/// @internal
+function rsaVerifyPkcs1(modulus, exponent, digest, signature, hashName)
+  return false
+end function
+/// Report that native RSA-PSS verification is not available on this target.
+/// @internal
+function rsaVerifyPss(modulus, exponent, digest, signature, hashName, saltLength)
+  return false
 end function

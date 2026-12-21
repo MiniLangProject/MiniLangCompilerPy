@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import os
 from pathlib import Path
@@ -10,6 +10,8 @@ import re
 import shutil
 import sys
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
+
+from . import resources
 
 try:
     import tomllib
@@ -29,6 +31,12 @@ class ProjectBuild:
     cache_dir: Path
     incremental: bool
     expanded_args: Tuple[str, ...]
+    # Populated by fingerprint(); the list may change on a frozen build config.
+    # It lets a cache hit restore runtime dependencies without reparsing
+    # ordinary source-only projects.
+    native_inputs: List[str] = field(default_factory=list, compare=False)
+    resources: Tuple[Tuple[str, bytes], ...] = ()
+    metadata: tuple[tuple[str, str], ...] = ()
 
     @property
     def state_path(self) -> Path:
@@ -52,6 +60,25 @@ _KEYS = {
     "entry", "input", "output", "include", "import_paths", "subsystem",
     "target", "object_pipeline", "incremental", "cache_dir", "compiler_args",
 }
+
+
+_VERSION_FIELDS = {
+    "name": "ProductName",
+    "description": "FileDescription",
+    "version": "FileVersion",
+    "copyright": "LegalCopyright",
+}
+
+
+def _version_metadata(value: Any) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, dict):
+        raise ProjectError("project metadata must be a [metadata] table")
+    for key, item in value.items():
+        if key not in _VERSION_FIELDS:
+            raise ProjectError(f"unknown metadata field: {key}")
+        if not isinstance(item, str) or "\0" in item:
+            raise ProjectError(f"metadata field '{key}' must be a string without NUL characters")
+    return tuple((_VERSION_FIELDS[key], value[key]) for key in _VERSION_FIELDS if value.get(key))
 
 
 def _path(base: Path, value: Any, field: str) -> Path:
@@ -95,6 +122,34 @@ def _define_args(value: Any) -> List[str]:
     return result
 
 
+def _project_resources(table, base, output):
+    if not isinstance(table, dict) or len(table) > resources.MAX_COUNT:
+        raise ProjectError("resources must be a table with at most 4096 entries")
+    remaining = resources.MAX_BYTES
+    result = []
+    for name, value in sorted(table.items()):
+        if not resources.NAME.fullmatch(name):
+            raise ProjectError(f"invalid resource name: {name!r}")
+        if isinstance(value, str) and "\0" in value:
+            raise ProjectError(f"invalid resource path for {name}")
+        path = _path(base, value, "resources")
+        if output == path or not path.is_file():
+            raise ProjectError(f"invalid resource input: {path}")
+        try:
+            with path.open("rb") as source:
+                size = os.fstat(source.fileno()).st_size
+                if size > remaining:
+                    raise ProjectError("embedded resources exceed 256 MiB")
+                data = source.read(size + 1)
+                if len(data) != size:
+                    raise ProjectError(f"resource changed while reading: {name}")
+        except OSError as exc:
+            raise ProjectError(f"cannot read resource {name}: {exc}") from exc
+        remaining -= len(data)
+        result.append((name, data))
+    return tuple(result)
+
+
 def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[ProjectBuild]]:
     """Expand ``--project FILE`` into the ordinary compiler command line."""
     raw = list(argv)
@@ -112,13 +167,14 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
         parsed = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ProjectError(f"invalid project manifest: {exc}") from exc
-    cfg = parsed.get("project", parsed)
+    cfg = parsed.get("project", {k: v for k, v in parsed.items() if k not in ("resources", "metadata")})
     if not isinstance(cfg, dict):
         raise ProjectError("project manifest must contain a [project] table")
     unknown = sorted(set(cfg) - _KEYS)
     if unknown:
         raise ProjectError("unknown project field(s): " + ", ".join(unknown))
 
+    metadata = _version_metadata(parsed.get("metadata", {}))
     base = manifest.parent
     entry = _path(base, cfg.get("entry", cfg.get("input")), "entry")
     output = _path(base, cfg.get("output"), "output")
@@ -159,7 +215,8 @@ def expand_project_args(argv: Sequence[str]) -> tuple[List[str], Optional[Projec
     expanded.extend(extra)
 
     cache_dir = _path(base, cfg.get("cache_dir", ".minilang-cache"), "cache_dir")
-    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]))
+    embedded = _project_resources(parsed.get("resources", {}), base, output)
+    return expanded, ProjectBuild(manifest, cache_dir, incremental, tuple(expanded[1:]), resources=embedded, metadata=metadata)
 
 
 def _iter_quoted_imports(source: str) -> Iterable[str]:
@@ -226,19 +283,21 @@ def _iter_quoted_imports(source: str) -> Iterable[str]:
         index += 1
 
 
-def _collect_project_files(roots: Iterable[Path], excluded: Path, include_dirs: Sequence[str]) -> List[Path]:
+def _collect_project_files(roots: Iterable[Path], excluded: Path, include_dirs: Sequence[str],
+                           output_path: Optional[Path] = None) -> List[Path]:
     """Collect broad roots plus quoted imports which escape those roots."""
 
     seen: set[str] = set()
     files: List[Path] = []
     excluded_key = os.path.normcase(str(excluded.resolve()))
+    output_key = os.path.normcase(str(output_path.resolve())) if output_path is not None else None
 
     def add_file(path: Path) -> None:
         if not path.is_file():
             return
         resolved = path.resolve()
         key = os.path.normcase(str(resolved))
-        if key.startswith(excluded_key + os.sep) or key in seen:
+        if key.startswith(excluded_key + os.sep) or key == output_key or key in seen:
             return
         seen.add(key)
         files.append(resolved)
@@ -247,7 +306,7 @@ def _collect_project_files(roots: Iterable[Path], excluded: Path, include_dirs: 
         if root.is_file():
             candidates: Iterable[Path] = [root]
         elif root.is_dir():
-            candidates = (path for path in root.rglob("*") if path.suffix.lower() in (".ml", ".ml2"))
+            candidates = (path for path in root.rglob("*") if path.suffix.lower() in (".ml", ".ml2", ".dll", ".so"))
         else:
             continue
         for path in candidates:
@@ -261,6 +320,30 @@ def _collect_project_files(roots: Iterable[Path], excluded: Path, include_dirs: 
     while scan_index < len(files):
         importer = files[scan_index]
         scan_index += 1
+        if importer.suffix.lower() in (".dll", ".so"):
+            # A quoted native library can live outside every traversed root.
+            # Follow its dynamic dependencies too, so cache hits never leave
+            # an updated transitive DLL/SO out of the deployment directory.
+            from .native_module import read_module
+            from .errors import CompileError
+            try:
+                record = read_module(str(importer))
+                if (isinstance(record, list) and len(record) == 7
+                        and record[:2] == ["MiniLang-native-module", 1]
+                        and isinstance(record[6], list) and len(record[6]) == 6
+                        and isinstance(record[6][4], list)):
+                    for dependency in record[6][4]:
+                        if not isinstance(dependency, list) or not dependency or not isinstance(dependency[0], str):
+                            continue
+                        name = dependency[0]
+                        if not name or Path(name).name != name or "/" in name or "\\" in name or "\0" in name:
+                            continue
+                        add_file(importer.parent / name)
+                        for root in include_roots:
+                            add_file(root / name)
+            except (OSError, ValueError, CompileError):
+                pass  # Foreign libraries remain ordinary byte dependencies.
+            continue
         try:
             source = importer.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
@@ -297,11 +380,20 @@ def fingerprint(project: ProjectBuild, input_path: str, include_dirs: Sequence[s
     h.update(b"MiniLang-project-cache-v2\0")
     h.update("\0".join(project.expanded_args).encode("utf-8"))
     h.update(project.manifest.read_bytes())
+    for key, value in project.metadata:
+        h.update(f"\0{key}\0{value}".encode("utf-8"))
+    for name, data in project.resources:
+        h.update(b"\0resource\0")
+        h.update(name.encode("ascii") + b"\0")
+        h.update(len(data).to_bytes(4, "little"))
+        h.update(data)
 
     roots = [Path(input_path).resolve().parent, Path(input_path)]
     roots.extend(Path(x) for x in include_dirs)
-    files = sorted(_collect_project_files(roots, project.cache_dir, include_dirs),
+    output_path = Path(project.expanded_args[1]) if len(project.expanded_args) > 1 else None
+    files = sorted(_collect_project_files(roots, project.cache_dir, include_dirs, output_path),
                    key=lambda p: os.path.normcase(str(p)))
+    project.native_inputs[:] = [str(path) for path in files if path.suffix.lower() in (".dll", ".so")]
     for path in files:
         h.update(b"\0source\0")
         h.update(os.path.normcase(str(path)).encode("utf-8"))
@@ -311,6 +403,7 @@ def fingerprint(project: ProjectBuild, input_path: str, include_dirs: Sequence[s
     # Compiler changes invalidate project artifacts as well.
     compiler_root = Path(__file__).resolve().parent
     compiler_files = [Path(sys.argv[0]).resolve(), *sorted(compiler_root.rglob("*.py"))]
+    compiler_files.append(compiler_root / "native_module_schema.json")
     # The frontend can be overridden beside the input or in the working
     # directory. Whole-build hits must respect that compiler dependency too.
     from .frontend import load_minilang_frontend

@@ -10,7 +10,7 @@ Reachable from entry: **no**
 
 ## Imports
 
-- `std/tls/_schannel.ml` as `native` → [std/tls/_schannel.ml](File-std-tls-schannel-ml-805501109.md)
+- `std/tls/_schannel.ml` as `tlsProvider` → [std/tls/_schannel.ml](File-std-tls-schannel-ml-805501109.md)
 
 ## Declarations
 

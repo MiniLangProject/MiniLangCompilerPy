@@ -81,7 +81,9 @@ class DarwinStdSourceTests(unittest.TestCase):
             self.assertEqual(matches[0].dll, "/usr/lib/libSystem.B.dylib")
 
     def test_compiler_repositories_share_identical_std_providers(self):
-        other = ROOT.parent / "MiniLangCompilerML"
+        other = ROOT.parent / "MiniLangCompilerML-macos"
+        if not other.is_dir():
+            other = ROOT.parent / "MiniLangCompilerML"
         if not other.is_dir():
             self.skipTest("second compiler checkout not present")
         for name in ALL_MODULES:
@@ -425,6 +427,125 @@ end function
             ])
 
 
+@unittest.skipUnless(importlib.util.find_spec("unicorn") is not None, "Unicorn runs the ARM64 socket ABI probe")
+class DarwinSocketABIExecutionTests(unittest.TestCase):
+    def test_socket_name_flags_and_broadcast(self):
+        from macos_emulator import run_macho
+
+        source_text = '''import std.net as net
+function main(args)
+  print net.localPort(3)
+  print net.setNonBlocking(3, true)
+  print net.setBroadcast(3, true)
+  return 0
+end function
+'''
+        compilers = [("python", [sys.executable, str(ROOT / "mlc_win64.py")])]
+        alternate = os.environ.get("MINILANG_MACOS_ML_COMPILER")
+        if alternate:
+            compilers.append(("self-hosted", [alternate]))
+        with tempfile.TemporaryDirectory(prefix="minilang_darwin_socket_") as temporary:
+            source = Path(temporary) / "socket.ml"
+            source.write_text(source_text, encoding="utf-8")
+            for name, command in compilers:
+                with self.subTest(compiler=name):
+                    output = source.with_suffix("." + name + ".macho")
+                    built = subprocess.run(command + [str(source), str(output), "--target", "macos-arm64", "-I", str(ROOT)], capture_output=True, timeout=90)
+                    self.assertEqual(built.returncode, 0, (built.stdout + built.stderr).decode(errors="replace"))
+                    calls = []
+
+                    def getsockname(machine, args):
+                        self.assertEqual(args[0], 3)
+                        machine.mem_write(args[1], bytes([16, 2, 1, 187, 127, 0, 0, 1] + [0] * 8))
+                        machine.mem_write(args[2], struct.pack("<I", 16))
+                        return 0
+
+                    def fcntl(machine, args):
+                        calls.append(("fcntl", args[1], args[2]))
+                        return 0x80 if args[1] == 3 else 0
+
+                    def setsockopt(machine, args):
+                        calls.append(("setsockopt", args[1], args[2]))
+                        self.assertEqual(struct.unpack("<I", machine.mem_read(args[3], 4))[0], 1)
+                        return 0
+
+                    actual = run_macho(output.read_bytes(), native_functions={
+                        "getsockname": getsockname, "fcntl": fcntl, "setsockopt": setsockopt,
+                    })
+                    self.assertEqual(actual, (b"443\ntrue\ntrue\n", 0))
+                    self.assertEqual(calls, [("fcntl", 3, 0), ("fcntl", 4, 0x84), ("setsockopt", 0xFFFF, 0x20)])
+
+    def test_ipv4_ipv6_resolver_layout(self):
+        from macos_emulator import run_macho
+
+        source_text = '''import std.net as net
+function main(args)
+  print net.formatIPv4(net.resolveIPv4("example.test"))
+  print net.resolve("example.test")[0]
+  print net.resolveIPv6("example.test")[0]
+  interfaces = net.ipv4Interfaces()
+  print net.formatIPv4(interfaces[0].address)
+  print interfaces[0].isUp
+  print interfaces[0].supportsMulticast
+  return 0
+end function
+'''
+        compilers = [("python", [sys.executable, str(ROOT / "mlc_win64.py")])]
+        alternate = os.environ.get("MINILANG_MACOS_ML_COMPILER")
+        if alternate:
+            compilers.append(("self-hosted", [alternate]))
+        with tempfile.TemporaryDirectory(prefix="minilang_darwin_resolver_") as temporary:
+            source = Path(temporary) / "resolver.ml"
+            source.write_text(source_text, encoding="utf-8")
+            for name, command in compilers:
+                with self.subTest(compiler=name):
+                    output = source.with_suffix("." + name + ".macho")
+                    built = subprocess.run(command + [str(source), str(output), "--target", "macos-arm64", "-I", str(ROOT)], capture_output=True, timeout=90)
+                    self.assertEqual(built.returncode, 0, (built.stdout + built.stderr).decode(errors="replace"))
+                    base = 0x5000000000
+                    allocated = False
+                    releases = []
+
+                    def getaddrinfo(machine, args):
+                        nonlocal allocated
+                        self.assertEqual(bytes(machine.mem_read(args[0], 13)), b"example.test\0")
+                        self.assertIn(struct.unpack("<I", machine.mem_read(args[2] + 4, 4))[0], (0, 2))
+                        if not allocated:
+                            machine.mem_map(base, 4096)
+                            allocated = True
+                        machine.mem_write(base + 32, struct.pack("<Q", base + 128))
+                        machine.mem_write(base + 40, struct.pack("<Q", base + 64))
+                        machine.mem_write(base + 64 + 32, struct.pack("<Q", base + 160))
+                        machine.mem_write(base + 64 + 40, struct.pack("<Q", 0))
+                        machine.mem_write(base + 128, bytes([16, 2, 0, 0, 127, 0, 0, 1] + [0] * 8))
+                        machine.mem_write(base + 160, bytes([28, 30, 0, 0, 0, 0, 0, 0] + [0] * 15 + [1] + [0] * 4))
+                        machine.mem_write(args[3], struct.pack("<Q", base))
+                        return 0
+
+                    def freeaddrinfo(machine, args):
+                        releases.append(args[0])
+                        return 0
+
+                    def getifaddrs(machine, args):
+                        machine.mem_write(base + 256, bytes(48))
+                        machine.mem_write(base + 272, struct.pack("<I", 0x8001))
+                        machine.mem_write(base + 280, struct.pack("<Q", base + 320))
+                        machine.mem_write(base + 320, bytes([16, 2, 0, 0, 10, 0, 0, 1] + [0] * 8))
+                        machine.mem_write(args[0], struct.pack("<Q", base + 256))
+                        return 0
+
+                    def freeifaddrs(machine, args):
+                        releases.append(args[0])
+                        return 0
+
+                    actual = run_macho(output.read_bytes(), native_functions={
+                        "getaddrinfo": getaddrinfo, "freeaddrinfo": freeaddrinfo,
+                        "getifaddrs": getifaddrs, "freeifaddrs": freeifaddrs,
+                    })
+                    self.assertEqual(actual, (b"127.0.0.1\n::1\n::1\n10.0.0.1\ntrue\ntrue\n", 0))
+                    self.assertEqual(releases, [base, base, base, base + 256])
+
+
 class DarwinProviderCompilationTests(unittest.TestCase):
     """Compile complete provider function bodies, not just parsed declarations."""
     def test_every_darwin_provider_compiles_with_managed_arm64_backend(self):
@@ -457,7 +578,7 @@ class DarwinProviderCompilationTests(unittest.TestCase):
                         image = output.read_bytes()
                         self.assertEqual(struct.unpack_from("<II", image), (0xFEEDFACF, 0x0100000C))
                         for forbidden in (b"libc.so.6", b"libm.so", b"libcrypto.so", b"libssl.so", b"kernel32.dll", b"libminilang_"):
-                            self.assertNotIn(forbidden, image)
+                            self.assertFalse(forbidden in image, f"{module} imports {forbidden!r} on macOS")
         parser.set_compile_target("windows-x64")
 
 

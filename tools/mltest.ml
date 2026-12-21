@@ -17,6 +17,7 @@ limitations under the License.
 //! Discovers MiniLang test declaration tags and generates an ordinary,
 //! explicitly registered std.test entrypoint without compiler extensions.
 
+import std.ds.list as lists
 import std.fs as fs
 import std.path as path
 import std.process as process
@@ -438,7 +439,7 @@ function _scanModernFile(root, file_name)
   source = _relative(root, file_name)
   tokens = _modernTokens(text)
   if typeof(tokens) == "error" then return error(1, source + ": " + tokens.message) end if
-  suite = DiscoveredSuite("", source, _absolute(file_name), [], "", "", "", "")
+  suite = DiscoveredSuite("", source, _absolute(file_name), lists.List.new(), "", "", "", "")
   package_name = ""
   namespace_parts = []
   type_parts = []
@@ -529,9 +530,7 @@ function _scanModernFile(root, file_name)
       header = header + [token]
     end for
   end if
-  if len(suite.tests) == 0 and suite.before_all == "" and suite.after_all == "" and suite.before_each == "" and suite.after_each == "" then return end if
-  if suite.name == "" then suite.name = source end if
-  return suite
+  return _finishSuite(suite, source)
 end function
 
 // Classic and Modern declarations share the same lifecycle validation.
@@ -557,7 +556,7 @@ function _registerDeclaration(suite, source, package_name, namespace_parts, stru
         timeout = _parseInteger(timeout_text)
         if timeout is void or timeout <= 0 then return error(1, source + ":" + line_number + ": @timeout expects positive milliseconds") end if
       end if
-      suite.tests = suite.tests + [DiscoveredTest(display_name, target, source, line_number, _hasTag(tags, "skip"), _tagValue(tags, "skip"), timeout, _tagValues(tags, "category"), _tagValues(tags, "covers"))]
+      suite.tests.add(DiscoveredTest(display_name, target, source, line_number, _hasTag(tags, "skip"), _tagValue(tags, "skip"), timeout, _tagValues(tags, "category"), _tagValues(tags, "covers")))
     else
       assigned = _assignHook(suite, role, target)
       if typeof(assigned) == "error" then return assigned end if
@@ -566,12 +565,19 @@ function _registerDeclaration(suite, source, package_name, namespace_parts, stru
   return true
 end function
 
+function _finishSuite(suite, source)
+  if suite.tests.isEmpty() and suite.before_all == "" and suite.after_all == "" and suite.before_each == "" and suite.after_each == "" then return end if
+  if suite.name == "" then suite.name = source end if
+  suite.tests = suite.tests.toArray()
+  return suite
+end function
+
 function _scanFile(root, file_name)
   if strings.toLowerAscii(path.extension(file_name)) == ".ml2" then return _scanModernFile(root, file_name) end if
   lines = fs.readAllLines(file_name)
   if typeof(lines) == "error" then return lines end if
   source = _relative(root, file_name)
-  suite = DiscoveredSuite("", source, _absolute(file_name), [], "", "", "", "")
+  suite = DiscoveredSuite("", source, _absolute(file_name), lists.List.new(), "", "", "", "")
   package_name = ""
   namespace_parts = []
   struct_name = ""
@@ -661,9 +667,7 @@ function _scanFile(root, file_name)
     end for
   end if
 
-  if len(suite.tests) == 0 and suite.before_all == "" and suite.after_all == "" and suite.before_each == "" and suite.after_each == "" then return end if
-  if suite.name == "" then suite.name = source end if
-  return suite
+  return _finishSuite(suite, source)
 end function
 
 function discover(root)
@@ -671,15 +675,15 @@ function discover(root)
   if not fs.isDir(absolute_root) then return error(1, "test root is not a directory: " + root) end if
   files = _collectSources(absolute_root)
   if typeof(files) == "error" then return files end if
-  suites = []
+  suites = lists.List.new()
   if len(files) > 0 then
     for i = 0 to len(files) - 1
       suite = _scanFile(absolute_root, files[i])
       if typeof(suite) == "error" then return suite end if
-      if typeof(suite) == "struct" then suites = suites + [suite] end if
+      if typeof(suite) == "struct" then suites.add(suite) end if
     end for
   end if
-  return suites
+  return suites.toArray()
 end function
 
 function _literal(value)
@@ -724,7 +728,7 @@ function generate(suites)
     end for
   end if
   writer.appendString("\nfunction main(args)\n")
-  writer.appendString("  suites = []\n")
+  writer.appendString("  suites = array(" + len(suites) + ")\n")
   if len(suites) > 0 then
     for si = 0 to len(suites) - 1
       suite = suites[si]
@@ -736,6 +740,8 @@ function generate(suites)
       if suite.before_each != "" then writer.appendString("  " + variable + ".setBeforeEach(" + alias + "." + suite.before_each + ")\n") end if
       if suite.after_each != "" then writer.appendString("  " + variable + ".setAfterEach(" + alias + "." + suite.after_each + ")\n") end if
       if len(suite.tests) > 0 then
+        cases_variable = "mltest_cases_" + si
+        writer.appendString("  " + cases_variable + " = array(" + len(suite.tests) + ")\n")
         for ti = 0 to len(suite.tests) - 1
           item = suite.tests[ti]
           case_variable = "mltest_case_" + si + "_" + ti
@@ -747,10 +753,11 @@ function generate(suites)
           if item.timeout_ms > 0 then writer.appendString("  " + case_variable + ".timeout_ms = " + item.timeout_ms + "\n") end if
           if len(item.categories) > 0 then writer.appendString("  " + case_variable + ".categories = " + _stringArray(item.categories) + "\n") end if
           if len(item.covers) > 0 then writer.appendString("  " + case_variable + ".covers = " + _stringArray(item.covers) + "\n") end if
-          writer.appendString("  " + variable + ".addCase(" + case_variable + ")\n")
+          writer.appendString("  " + cases_variable + "[" + ti + "] = " + case_variable + "\n")
         end for
+        writer.appendString("  " + variable + ".cases = " + cases_variable + "\n")
       end if
-      writer.appendString("  suites = suites + [" + variable + "]\n")
+      writer.appendString("  suites[" + si + "] = " + variable + "\n")
     end for
   end if
   writer.appendString("  return test.run(suites, args)\n")

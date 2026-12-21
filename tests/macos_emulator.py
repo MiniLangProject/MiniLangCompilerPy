@@ -635,13 +635,21 @@ def run_macho(image: bytes, *, slide: int | None = None,
             return len(cstring(x0)), floating
         if name == "snprintf":
             fmt = cstring(x2)
-            if fmt not in (b"%.15g", b"%.17g", b"%g"):
+            if fmt not in (b"%.15g", b"%.17g", b"%g", b"%.*e"):
                 raise EmulationFailure(f"unsupported snprintf test format: {fmt!r}")
             # Apple C variadic arguments start on the stack, even while the
             # fixed argument register banks still have unused registers.
-            value = struct.unpack("<d", machine.mem_read(machine.reg_read(r.UC_ARM64_REG_SP), 8))[0]
-            precision = 17 if fmt == b"%.17g" else 15 if fmt == b"%.15g" else 6
-            rendered = format(value, f".{precision}g").encode("ascii")
+            stack = machine.reg_read(r.UC_ARM64_REG_SP)
+            if fmt == b"%.*e":
+                precision = struct.unpack("<i", machine.mem_read(stack, 4))[0]
+                value = struct.unpack("<d", machine.mem_read(stack + 8, 8))[0]
+            else:
+                precision = 17 if fmt == b"%.17g" else 15 if fmt == b"%.15g" else 6
+                value = struct.unpack("<d", machine.mem_read(stack, 8))[0]
+            if precision > 32:
+                raise EmulationFailure("snprintf test precision exceeds 32 digits")
+            specifier = "e" if fmt == b"%.*e" else "g"
+            rendered = format(value, f".{precision}{specifier}").encode("ascii")
             if x1:
                 machine.mem_write(x0, rendered[:max(0, x1 - 1)] + b"\0")
             return len(rendered), floating

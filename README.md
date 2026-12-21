@@ -17,7 +17,90 @@ and explicit platform limits, including TLS 1.2 for the existing-socket provider
 **A native Mac run has not yet been verified.**
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.21.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.39.md) and [changelog](CHANGELOG.md).
+
+The built-in packer supports Linux x64 shared objects: `--emit library --target
+linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
+before the first call, and `--unpack-exe` restores the original bytes. See the
+[release notes](RELEASE_NOTES_1.3.38.md).
+
+Version 1.3.36 repairs `--emit library` chains: a library that exports functions
+using the `std.bytes` float accessors can be imported by another library or
+program again, because binary struct fields keep their fixed-width types when
+library metadata is decoded. See the
+[release notes](RELEASE_NOTES_1.3.36.md).
+
+Version 1.3.35 fixes three regressions: Linux x64 doubles now print exactly
+like the Windows CRT (`1.e+015`, `100.`, `-0.`), `--emit library` builds can
+import `std.bytes` again after the Windows `RtlMoveMemory` bindings were aligned
+with the compiler helper, and the self-hosted compiler compiles `async`/`await`
+again. It also adds vector and matrix arithmetic in `std.math.vector` and
+`std.math.matrix`. See the [release notes](RELEASE_NOTES_1.3.35.md) and
+[linear algebra](docs/LINEAR_ALGEBRA.md).
+
+Version 1.3.34 adds `std.json` with correctly rounded number parsing and
+shortest round-trip output, 64-bit word and IEEE-754 access plus native memory
+copying in `std.bytes`/`std.memory`, child-process capture in `std.process`,
+IPv6 and readiness polling in `std.net`, and AES-CTR, ChaCha20-Poly1305 and
+Ed25519/RSA signing in `std.crypto`. See the
+[release notes](RELEASE_NOTES_1.3.34.md) and
+[platform services](docs/PLATFORM_SERVICES.md).
+
+Version 1.3.33 makes `import ... as <alias>` file-local, adds SHA-512,
+ECDSA P-256 signing, RSA and Ed25519 verification to `std.crypto`, and repairs
+the `std.memory` copy ABI. See the [release notes](RELEASE_NOTES_1.3.33.md).
+
+Version 1.3.31 adds elliptic-curve arithmetic over finite fields in
+`std.math.ec`, with customizable curves and 81 named parameter sets.
+See the [elliptic-curve guide](docs/ELLIPTIC_CURVES.md) and
+[release notes](RELEASE_NOTES_1.3.31.md).
+
+Version 1.3.30 adds arbitrary-precision integers in `std.math.bigint`
+and improves resource enumeration, hash tables, sorting, substring
+search and the test and concurrency libraries. See the
+[release notes](RELEASE_NOTES_1.3.30.md).
+
+Version 1.3.29 adds optional Windows executable version metadata to project
+manifests and aligns DWARF output across both compilers. See the
+[release notes](RELEASE_NOTES_1.3.29.md).
+
+Version 1.3.28 fixes Windows x64 executable rebasing and adds built-in
+packing for MiniLang DLLs and programs with resources. Rebuild affected
+Windows executables. See the [release notes](RELEASE_NOTES_1.3.28.md).
+
+Version 1.3.27 adds embedded project resources to unpacked Windows and Linux
+executables and libraries. See the [release notes](RELEASE_NOTES_1.3.27.md).
+
+Version 1.3.26 adds direct interface dispatch on dynamically loaded plugin
+classes, deferred plugin attachment, and auto-properties, events and
+function attributes in Classic and Modern. See the [release notes](RELEASE_NOTES_1.3.26.md).
+
+Version 1.3.25 preserves native-library package identities while collecting
+external function signatures and struct layouts. It aligns struct ABI parameter
+qualification and ASM scratch metadata with the self-hosted compiler, keeping
+equal FFI names in separate packages independent and complete native content
+identities comparable. The packages also include the 1.3.23 and 1.3.24 source
+corrections described below. See the [1.3.25 release notes](RELEASE_NOTES_1.3.25.md)
+and [release verification matrix](docs/reports/release-1.3.25-version-matrix.json).
+
+Version 1.3.24 corrects the Windows copy declaration used by generated library
+support. The companion self-hosted compiler also preserves field and parameter
+name arrays when producing native module metadata. See the
+[1.3.24 release notes](RELEASE_NOTES_1.3.24.md) for the historical targeted
+verification. The later 1.3.25 ASM correction addresses the specific mixed-compiler
+`std.time` content-identity difference recorded in that investigation.
+
+Version 1.3.23 fixes user-defined methods whose names overlap native Thread
+methods, including calls across compiled MiniLang libraries. Dynamic calls
+select Thread behavior by receiver identity and preserve ordinary struct
+dispatch. See the [1.3.23 release notes](RELEASE_NOTES_1.3.23.md).
+
+Version 1.3.22 adds full MiniLang DLL/SO output and ordinary imports of compiled
+libraries on Windows and Linux. Imported code shares the application's managed
+values and runtime, while compatible libraries remain separately replaceable.
+The existing external-library ABI remains supported. See the
+[native library guide](docs/NATIVE_LIBRARIES.md) and
+[1.3.22 release notes](RELEASE_NOTES_1.3.22.md).
 
 Version 1.3.21 adds MiniLang Modern (`.ml2`) alongside Classic (`.ml`):
 C/Java-style braces, type-first declarations, symbolic operators and both
@@ -118,6 +201,8 @@ Use `--emit library` with a separate MiniLang source file and an output name suc
 The default mode is `--emit program`.
 
 ```minilang
+package miniadd
+
 function add(left as i64, right as i64) returns i64
   return left + right
 end function
@@ -127,19 +212,31 @@ end function
 python3 mlc_win64.py add.ml libminiadd.so --target linux-x64 --emit library
 ```
 
-In a separately compiled MiniLang program, declare the function using
+On Windows and Linux, another MiniLang program can use `import miniadd` and
+call `miniadd.add(...)` directly. Put the DLL/SO in an import directory and pass
+that directory with `-I` when needed. The compiler reads declarations from the
+library and deploys its native dependencies beside the executable. Imported
+values share the application's managed runtime; a compatible DLL/SO can be
+replaced between process runs without rebuilding that executable.
+
+The explicit external ABI remains available. Declare the function using
 `extern function add(left as i64, right as i64) from "$ORIGIN/libminiadd.so" returns i64`.
 On Windows, use `"miniadd.dll"` and put the DLL next to the program. On MinUX,
 use the basename `"libminiadd.so"` and install the library under `/lib` or `/usr/lib`.
 
-This initial mode exports each top-level function by its declared name. Each
-export takes up to six required `i64` parameters, returns `i64`, and contains a
-single return expression using parameters, integer literals, addition,
-subtraction, multiplication or unary minus. Arithmetic runs on 64-bit values.
-The code uses a fixed number of volatile registers, so deeply right-nested
-expressions can exceed this mode's register limit. The library has no runtime
-dependency. Source imports, globals, function calls, program packing and the
-object pipeline are outside this mode.
+Windows and Linux libraries now use the normal MiniLang backend and runtime:
+function bodies can contain branches, loops, recursion, imports, standard-library
+calls, strings, arrays, objects and closures. Native scalar annotations produce
+C ABI parameters/results; managed values use owned, GC-rooted handles. Each
+library also receives a generated C header (`output.dll.h` or `output.so.h`).
+`--target win-lib` and `--target linux-lib` are convenient library-output aliases.
+
+See [Native libraries](docs/NATIVE_LIBRARIES.md) for the value/ownership API,
+generic calls with defaults and variadics, foreign-thread calls, errors and
+host examples. Managed integers retain their signed61 range even with an
+`int64_t` C carrier. Use compiler version 1.3.22 or later for this expanded
+mode; the original 1.3.20/1.3.21 packages contain the earlier restricted emitter.
+MinUX still uses that runtime-free, single-expression `i64` mode.
 
 ## Language and runtime
 
@@ -225,7 +322,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.21 verification report](docs/reports/release-1.3.21-version-matrix.json).
+[1.3.25 verification report](docs/reports/release-1.3.25-version-matrix.json).
 
 ## Documentation and development
 
@@ -263,6 +360,19 @@ Both compiler implementations and their documentation were developed with the
 assistance of generative AI. Licensed under [Apache 2.0](LICENSE); see
 [third-party notices](THIRD_PARTY_NOTICES.md) for bundled or generated-code
 components that require attribution.
+
+### IPv4 UDP and X.509
+
+`std.net` provides IPv4 name resolution and interface enumeration on Windows and
+Linux. Its UDP APIs let you bind to a specific IPv4 address, query the assigned
+port, configure the socket, and receive into an existing buffer. Set nonblocking
+mode before calling `UdpSocket.tryReceiveFromInto` to poll for datagrams.
+
+On Windows x64, `std.crypto.x509` provides DER certificate inspection, offline
+chain validation against a caller-supplied root, ephemeral PKCS#12 RSA identities,
+and RSASSA-PKCS1-v1_5 signing and verification with SHA-256. Call `close()` on
+owned identities and trust anchors. Offline validation checks chain trust and
+validity dates. Applications handle revocation and intended usage separately.
 
 ## MinUX target (source builds)
 

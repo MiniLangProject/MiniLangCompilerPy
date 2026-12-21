@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.12"
+    expected = "MiniLang Compiler 1.3.39"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -614,7 +614,7 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
          ["[OK] Linux extern resolution errors are managed"], []),
         (tests_root / "linux_ffi_concurrent_resolution.ml",
          ["[OK] concurrent Linux extern resolution"], []),
-        (tests_root / "linux_float_format.ml", ["[OK] Linux float rounding carry"], []),
+        (tests_root / "linux_float_format.ml", ["[OK] Linux float formatting matches Windows"], []),
         (tests_root / "mixed_concat_overloads.ml", ["[OK] mixed concat with operator overloads"], []),
         (tests_root / "runtime_codegen.ml", ["RUNTIME CODEGEN [OK]"], []),
         (tests_root / "decode_slice_fusion.ml", ["[OK] decode/slice fusion"], []),
@@ -636,11 +636,13 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
         (tests_root / "memory_purge.ml", ["MEMORY PURGE [OK]"], [],
          ["--heap-shrink", "--heap-shrink-min", "1m"]),
         (tests_root / "stdlib_unit_tests.ml", ["=== DONE ==="], []),
+        (tests_root / "hashmap_occupied_load.ml", ["[OK] hashmap occupied load under churn"], []),
         (tests_root / "threading_stdlib.ml", ["[OK] thread-safe stdlib collections"], []),
         (tests_root / "crypto_cng.ml", ["[OK] platform crypto"], []),
         (tests_root / "random_auto_seeded.ml", ["[OK] auto-seeded random"], []),
         (tests_root / "compression_codecs.ml", ["[OK] compression codecs"], []),
         (tests_root / "ecdsa_p256.ml", ["[OK] ECDSA-P256"], []),
+        (tests_root / "crypto_modern.ml", ["crypto_modern: all checks passed"], []),
         (tests_root / "shared_value.ml", ["[OK] portable native shared-value snapshots"], []),
         (tests_root / "platform_services.ml", ["=== PLATFORM SERVICES DONE ==="], []),
         (tests_root / "stdlib_oop_services.ml", ["STD OOP SERVICES [OK]"], []),
@@ -720,6 +722,67 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
     return TestResult(name=name, status="PASS", stdout="".join(outputs))
 
 
+def test_linux_shared_packing(*, name: str, mlc_runner: Path, tests_root: Path) -> TestResult:
+    """A packed Linux shared object must restore exactly and stay loadable."""
+    if os.name == "nt" and shutil.which("wsl.exe") is None:
+        return TestResult(name=name, status="SKIP", details="WSL is not installed")
+    library = "native_packing_shared"
+    marker = "native shared total 55 / native shared pack [OK]"
+    outputs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mltests_shared_") as td:
+        root = Path(td)
+        plain_dir, packed_dir, restored_dir = (root / name for name in ("plain", "packed", "restored"))
+        for directory in (plain_dir, packed_dir, restored_dir):
+            directory.mkdir()
+        plain, packed = plain_dir / f"{library}.so", packed_dir / f"{library}.so"
+        restored = restored_dir / f"{library}.so"
+        source = tests_root / f"{library}.ml"
+        for out, extra in ((plain, []), (packed, ["--pack"])):
+            compiled = compile_native(
+                mlc_runner, source, out,
+                extra_args=["--emit", "library", "--target", "linux-x64", *extra],
+                timeout_s=180)
+            if compiled.returncode != 0:
+                return TestResult(name=name, status="FAIL", details=f"Linux library emit failed for {out.name}",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+            outputs.append(compiled.stdout)
+        if packed.stat().st_size >= plain.stat().st_size:
+            return TestResult(name=name, status="FAIL", details="packed shared object did not shrink")
+        unpacked = run_cmd([sys.executable, str(mlc_runner), "--unpack-exe", str(packed), str(restored)],
+                           cwd=mlc_runner.parent, timeout_s=180)
+        if unpacked.returncode != 0 or restored.read_bytes() != plain.read_bytes():
+            return TestResult(name=name, status="FAIL", details="packed shared object did not restore exactly",
+                              stdout=unpacked.stdout, stderr=unpacked.stderr)
+        consumer = root / "consumer" / "consumer.elf"
+        consumer.parent.mkdir()
+        consumer_source = consumer.parent / f"{library}_consumer.ml"
+        consumer_source.write_bytes((tests_root / f"{library}_consumer.ml").read_bytes())
+        compiled = compile_native(
+            mlc_runner, consumer_source, consumer,
+            extra_args=["--target", "linux-x64", "-I", str(packed_dir)], timeout_s=180)
+        if compiled.returncode != 0:
+            return TestResult(name=name, status="FAIL", details="consumer compile failed",
+                              stdout=compiled.stdout, stderr=compiled.stderr)
+        if os.name == "nt":
+            def linux_path(path: Path) -> str:
+                converted = run_cmd(["wsl.exe", "wslpath", "-a", "-u", str(path).replace("\\", "/")],
+                                    timeout_s=30)
+                return normalize_out(converted.stdout).strip()
+
+            image = linux_path(consumer)
+            library_path = linux_path(packed_dir)
+            run_cmd(["wsl.exe", "chmod", "+x", image], timeout_s=30)
+            executed = run_cmd(["wsl.exe", "env", f"LD_LIBRARY_PATH={library_path}", image], timeout_s=130)
+        else:
+            consumer.chmod(0o755)
+            executed = run_cmd(["env", f"LD_LIBRARY_PATH={packed_dir}", str(consumer)], timeout_s=120)
+        outputs.append(executed.stdout)
+        if executed.returncode != 0 or marker not in normalize_out(executed.stdout):
+            return TestResult(name=name, status="FAIL", details="packed shared object did not load",
+                              stdout=executed.stdout, stderr=executed.stderr)
+    return TestResult(name=name, status="PASS", stdout="".join(outputs))
+
+
 def test_linux_dynamic_import_module(*, name: str, tests_root: Path) -> TestResult:
     """Run library-identity loader regressions as part of the unified suite."""
     # Discover from our directory: a site-packages package named `tests` can
@@ -731,6 +794,87 @@ def test_linux_dynamic_import_module(*, name: str, tests_root: Path) -> TestResu
         return TestResult(name=name, status="FAIL", details="Linux loader unit module failed",
                           stdout=result.stdout, stderr=result.stderr)
     return TestResult(name=name, status="PASS", stdout=result.stdout, stderr=result.stderr)
+
+
+def test_std_library_emit(*, name: str, mlc_runner: Path, tests_root: Path) -> TestResult:
+    """Library consumers importing std must keep one native copy ABI per symbol.
+
+    Regression for the 1.3.34 std: ``std.bytes._copyWords`` bound
+    ``RtlMoveMemory`` with ``returns ptr`` while the compiler support helper
+    binds the same symbol with ``returns void``, so every ``--emit library``
+    build importing ``std.bytes`` failed with an ABI conflict.
+    """
+    fixture = tests_root / "std_library_abi.ml2"
+    outputs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="mltests_stdlib_") as td:
+        root = Path(td)
+        for suffix, target in (("dll", "windows-x64"), ("so", "linux-x64")):
+            out = root / f"std_library_abi.{suffix}"
+            compiled = compile_native(mlc_runner, fixture, out, timeout_s=240,
+                                      extra_args=["--emit", "library", "--target", target])
+            outputs.extend((compiled.stdout, compiled.stderr))
+            if compiled.returncode != 0:
+                return TestResult(name=name, status="FAIL",
+                                  details=f"{target} library emit failed (exit {compiled.returncode})",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+            if not out.is_file() or out.stat().st_size == 0:
+                return TestResult(name=name, status="FAIL",
+                                  details=f"{target} library emit produced no artifact",
+                                  stdout=compiled.stdout, stderr=compiled.stderr)
+    return TestResult(name=name, status="PASS", stdout="".join(outputs))
+
+
+def test_library_import_binary_struct(*, name: str, mlc_runner: Path) -> TestResult:
+    """Library metadata must keep the fixed-width fields of binary structs.
+
+    Regression for 1.3.35: decoding library metadata mapped every
+    ``field_types`` entry through ``_managed_type``, so the imported
+    ``f32``/``f64`` carrier fields of ``std.bytes`` became
+    ``__ml_native_number`` and binary layout validation rejected the module that
+    imported the library. The self-hosted compiler never mapped struct fields.
+    """
+    with tempfile.TemporaryDirectory(prefix="mltests_libstruct_") as td:
+        root = Path(td)
+        producer_dir = root / "producer"
+        consumer_dir = root / "consumer"
+        out_dir = root / "out"
+        for directory in (producer_dir, consumer_dir, out_dir):
+            directory.mkdir()
+        producer = producer_dir / "f32lib.ml"
+        producer.write_text(
+            'package f32lib\n'
+            'import std.bytes as bin\n\n'
+            'function readIt(buffer, offset)\n'
+            '  return bin.readF32LE(buffer, offset)\n'
+            'end function\n',
+            encoding="utf-8")
+        consumer = consumer_dir / "usesf32lib.ml"
+        consumer.write_text(
+            'package demo.usesf32lib\n'
+            'import f32lib\n\n'
+            'function answer()\n'
+            '  return 1\n'
+            'end function\n',
+            encoding="utf-8")
+        library = out_dir / "f32lib.dll"
+        first = compile_native(mlc_runner, producer, library, timeout_s=240,
+                               extra_args=["--emit", "library", "--target", "windows-x64"])
+        if first.returncode != 0 or not library.is_file():
+            return TestResult(name=name, status="FAIL", details="producer library emit failed",
+                              stdout=first.stdout, stderr=first.stderr)
+        consumer_library = out_dir / "usesf32lib.dll"
+        second = compile_native(mlc_runner, consumer, consumer_library, timeout_s=240,
+                                extra_args=["-I", str(out_dir), "--emit", "library",
+                                            "--target", "windows-x64"])
+        if second.returncode != 0:
+            return TestResult(name=name, status="FAIL",
+                              details="consumer library import failed",
+                              stdout=second.stdout, stderr=second.stderr)
+        if not consumer_library.is_file() or consumer_library.stat().st_size == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="consumer library emit produced no artifact",
+                              stdout=second.stdout, stderr=second.stderr)
+    return TestResult(name=name, status="PASS", stdout=first.stdout + second.stdout)
 
 
 def test_compaction_unit_modules(*, name: str, tests_root: Path) -> TestResult:
@@ -1452,6 +1596,152 @@ def test_import_as_alias(*, name: str, mlc_runner: Path) -> TestResult:
                               stderr=rr.stderr, )
 
         return TestResult(name=name, status="PASS", stdout=rr.stdout, stderr=rr.stderr)
+
+
+def test_import_alias_scopes_are_file_local(*, name: str, mlc_runner: Path) -> TestResult:
+    """`import ... as X` is file-local: equal aliases in different files must not collide."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libb").mkdir(parents=True, exist_ok=True)
+        (td_path / "libmid").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libb" / "pkg_b.ml").write_text(
+            "\n".join(["package libb.pkg_b", "", "function b1(x)", "  return x + 2", "end function", ]) + "\n",
+            encoding="utf-8", )
+        # `memory` in this file means libb.pkg_b. The entry file below reuses
+        # the same alias name for liba.pkg_a. Without file-local alias scopes
+        # this was a hard "alias refers to multiple packages" collision.
+        (td_path / "libmid" / "mid.ml").write_text(
+            "\n".join(["package libmid.mid", "", "import libb.pkg_b as memory", "", "function call(x)",
+                       "  return memory.b1(x)", "end function", ]) + "\n", encoding="utf-8", )
+
+        main_ml = td_path / "main_alias_scopes.ml"
+        main_ml.write_text("\n".join([
+            "import liba.pkg_a as memory",
+            "import libmid.mid as mid",
+            "import std.assert as t",
+            "",
+            "function assertEq(actual, expected, label)",
+            "  return t.assertEq(actual, expected, label)",
+            "end function",
+            "",
+            'print "=== ALIAS SCOPES ==="',
+            'assertEq(memory.a1(41), 42, "entry alias memory -> liba.pkg_a")',
+            'assertEq(mid.call(40), 42, "mid alias memory -> libb.pkg_b")',
+            'print "=== DONE ==="',
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_scopes.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode != 0:
+            return TestResult(name=name, status="FAIL", details=f"compile failed (exit {cr.returncode})",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        rr = run_exe(exe, timeout_s=180)
+        if rr.returncode == 999:
+            return TestResult(name=name, status="SKIP", details=rr.stderr, stdout=cr.stdout, stderr=rr.stderr)
+        if rr.returncode != 0:
+            return TestResult(name=name, status="FAIL", details=f"runtime failed (exit {rr.returncode})",
+                              stdout=rr.stdout, stderr=rr.stderr, )
+
+        out = normalize_out(rr.stdout)
+        if "[FAIL]" in out:
+            return TestResult(name=name, status="FAIL", details="program printed at least one [FAIL]", stdout=rr.stdout,
+                              stderr=rr.stderr, )
+        if "=== ALIAS SCOPES ===" not in out or "=== DONE ===" not in out or "[OK]" not in out:
+            return TestResult(name=name, status="FAIL", details="missing expected output markers", stdout=rr.stdout,
+                              stderr=rr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=rr.stdout, stderr=rr.stderr)
+
+
+def test_import_alias_not_visible_to_importers(*, name: str, mlc_runner: Path) -> TestResult:
+    """An alias declared in an imported file must not leak into the importing file."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libmid").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libmid" / "mid.ml").write_text(
+            "\n".join(["package libmid.mid", "", "import liba.pkg_a as helper", "", "function call(x)",
+                       "  return helper.a1(x)", "end function", ]) + "\n", encoding="utf-8", )
+
+        # `helper` is only declared inside libmid/mid.ml, so the entry file must
+        # not resolve it (previously the alias leaked into every file).
+        main_ml = td_path / "main_alias_leak.ml"
+        main_ml.write_text("\n".join([
+            "import libmid.mid as mid",
+            "",
+            "function main(args)",
+            '  print "leak=" + helper.a1(1)',
+            "  return 0",
+            "end function",
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_leak.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="expected compile to fail: alias helper must not be visible in the entry file",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        out = normalize_out((cr.stdout or "") + "\n" + (cr.stderr or ""))
+        if "Undefined variable" not in out or "helper" not in out:
+            return TestResult(name=name, status="FAIL",
+                              details="compile failed, but not with an undefined-alias diagnostic",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=cr.stdout, stderr=cr.stderr)
+
+
+def test_import_alias_duplicate_same_file_rejected(*, name: str, mlc_runner: Path) -> TestResult:
+    """The same alias for two packages inside one file remains an error."""
+    with tempfile.TemporaryDirectory(prefix="mltests_") as td:
+        td_path = Path(td)
+
+        (td_path / "liba").mkdir(parents=True, exist_ok=True)
+        (td_path / "libb").mkdir(parents=True, exist_ok=True)
+
+        (td_path / "liba" / "pkg_a.ml").write_text(
+            "\n".join(["package liba.pkg_a", "", "function a1(x)", "  return x + 1", "end function", ]) + "\n",
+            encoding="utf-8", )
+        (td_path / "libb" / "pkg_b.ml").write_text(
+            "\n".join(["package libb.pkg_b", "", "function b1(x)", "  return x + 2", "end function", ]) + "\n",
+            encoding="utf-8", )
+
+        main_ml = td_path / "main_alias_dup.ml"
+        main_ml.write_text("\n".join([
+            "import liba.pkg_a as dup",
+            "import libb.pkg_b as dup",
+            "",
+            "function main(args)",
+            "  return dup.a1(1)",
+            "end function",
+        ]) + "\n", encoding="utf-8")
+
+        exe = td_path / "main_alias_dup.exe"
+        cr = compile_native(mlc_runner, main_ml, exe, timeout_s=180)
+        if cr.returncode == 0:
+            return TestResult(name=name, status="FAIL",
+                              details="expected compile to fail due to duplicate alias in one file",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        out = normalize_out((cr.stdout or "") + "\n" + (cr.stderr or ""))
+        if "refers to multiple packages" not in out or "dup" not in out:
+            return TestResult(name=name, status="FAIL",
+                              details="compile failed, but not with a duplicate-alias diagnostic",
+                              stdout=cr.stdout, stderr=cr.stderr, )
+
+        return TestResult(name=name, status="PASS", stdout=cr.stdout, stderr=cr.stderr)
 
 
 def test_import_module_package_mismatch(*, name: str, mlc_runner: Path) -> TestResult:
@@ -4103,6 +4393,7 @@ def main() -> int:
     language_class_named_super_ml = find_file_by_name(tests_root, "language_class_named_super.ml")
     aes_ml = (find_file_by_name(tests_root, "aes128_ecb_nist_kat.ml") or find_ml_containing(tests_root, "AES-128"))
     std_test_ml = find_file_by_name(tests_root, "stdlib_unit_tests.ml")
+    hashmap_occupied_load_ml = find_file_by_name(tests_root, "hashmap_occupied_load.ml")
     checksum_runtime_ml = find_file_by_name(tests_root, "checksum_runtime.ml")
     isa_runtime_ml = find_file_by_name(tests_root, "isa_runtime.ml")
     native_semantics_regression_ml = find_file_by_name(tests_root, "native_semantics_regression.ml")
@@ -4119,6 +4410,13 @@ def main() -> int:
     random_auto_seeded_ml = find_file_by_name(tests_root, "random_auto_seeded.ml")
     compression_codecs_ml = find_file_by_name(tests_root, "compression_codecs.ml")
     ecdsa_p256_ml = find_file_by_name(tests_root, "ecdsa_p256.ml")
+    crypto_modern_ml = find_file_by_name(tests_root, "crypto_modern.ml")
+    bytes_64bit_ml = find_file_by_name(tests_root, "bytes_64bit.ml")
+    process_spawn_ml = find_file_by_name(tests_root, "process_spawn.ml")
+    net_ipv6_ml = find_file_by_name(tests_root, "net_ipv6.ml")
+    json_runtime_ml = find_file_by_name(tests_root, "json_runtime.ml")
+    crypto_stream_ml = find_file_by_name(tests_root, "crypto_stream.ml")
+    crypto_keys_ml = find_file_by_name(tests_root, "crypto_keys.ml")
     platform_services_ml = find_file_by_name(tests_root, "platform_services.ml")
     object_entry_inline_ml = find_file_by_name(tests_root, "object_entry_inline.ml")
     inline_asm_ml = find_file_by_name(tests_root, "inline_asm.ml")
@@ -4162,7 +4460,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.12", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.39", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4175,6 +4473,12 @@ def main() -> int:
         name="linux-x64 ELF, argv, shared heap and native threads", mlc_runner=mlc_runner, tests_root=tests_root))
     tests.append(lambda: test_linux_dynamic_import_module(
         name="linux-x64 exact dynamic-library identity", tests_root=tests_root))
+    tests.append(lambda: test_std_library_emit(
+        name="std library consumer keeps a unique native copy ABI",
+        mlc_runner=mlc_runner, tests_root=tests_root))
+    tests.append(lambda: test_library_import_binary_struct(
+        name="library imports keep binary struct field layouts",
+        mlc_runner=mlc_runner))
     if linux_windows_ffi_error_ml is not None:
         tests.append(lambda: test_compile_expected_fail(
             name="linux-x64 rejects unguarded Windows DLL imports",
@@ -4456,9 +4760,16 @@ def main() -> int:
         tests.append(lambda: TestResult(name="stdlib_unit_tests.ml (stdlib unit)", status="SKIP",
                                         details="stdlib_unit_tests.ml not found"))
 
+    # These fixtures print the result and assert its exact value via exit status.
+    for test_name, filename in [
+        ("struct namespace: imported constructor arity", "arity_collision.ml"),
+        ("struct namespace: same-arity field order", "field_order.ml"),
+    ]:
+        tests.append(lambda n=test_name, p=filename: test_program_no_fail(
+            name=n, mlc_runner=mlc_runner, ml_path=tests_root / "struct_namespace_identity" / p,
+            must_contain=["22"], require_ok_marker=False))
+
     for test_name, test_path, marker in [
-        ("struct namespace: imported constructor arity", tests_root / "struct_namespace_identity/arity_collision.ml", "22"),
-        ("struct namespace: same-arity field order", tests_root / "struct_namespace_identity/field_order.ml", "22"),
         ("struct namespace: declared type context", tests_root / "struct_namespace_identity/typed_returns.ml", "[OK] struct namespace declared type context"),
         ("struct namespace: lexical identity and constructor values", tests_root / "struct_namespace_identity/lexical_bindings.ml", "[OK] struct namespace lexical identity"),
         ("struct namespace: entry fallback compatibility", tests_root / "struct_namespace_identity/global_fallback.ml", "[OK] struct namespace entry fallback"),
@@ -4488,10 +4799,26 @@ def main() -> int:
         ("binary_references.ml (managed fields and relocations)",
          binary_references_ml, "[OK] binary references"),
         ("simd_search.ml (scalar/SSE2/AVX2 differential)", simd_search_ml, "[OK] SIMD search"),
+        ("hashmap_occupied_load.ml (occupied load under churn)", hashmap_occupied_load_ml,
+         "[OK] hashmap occupied load under churn"),
         ("crypto_cng.ml (platform crypto vectors and authentication)", crypto_cng_ml, "[OK] platform crypto"),
         ("random_auto_seeded.ml (secure seeding, errors and independent state)", random_auto_seeded_ml, "[OK] auto-seeded random"),
         ("compression_codecs.ml (portable codecs and hostile input)", compression_codecs_ml, "[OK] compression codecs"),
         ("ecdsa_p256.ml (cross-platform signature verification)", ecdsa_p256_ml, "[OK] ECDSA-P256"),
+        ("crypto_modern.ml (SHA-512, ECDSA signing, RSA and Ed25519 vectors)",
+         crypto_modern_ml, "crypto_modern: all checks passed"),
+        ("bytes_64bit.ml (64-bit words, IEEE-754 floats and native memory wrappers)",
+         bytes_64bit_ml, "[OK] bytes 64-bit"),
+        ("process_spawn.ml (shell capture, exit codes and large output)",
+         process_spawn_ml, "OK std.process"),
+        ("net_ipv6.ml (IPv6 parse/format, resolver and poll)",
+         net_ipv6_ml, "OK std.net ipv6"),
+        ("json_runtime.ml (strict JSON parsing, shortest round-trip output)",
+         json_runtime_ml, "[OK] std.json"),
+        ("crypto_stream.ml (AES-CTR NIST vectors and ChaCha20-Poly1305 RFC 8439)",
+         crypto_stream_ml, "[OK] std.crypto stream"),
+        ("crypto_keys.ml (Ed25519 RFC 8032 and RSA key generation/signing)",
+         crypto_keys_ml, "OK crypto keys"),
         ("platform_services.ml (portable OS and durable I/O)", platform_services_ml, "=== PLATFORM SERVICES DONE ==="),
         ("object_entry_inline.ml (entry initializer inline)", object_entry_inline_ml, "[OK] object entry inline"),
         ("inline_asm.ml (typed x64 operations and bytes access)", inline_asm_ml, "[OK] inline asm core"),
@@ -4811,7 +5138,7 @@ def main() -> int:
         name="extern ABI: invalid struct field rejected",
         mlc_runner=mlc_runner,
         entry_ml=tests_root / "extern_abi_validation_bad_field.ml",
-        must_contain_err="unsupported field type",
+        must_contain_err="unsupported or optional field type 'float'",
     ))
     tests.append(lambda: test_compile_expected_fail(
         name="extern ABI: out parameters must be trailing",
@@ -4873,6 +5200,12 @@ def main() -> int:
     tests.append(lambda: test_package_basic(name="package directive (basic)", mlc_runner=mlc_runner))
     tests.append(lambda: test_package_dotted(name="package directive (dotted)", mlc_runner=mlc_runner))
     tests.append(lambda: test_import_as_alias(name="import: as alias", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_scopes_are_file_local(
+        name="import: alias scopes are file-local", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_not_visible_to_importers(
+        name="import: alias does not leak to importers", mlc_runner=mlc_runner))
+    tests.append(lambda: test_import_alias_duplicate_same_file_rejected(
+        name="import: duplicate alias in one file rejected", mlc_runner=mlc_runner))
     tests.append(lambda: test_import_module_package_mismatch(name="import: module/package mismatch rejected",
                                                              mlc_runner=mlc_runner))
     tests.append(
@@ -5054,6 +5387,9 @@ def main() -> int:
         mlc_runner=mlc_runner, ml_path=tests_root / "native_packing_workload.ml",
         must_contain=["native pack 17"],
         timeout_compile_s=120, timeout_run_s=120))
+    tests.append(lambda: test_linux_shared_packing(
+        name="packing: Linux shared object roundtrip and load",
+        mlc_runner=mlc_runner, tests_root=tests_root))
     tests.append(lambda: test_program_no_fail(
         name="codegen: proven check elision preserves contracts and errors",
         mlc_runner=mlc_runner, ml_path=tests_root / "proven_check_elision.ml",

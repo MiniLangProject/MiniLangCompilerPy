@@ -1,5 +1,43 @@
 # macOS ARM64 validation record
 
+## Integration with MiniLang 1.3.39 (2026-12-21)
+
+Both `feature/macos-arm64` branches now contain their respective 1.3.39 `main`
+histories. The self-hosted Windows compiler was rebuilt from the merged source
+and reports `MiniLang Compiler 1.3.39`. Both compilers produce ARM64 Mach-O
+programs whose hello-world output and exit status agree in the independent
+emulator. The main integration also regenerated the self-hosted Darwin common
+runtime from the current shared emitter: **818 operations** reproduce exactly.
+
+On Ubuntu x86_64 under WSL with Unicorn 2.1.4:
+
+- The macOS suite ran **98 methods** with both compilers. 97 passed in the full
+  run. The remaining assertion checked the Unix execute bit of an `.app`
+  executable written through a Windows-hosted compiler; the WSL test adapter
+  now sets that bit, and the affected test passed when rerun. Two new ARM64
+  socket-ABI regressions passed with both compilers: one covers Darwin
+  `sockaddr`, `fcntl` and `SO_BROADCAST`; the other covers IPv4/IPv6 resolver
+  and interface layouts.
+- The Darwin ABI suite passed **31 methods** with both compilers and the native
+  bridge probe. The ARM64 suite passed **22 methods** with one optional skip;
+  the native assembler and compatibility probes were enabled. The Mach-O
+  suite passed **8 methods**, including the self-hosted writer probe.
+- All standard-library provider bodies compiled for macOS. The new
+  `std.net._ipv4`/`_ipv6` paths use Darwin resolver, interface and poll layouts;
+  the portable Linux IPv6 regression still passed. The native-module AST
+  schema and generated Darwin GC synchronization source pass their checks.
+- The Python 1.3.39 compiler cross-built the complete 1.3.39 self-hosted
+  compiler as a **470,180,608-byte** ARM64 Mach-O image. Its ad-hoc
+  CodeDirectory hashes verified independently, and A64-emulated execution with
+  `argv = ("mlc", "--version")` returned exactly `MiniLang Compiler 1.3.39\n`
+  and exit code 0. SHA-256:
+  `4cc8361eeb63d0633f1d347b6348f72bf49258a03bf8db771cba5eda5a92d1c4`.
+
+These are cross-compilation and emulated execution results. Native Apple
+acceptance remains the gate described below.
+
+## Earlier completion record (2026-12-08)
+
 Date: **2026-12-08**. Scope: the completion update on `feature/macos-arm64` in
 `MiniLangCompilerPy` and `MiniLangCompilerML`: concurrent GC, expanded C FFI,
 TLS 1.3, AppKit, native output/debug/cache tools and the ARM64 object pipeline.

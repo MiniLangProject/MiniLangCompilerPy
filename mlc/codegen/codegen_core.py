@@ -6,9 +6,12 @@ diagnostics and call bookkeeping used by the expression and statement passes.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 import os
+import re
 from typing import Any, Dict, List, Optional
 
+from .. import native_semantics
 from ..asm import Asm
 from ..constants import (TAG_INT, TAG_FLOAT, OBJ_STRING, OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BYTES, OBJ_FLOAT, ERROR_STRUCT_ID, CALLSTAT_STRUCT_ID, WIDEBUF_SIZE, INBUF_SIZE, )
 from ..context import BreakableCtx
@@ -34,12 +37,15 @@ class CodegenCore:
     """Own shared backend state, labels, helper tracking and call emission."""
 
     def __init__(self, minilang_mod: Any, source: str, filename: str, *, heap_config: Optional[Dict[str, Any]] = None,
-                 import_aliases: Optional[Dict[str, str]] = None, extern_sigs: Optional[Dict[str, Any]] = None,
+                 import_aliases: Optional[Dict[str, str]] = None,
+                 import_aliases_by_file: Optional[Dict[str, Dict[str, str]]] = None,
+                 extern_sigs: Optional[Dict[str, Any]] = None,
                  extern_structs: Optional[Dict[str, Any]] = None, call_profile: bool = False, trace_calls: bool = False,
                  subsystem: str = 'console', target: str = 'windows-x64', debug_info: bool = False):
         """Initialize one compilation's shared backend state and target policy."""
         self.ml = minilang_mod
         self.source = source
+        self._dbg_newlines: dict[str, list[int] | None] = {}
         self.filename = filename
         self.target = str(target or 'windows-x64').lower()
         self.debug_info = bool(debug_info)
@@ -49,11 +55,18 @@ class CodegenCore:
         # Root directory of the entry file (used for stable, short script paths).
         try:
             self.entry_root = os.path.dirname(os.path.realpath(os.path.abspath(filename)))
+            self.entry_file_key = os.path.realpath(os.path.abspath(filename))
         except Exception:
             self.entry_root = ""
+            self.entry_file_key = ""
 
         def _pretty_script(p: str) -> str:
             """Prefer a short, stable display path (relative to entry root when possible)."""
+            # Generated source names are identities, independent of the build directory.
+            if p in ("__ml_generated__", "<native-library-support>",
+                     "__ml_native_semantics__"):
+                return p
+
             def _canonical_std_path(value: str) -> str:
                 norm = str(value).replace('\\', '/')
                 marker = '/std/'
@@ -87,8 +100,14 @@ class CodegenCore:
         self.subsystem = str(subsystem or 'console').lower()
         self.is_windows_subsystem = self.subsystem == 'windows'
 
-        # `import ... as alias` maps alias -> package name (compile-time only)
+        # `import ... as alias` maps alias -> package name (compile-time only).
+        # `import_aliases` is the entry file's alias map and stays the fallback
+        # for synthesized nodes that carry no origin file; `import_aliases_by_file`
+        # holds the alias scope of every loaded source file.
         self.import_aliases: Dict[str, str] = dict(import_aliases or {})
+        self.import_aliases_by_file: Dict[str, Dict[str, str]] = {
+            str(k): dict(v) for k, v in (import_aliases_by_file or {}).items() if isinstance(v, dict)
+        }
 
         # `extern function` declarations collected by the compiler (qname -> signature dict)
         self.extern_sigs: Dict[str, Any] = dict(extern_sigs or {})
@@ -103,6 +122,20 @@ class CodegenCore:
             self.asm = Arm64Compat()
         else:
             self.asm = Asm()
+        self.native_module_config = None
+        self.native_data_symbols = []
+        self.native_call_symbols = []
+        self.native_type_slots = {}
+        self.native_semantic_requests = {}
+        self.native_module_mode = False
+        self.native_semantic_host = False
+        self.native_host_mode = False
+        self.native_host_helpers_emitted = False
+        self.native_imports = []
+        self.native_function_bindings = {}
+        self.native_descriptor_imports = {}
+        self.native_dynamic_imports = []
+        self.native_semantic_catalog = []
 
         # Track which internal runtime helpers (fn_*) are actually called.
         # This lets us emit only the helpers that are needed by the compiled program.
@@ -548,10 +581,41 @@ class CodegenCore:
         This is used by runtime/builtins when they construct an ``error`` value.
         Script/function are set once per function prolog; line is updated at callsites.
         """
+        src_file = getattr(node, '_filename', None)
+        if isinstance(src_file, str):
+            # Compiler-generated scaffolding never carries a callsite line in
+            # the self-hosted backend, so skip it here as well.
+            if src_file in ('__ml_generated__', '<native-library-support>',
+                            '__ml_native_semantics__'):
+                return
+            if src_file == '' and getattr(node, '_pos', 0) == 0:
+                return
         try:
             ln = getattr(node, '_line', None)
         except Exception:
             ln = None
+        if not (isinstance(ln, int) and ln > 0):
+            # A few rewritten nodes only carry a source position, not `_line`.
+            # The self-hosted backend always derives the callsite line from the
+            # node position, so mirror that here to keep both backends identical.
+            pos = getattr(node, '_pos', None)
+            if isinstance(pos, int) and pos >= 0 and isinstance(src_file, str) and src_file:
+                if src_file not in self._dbg_newlines:
+                    try:
+                        if os.path.realpath(src_file) == os.path.realpath(self.filename):
+                            source = self.source
+                        else:
+                            with open(src_file, 'r', encoding='utf-8', errors='replace') as fh:
+                                source = fh.read()
+                    except (OSError, ValueError):
+                        source = ''
+                    # Preserve the absence of a line for unreadable or empty sources.
+                    self._dbg_newlines[src_file] = (
+                        [match.start() for match in re.finditer('\n', source)] if source else None
+                    )
+                newlines = self._dbg_newlines[src_file]
+                if newlines is not None:
+                    ln = bisect_left(newlines, pos) + 1
         if isinstance(ln, int) and ln > 0:
             if self.debug_info:
                 filename = getattr(node, '_filename', None) or getattr(self, '_current_fn_file', None)
@@ -751,15 +815,40 @@ class CodegenCore:
 
     # ---------- var access (global or function-params on stack) ----------
 
-    def _apply_import_alias(self, qname: str) -> str:
+    def _alias_map(self, node: Any = None) -> Dict[str, str]:
+        """Return the import-alias scope that applies to `node`.
+
+        Aliases declared by an import belong to the importing file only. The
+        origin file is taken from the node itself when available (the loader
+        stamps `_filename` onto every parsed node) and otherwise from the
+        declaration context currently being emitted (`_current_fn_file`). The
+        entry file's map remains the fallback for synthesized nodes.
+        """
+        by_file = getattr(self, 'import_aliases_by_file', None)
+        if isinstance(by_file, dict) and by_file:
+            fn = getattr(node, '_filename', None) if node is not None else None
+            if not (isinstance(fn, str) and fn):
+                fn = getattr(self, '_current_fn_file', None)
+            if not (isinstance(fn, str) and fn):
+                fn = getattr(self, 'entry_file_key', None)
+            if isinstance(fn, str) and fn:
+                scope = by_file.get(fn)
+                if isinstance(scope, dict):
+                    return scope
+        return getattr(self, 'import_aliases', None) or {}
+
+    def _apply_import_alias(self, qname: str, node: Any = None) -> str:
         """Rewrite qualified names using `import ... as ...` aliases.
 
         Only applies to names of the form '<alias>.<rest>'. Rewrites repeatedly
         to support chained aliases (with a small cycle guard).
+
+        `node` selects the alias scope: aliases are file-local, so the origin
+        file of the expression/declaration decides which imports are visible.
         """
         if not isinstance(qname, str) or '.' not in qname:
             return qname
-        aliases = getattr(self, 'import_aliases', None) or {}
+        aliases = self._alias_map(node)
         out = qname
         for _ in range(8):
             if '.' not in out:
@@ -788,6 +877,8 @@ class CodegenCore:
         """Return the current function's qualified prefix ("pkg.ns.")."""
         try:
             qn = getattr(self, '_current_fn_qname', None)
+            if isinstance(qn, str) and qn.startswith('__ml_ctor$'):
+                qn = qn[len('__ml_ctor$'):].rsplit('$', 1)[0]
             if isinstance(qn, str) and '.' in qn:
                 return qn.rsplit('.', 1)[0] + '.'
         except Exception:
@@ -820,8 +911,7 @@ class CodegenCore:
             return name_s
 
         fn_prefix = self._current_function_prefix()
-        file_package = self._current_file_package_prefix()
-        pkg_prefix = file_package or fn_prefix
+        pkg_prefix = self._current_file_package_prefix()
 
         # Hoisted constructors are global bindings. A root constructor must not
         # shadow an equally named declaration in the function's own package.
@@ -846,10 +936,6 @@ class CodegenCore:
             if owner in (getattr(self, 'struct_fields', {}) or {}):
                 method_candidate = fn_prefix + name_s
                 owner_prefix = owner.rpartition('.')[0]
-                if not file_package:
-                    # A namespace-only source has no package fallback. Do not
-                    # reinsert the method owner ahead of root/builtin names.
-                    pkg_prefix = owner_prefix + '.' if owner_prefix else ''
                 owner_name = owner_prefix + '.' + name_s if owner_prefix else name_s
                 if owner_name not in cands:
                     cands.append(owner_name)
@@ -893,7 +979,9 @@ class CodegenCore:
                 except Exception:
                     pass
 
-        # Unique suffix match within package
+        # A namespace-only file has no package prefix. Use the function
+        # prefix for the suffix search only, after the root/sibling lookup.
+        pkg_prefix = pkg_prefix or fn_prefix
         if pkg_prefix:
             suffix = '.' + name_s
             matches: list[str] = []
@@ -1432,7 +1520,7 @@ class CodegenCore:
         for j, (sid, fidx) in enumerate(pairs):
             l_hit = f"{tag}_hit_{lid}_{j}"
             hit_labels.append((l_hit, fidx))
-            a.cmp_r32_imm(struct_id_reg, sid)
+            native_semantics.type_cmp(self, struct_id_reg, "struct", sid)
             a.jcc('e', l_hit)
 
         a.jmp(fail_label)

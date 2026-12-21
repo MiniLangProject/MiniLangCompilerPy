@@ -243,8 +243,10 @@ class Arm64Compat(Asm):
         self._label_defs.append((self.pos, name))
         self.native.mark(name)
 
-    def align_loop(self, stream_base=0):
-        while (self.pos + stream_base) % 16:
+    def align_loop(self, stream_base=0, alignment=16):
+        if alignment < 4 or alignment % 4 or stream_base % 4:
+            raise ValueError("ARM64 loop alignment must be a multiple of four bytes")
+        while (self.pos + stream_base) % alignment:
             self.nop()
 
     def nop(self):

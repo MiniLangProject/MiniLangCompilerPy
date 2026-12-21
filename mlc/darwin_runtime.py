@@ -325,29 +325,9 @@ def _emit_pthread_entry(cg):
 def emit_runtime(cg):
     a, n = cg.asm, cg.asm.native
     linux_runtime.emit_linux_runtime(cg)
-    # The historical Unix formatter assumes a bounded, finite number. Darwin
-    # libc supplies correct exponent, NaN and infinity formatting without an
-    # additional runtime library. Keep the existing private _gcvt contract.
-    cg.rdata.add_bytes('darwin_float_format', b'%.15g\0')
-    for index, (offset, target, kind) in enumerate(cg.data.patches):
-        if target == 'linux__gcvt':
-            cg.data.patches[index] = (offset, '__darwin_gcvt', kind)
-    emit_c_bridge(cg, '__darwin_snprintf_float', 'snprintf',
-                  ('ptr', 'u64', 'cstr', 'double'), 'i32', variadic_fixed=3)
-    a.mark('__darwin_gcvt')
-    a.push_reg('rdi')
-    a.push_reg('rsi')
-    a.push_reg('r12')
-    a.mov_r64_r64('r12', 'r8')
-    a.mov_r64_r64('rdi', 'r12')
-    a.mov_r32_imm32('esi', 64)
-    a.lea_r64_rip('rdx', 'darwin_float_format')
-    a.call('__darwin_snprintf_float')
-    a.mov_r64_r64('rax', 'r12')
-    a.pop_reg('r12')
-    a.pop_reg('rsi')
-    a.pop_reg('rdi')
-    a.ret()
+    # The shared formatter preserves MiniLang's float string representation.
+    emit_c_bridge(cg, '__darwin_snprintf', 'snprintf',
+                  ('ptr', 'u64', 'cstr', 'i32', 'double'), 'i32', variadic_fixed=3)
     # Native loader services and the pthread bootstrap use a SysV-shaped
     # private source layout; emit_c_bridge handles the actual Darwin convention.
     specs = (

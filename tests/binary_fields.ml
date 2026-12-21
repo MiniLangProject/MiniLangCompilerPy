@@ -1,7 +1,9 @@
 import std.bytes as by
 
+// The compiler injects a void helper for RtlMoveMemory on Windows, so this
+// test must not declare a conflicting pointer-returning ABI.
 #if TARGET_OS == "windows"
-extern function copyMemory(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function copyMemory(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 #else
 extern function copyMemory(destination as ptr, source as ptr, count as u64) from "libc.so.6" symbol "memmove" returns ptr
 #endif

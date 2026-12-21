@@ -165,15 +165,15 @@ function whenAnyFor(futures, milliseconds)
     if futures[i] is not Future then return error(TASK_ERROR, "whenAny expects Future values") end if
   end for
   for i = 0 to count - 1
-    if futures[i].isDone() then return i end if
+    if futures[i].closed or futures[i].job._watchReady() then return i end if
   end for
   if milliseconds == 0 then return -1 end if
 
   notice = threading.Event.new(true, false)
   if typeof(notice) == "error" then return notice end if
-  slots = array(count, -1)
+  registrations = array(count)
   for i = 0 to count - 1
-    slots[i] = futures[i].job._watch(notice)
+    registrations[i] = futures[i].job._watch(notice)
   end for
   if milliseconds < 0 then
     notice.wait()
@@ -183,10 +183,10 @@ function whenAnyFor(futures, milliseconds)
   end if
   result = -1
   for i = 0 to count - 1
-    if futures[i].isDone() then result = i; break end if
+    if futures[i].closed or futures[i].job._watchReady() then result = i; break end if
   end for
   for i = 0 to count - 1
-    futures[i].job._unwatch(slots[i])
+    futures[i].job._unwatch(registrations[i])
   end for
   notice.close()
   return result

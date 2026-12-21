@@ -41,6 +41,7 @@ def main() -> int:
         "patches",
         "buf",
         "mark",
+        "mark_debug_location",
         "finalize",
         "enable_listing",
         "disable_listing",

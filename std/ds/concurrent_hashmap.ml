@@ -122,7 +122,7 @@ struct ThreadSafeHashMap
     return ThreadSafeHashMap(guard, bucketCount, 0, 0, _newArray(bucketCount), _newArray(bucketCount), _newArray(bucketCount), false)
   end function
 
-  /// Rebuild live entries into a larger table; guard must already be held.
+  /// Rebuild live entries into a table of the requested capacity while holding the guard.
   /// @internal
   function _rehashLocked(minimumBuckets)
     newCount = _nextBuckets(minimumBuckets)
@@ -144,6 +144,21 @@ struct ThreadSafeHashMap
     this.values = newValues
     this.states = newStates
     this.tombstones = 0
+  end function
+
+  /// Rehash if needed before inserting a new key while holding the guard.
+  /// @internal
+  function _prepareInsertLocked(key, index)
+    // The occupied-bucket threshold leaves room for churn after rebuilding.
+    occupiedLimitReached = (this.size + this.tombstones + 1) * 20 >= this.bucketCount * 17
+    if (this.size + 1) * 10 >= this.bucketCount * 7 then
+      this._rehashLocked(this.bucketCount << 1)
+    else if this.tombstones * 2 >= this.bucketCount or occupiedLimitReached then
+      this._rehashLocked(this.bucketCount)
+    else
+      return index
+    end if
+    return _findSlot(this.keys, this.states, this.bucketCount, key, true)
   end function
 
   /// Return a synchronized snapshot of the live entry count.
@@ -189,13 +204,7 @@ struct ThreadSafeHashMap
       this.guard.release()
       return true
     end if
-    if (this.size + 1) * 10 >= this.bucketCount * 7 then
-      this._rehashLocked(this.bucketCount << 1)
-      index = _findSlot(this.keys, this.states, this.bucketCount, key, true)
-    else if this.tombstones * 2 >= this.bucketCount then
-      this._rehashLocked(this.bucketCount)
-      index = _findSlot(this.keys, this.states, this.bucketCount, key, true)
-    end if
+    index = this._prepareInsertLocked(key, index)
     if index < 0 then
       this.guard.release()
       return false
@@ -270,14 +279,9 @@ struct ThreadSafeHashMap
       this.guard.release()
       return
     end if
-    index = _findSlot(this.keys, this.states, this.bucketCount, key, false)
-    if index < 0 then
-      if (this.size + 1) * 10 >= this.bucketCount * 7 then
-        this._rehashLocked(this.bucketCount << 1)
-      else if this.tombstones * 2 >= this.bucketCount then
-        this._rehashLocked(this.bucketCount)
-      end if
-      index = _findSlot(this.keys, this.states, this.bucketCount, key, true)
+    index = _findSlot(this.keys, this.states, this.bucketCount, key, true)
+    if index < 0 or this.states[index] != 1 then
+      index = this._prepareInsertLocked(key, index)
       if index < 0 then
         this.guard.release()
         return

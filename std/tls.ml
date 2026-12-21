@@ -12,15 +12,15 @@ you may not use this file except in compliance with the License.
 
 package std.tls
 #if TARGET_OS == "windows"
-import std.tls._schannel as native
+import std.tls._schannel as tlsProvider
 #else
 #if TARGET_OS == "minux"
-import std.tls._minux as native
+import std.tls._minux as tlsProvider
 #elif TARGET_OS == "macos"
-import std.tls._macos as native
+import std.tls._macos as tlsProvider
 import std.tls._macos_network as network
 #else
-import std.tls._openssl as native
+import std.tls._openssl as tlsProvider
 #endif
 #endif
 
@@ -223,12 +223,12 @@ end function
 /// Return the target-native provider: Schannel, OpenSSL, MinUX or macOS SecureTransport.
 /// SecureTransport requires explicit TLS 1.2; TLS 1.3 requests fail without downgrade.
 function nativeProvider()
-  return Provider(native.providerName(), native.openClient, native.openServer, native.sendBytes, native.receiveBytes, native.shutdownStream, native.closeStream, native.sendRange)
+  return Provider(tlsProvider.providerName(), tlsProvider.openClient, tlsProvider.openServer, tlsProvider.sendBytes, tlsProvider.receiveBytes, tlsProvider.shutdownStream, tlsProvider.closeStream, tlsProvider.sendRange)
 end function
 
 /// Provide the native provider name operation for this standard-library module.
 function nativeProviderName()
-  return native.providerName()
+  return tlsProvider.providerName()
 end function
 
 /// Establish an owned TLS connection. On macOS this uses Network.framework

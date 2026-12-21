@@ -103,6 +103,46 @@ function _sortPairLess(left, right)
   return left[0] < right[0]
 end function
 
+_fastSortComparisons = 0
+
+function _compareDescending(left, right)
+  global _fastSortComparisons
+  _fastSortComparisons = _fastSortComparisons + 1
+  return right - left
+end function
+
+function _skewedFastSortInput(n, descending)
+  values = array(n)
+  for i = 0 to n - 1
+    if descending then values[i] = n - i - 1 else values[i] = i end if
+  end for
+  // Undo the swaps that quicksort would make if every midpoint pivot
+  // belonged at the start of its partition.
+  for i = n - 2 to 0
+    midpoint = i + ((n - 1 - i) >> 1)
+    temporary = values[i]
+    values[i] = values[midpoint]
+    values[midpoint] = temporary
+  end for
+  return values
+end function
+
+function _testFastSortDepthLimit()
+  global _fastSortComparisons
+  n = 2048
+  ascending = _skewedFastSortInput(n, false)
+  descending = _skewedFastSortInput(n, true)
+  _fastSortComparisons = 0
+  sort.sortFast(ascending)
+  sort.sortFastBy(descending, _compareDescending)
+  valid = true
+  for i = 0 to n - 1
+    if ascending[i] != i or descending[i] != n - i - 1 then valid = false end if
+  end for
+  chk(a.assertTrue(valid, "sortFast: heap fallback respects the comparator and subrange"))
+  chk(a.assertTrue(_fastSortComparisons < 8 * n * 11, "sortFast: bounded comparisons on skewed pivots"))
+end function
+
 function add(
   a,
   b,
@@ -318,6 +358,7 @@ function test_array_sort_random()
     if fastLarger[i] != i or larger[i] != i then sortedLarger = false end if
   end for
   chk(a.assertTrue(sortedLarger, "sortFast: partition handles integer pivot"))
+  _testFastSortDepthLimit()
   pairs = array(50)
   for i = 0 to 49 pairs[i] = [i % 5, i] end for
   sort.sortBy(pairs, _sortPairLess)

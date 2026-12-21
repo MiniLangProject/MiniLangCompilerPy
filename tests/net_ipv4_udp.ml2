@@ -1,0 +1,67 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import std.net as net;
+import std.bytes as bin;
+import std.time as clock;
+
+void expect(bool success,string detail)
+{
+    if (!success) { error(801,"IPv4 UDP: "+detail); }
+}
+
+int main(dynamic args)
+{
+    expect(bin.equals(net.parseIPv4("192.0.2.255"),bin.fromHex("c00002ff")),"parse literal");
+    expect(typeof(try(net.parseIPv4("127..0.1"))) == "error","reject missing octet");
+    expect(typeof(try(net.parseIPv4("127.0.0.256"))) == "error","reject out-of-range octet");
+    expect(net.formatIPv4(net.resolveIPv4("localhost")) == "127.0.0.1","system IPv4 resolver");
+    dynamic interfaces = net.ipv4Interfaces();
+    bool loopback = false;
+    foreach (entry in interfaces)
+    {
+        if (entry.isUp && entry.isLoopback && net.formatIPv4(entry.address) == "127.0.0.1")
+        { loopback = true; }
+    }
+    expect(loopback,"interface enumeration");
+
+    dynamic receiver = net.UdpSocket.open();
+    expect(receiver.setReuseAddress(true),"reuse before bind");
+    expect(receiver.bindAddress("127.0.0.1",0),"IPv4 bind");
+    int port = receiver.localPort();
+    expect(port > 0 && port <= 65535,"ephemeral port");
+    expect(receiver.setBroadcast(true) && receiver.setDontRoute(true),"UDP options");
+    expect(receiver.setIPv4Ttl(255),"IPv4 TTL");
+    expect(typeof(try(receiver.setIPv4Ttl(0))) == "error","invalid TTL");
+#if TARGET_OS == "windows"
+    expect(receiver.setPortUnreachableReporting(false),"UDP unreachable reporting");
+#endif
+    expect(receiver.setNonBlocking(true),"nonblocking enable");
+    dynamic buffer = bytes(8,0xCC);
+    expect(typeof(receiver.tryReceiveFromInto(buffer,1,7)) == "void","empty queue");
+    expect(typeof(try(receiver.receiveFromInto(buffer,1,7))) == "error","existing receive reports would-block");
+    expect(typeof(try(receiver.tryReceiveFromInto(buffer,2,7))) == "error","invalid receive range");
+
+    dynamic sender = net.UdpSocket.open();
+    expect(sender.bind(0),"wildcard bind");
+    int senderPort = sender.localPort();
+    expect(sender.sendTo("127.0.0.1",port,bytes("abc")) == 3,"send datagram");
+    expect(sender.sendTo("127.0.0.1",port,bytes(0)) == 0,"send empty datagram");
+    int readCount = 0;
+    int start = clock.ticks();
+    while (readCount < 2 && clock.ticks()-start < 1000)
+    {
+        dynamic incoming = receiver.tryReceiveFromInto(buffer,1,7);
+        if (typeof(incoming) == "void") { clock.sleep(1); continue; }
+        expect(incoming[1] == "127.0.0.1" && incoming[2] == senderPort,"peer endpoint");
+        if (readCount == 0)
+        {
+            expect(incoming[0] == 3 && bin.equals(bin.sub(buffer,0,5),bin.fromHex("cc616263cc")),"payload and offset");
+        }
+        else { expect(incoming[0] == 0,"empty datagram differs from empty queue"); }
+        readCount++;
+    }
+    expect(readCount == 2 && receiver.setNonBlocking(false),"receive datagrams and restore blocking");
+    expect(receiver.close() && receiver.close() && sender.close(),"close sockets");
+    expect(typeof(try(receiver.localPort())) == "error","closed socket");
+    print("STD NET IPV4 UDP PASS");
+    return 0;
+}

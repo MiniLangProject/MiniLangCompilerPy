@@ -59,7 +59,7 @@ class Aggregates(unittest.TestCase):
                 self.assertEqual(run_macho(image,instruction_limit=6000000,native_functions={
                     'probe_area':area,
                     'probe_make':lambda uc,args:NativeResult(fp_bits={i:fp_bits(v) for i,v in enumerate([1.25,2.5,3.75,4.0])})}),
-                    (b'11.5\n1.25\n2.5\n3.75\n4\n',0))
+                    (b'11.5\n1.25\n2.5\n3.75\n4.\n',0))
 
     def test_mixed_small_struct_and_full_width_pointer(self):
         high=0xC123456789ABCDE7

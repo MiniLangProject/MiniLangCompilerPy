@@ -14,7 +14,8 @@ def main():
     args=parser.parse_args()
     variants = {}
     with tempfile.TemporaryDirectory(prefix='mlc-pack-') as directory:
-        for target, define in [('WINDOWS','WINDOWS_STUB'), ('LINUX','LINUX_STUB'), ('MINUX','MINUX_STUB')]:
+        for target, define in [('WINDOWS','WINDOWS_STUB'), ('LINUX','LINUX_STUB'), ('MINUX','MINUX_STUB'),
+                               ('SHARED','SHARED_STUB')]:
             obj, binary = Path(directory)/'stub.o', Path(directory)/'stub.bin'
             source = ROOT/'mlc/pack_stubs/loader.S'
             def path(value):
@@ -37,7 +38,7 @@ def main():
         if args.check:
             if path.read_text(encoding='utf-8')!=content:raise SystemExit('generated loader is stale: '+str(path))
         else:path.write_text(content,encoding='utf-8',newline='\n')
-    print('Windows, Linux and MinUX pack loaders '+('verified' if args.check else 'generated'))
+    print('Windows, Linux, MinUX and shared-object pack loaders '+('verified' if args.check else 'generated'))
 
 
 if __name__=='__main__':

@@ -25,7 +25,7 @@ Checks whether an array is sorted according to the given comparator.
 | `lessFn` | `dynamic` | — | Value supplied for `lessFn`. |
 
 
-Source: `std/sort.ml:226`
+Source: `std/sort.ml:217`
 
 <a id="function-function-std-sort-sort-function-sort-arr-std-sort-ml-333187585"></a>
 ### sort
@@ -67,14 +67,14 @@ Source: `std/sort.ml:46`
 function sortFast(arr)
 ```
 
-Faster in-place sort using the default comparator (ascending) - uses an iterative quicksort with insertion-sort fallback for small ranges - not guaranteed stable.
+In-place sort using the default comparator (ascending) with O(n log n) worst-case time. Unstable.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `arr` | `dynamic` | — | Value supplied for `arr`. |
 
 
-Source: `std/sort.ml:132`
+Source: `std/sort.ml:134`
 
 <a id="function-function-std-sort-sortfastby-function-sortfastby-arr-lessfn-std-sort-ml-1761662250"></a>
 ### sortFastBy
@@ -83,7 +83,7 @@ Source: `std/sort.ml:132`
 function sortFastBy(arr, lessFn)
 ```
 
-Faster in-place sort with a custom comparator - uses an iterative quicksort with insertion-sort fallback for small ranges - not guaranteed stable.
+In-place sort using quicksort with a heapsort fallback after the partition depth limit. Unstable.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -91,4 +91,4 @@ Faster in-place sort with a custom comparator - uses an iterative quicksort with
 | `lessFn` | `dynamic` | — | Value supplied for `lessFn`. |
 
 
-Source: `std/sort.ml:139`
+Source: `std/sort.ml:141`

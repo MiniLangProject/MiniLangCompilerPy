@@ -12,7 +12,7 @@ struct RunSummary
 Aggregate counts and detailed results from a completed run.
 
 
-Source: `std/test.ml:367`
+Source: `std/test.ml:368`
 
 ## Members
 
@@ -26,7 +26,7 @@ duration_ms
 Elapsed duration of the complete run in milliseconds.
 
 
-Source: `std/test.ml:375`
+Source: `std/test.ml:376`
 
 <a id="method-method-std-test-runsummary-exitcode-function-exitcode-std-test-ml-1038758472"></a>
 ### exitCode
@@ -38,7 +38,7 @@ function exitCode()
 Return the process exit code expected by test automation.
 
 
-Source: `std/test.ml:385`
+Source: `std/test.ml:386`
 
 <a id="field-field-std-test-runsummary-failed-failed-std-test-ml-1351910958"></a>
 ### failed
@@ -50,7 +50,7 @@ failed
 Number of failed results.
 
 
-Source: `std/test.ml:371`
+Source: `std/test.ml:372`
 
 <a id="field-field-std-test-runsummary-passed-passed-std-test-ml-126724548"></a>
 ### passed
@@ -62,7 +62,7 @@ passed
 Number of passed results.
 
 
-Source: `std/test.ml:369`
+Source: `std/test.ml:370`
 
 <a id="field-field-std-test-runsummary-results-results-std-test-ml-558766260"></a>
 ### results
@@ -74,7 +74,7 @@ results
 Detailed TestResult values in execution order.
 
 
-Source: `std/test.ml:377`
+Source: `std/test.ml:378`
 
 <a id="field-field-std-test-runsummary-skipped-skipped-std-test-ml-193997996"></a>
 ### skipped
@@ -86,7 +86,7 @@ skipped
 Number of skipped results.
 
 
-Source: `std/test.ml:373`
+Source: `std/test.ml:374`
 
 <a id="method-method-std-test-runsummary-total-function-total-std-test-ml-305676144"></a>
 ### total
@@ -98,4 +98,4 @@ function total()
 Return the total number of recorded results.
 
 
-Source: `std/test.ml:380`
+Source: `std/test.ml:381`

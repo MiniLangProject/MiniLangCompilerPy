@@ -1,0 +1,10 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+package metadata_names;
+struct DragNode { dynamic node; int x; int y; }
+struct Pair { string @array; string items; }
+
+dynamic make(dynamic node, int x, int y) { return DragNode(node, x, y); }
+dynamic pair(string @array, string items) { return Pair(@array, items); }
+string label(string node, string x, string y) { return node + ":" + x + ":" + y; }
+dynamic defaults(dynamic value = ["node", "x", "y"]) { return value; }
+dynamic invoke(dynamic callback) { return callback("node", 4, 9); }

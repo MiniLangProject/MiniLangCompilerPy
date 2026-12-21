@@ -247,11 +247,13 @@ function set(key, value)
     return true
   end if
 
-  // Updates never increase load; rebuild tombstone-heavy tables without growing.
+  // Keep rebuilds above the growth threshold so churn at a high live load
+  // can accumulate tombstones between rebuilds.
+  occupiedLimitReached = (this.size + this.tombstones + 1) * 20 >= this.cap * 17
   if this._maybeGrow() then
     this._rehash(this.cap << 1)
     idx = _findSlot(this.keys, this.states, this.cap, key, true)
-  else if this.tombstones * 2 >= this.cap then
+  else if this.tombstones * 2 >= this.cap or occupiedLimitReached then
     this._rehash(this.cap)
     idx = _findSlot(this.keys, this.states, this.cap, key, true)
   end if

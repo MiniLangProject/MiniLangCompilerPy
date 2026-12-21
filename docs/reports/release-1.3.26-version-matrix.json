@@ -1,0 +1,104 @@
+{
+  "version": "1.3.26",
+  "buildHost": "linux-x64",
+  "bootstrap": "MiniLangCompilerPy 1.3.26",
+  "compileTimeVersionCheckedOn": [
+    "MiniLangCompilerPy",
+    "MiniLangCompilerML linux-x64"
+  ],
+  "nativePackages": {
+    "linux-x64": {
+      "compiler": {
+        "file": "mlc-linux",
+        "bytes": 85758320,
+        "sha256": "3bffa763e0d035e07b65387b2ba9a170e68538399ee29a6fc4171734167667b3",
+        "executedOnBuildHost": true
+      },
+      "formatter": {
+        "file": "mlfmt-linux",
+        "bytes": 1856192,
+        "sha256": "de44419110e9fad8635c60280ca9793581ef1d0ed68d64d2abe41dc3c195a9a8",
+        "executedOnBuildHost": true
+      },
+      "testTool": {
+        "file": "mltest-linux",
+        "bytes": 1446128,
+        "sha256": "e82d45e09a964d09446dbd5442d76c46864afb63d2e7f105af4d5737984d5143",
+        "executedOnBuildHost": true
+      }
+    },
+    "windows-x64": {
+      "compiler": {
+        "file": "mlc-windows.exe",
+        "bytes": 85735424,
+        "sha256": "93296cc46a00cfc622a7a185bdabfbdb69718d4586ae56e897780fa31dee4a21",
+        "executedOnBuildHost": false
+      },
+      "formatter": {
+        "file": "mlfmt-windows.exe",
+        "bytes": 1811456,
+        "sha256": "087349fdada4fa7aefa456d87adc59174cc8fe26763dc8a1f530b87c18e30525",
+        "executedOnBuildHost": false
+      },
+      "testTool": {
+        "file": "mltest-windows.exe",
+        "bytes": 1438720,
+        "sha256": "752057ade42248dc9fda42ed4d3a64b3973a560ea360b21ece24cf10e5f021d4",
+        "executedOnBuildHost": false
+      }
+    },
+    "minux-x64": {
+      "compiler": {
+        "file": "mlc-minux",
+        "bytes": 13927922,
+        "sha256": "00eaeacde56309f04442359e1eb42eb44bb0798b16d09e0192d534cf46e390f9",
+        "executedOnBuildHost": false
+      },
+      "packing": {
+        "format": "MLNPACK1",
+        "compressor": "LZ4 HC",
+        "compressorVersion": "1.10.0",
+        "compressionLevel": 12,
+        "buildLibrary": "liblz4.so.1",
+        "runtimeDependencyAdded": false,
+        "loaderChanged": false,
+        "originalBytes": 85740240,
+        "originalSha256": "dc869bf451e9d6aaf6b229cad2a29aaba71fd522bec3c18687f234ad33d8ba80",
+        "codeBytes": 85018577,
+        "compressedCodeBytes": 13198786,
+        "packedBytes": 13927922,
+        "packedSha256": "00eaeacde56309f04442359e1eb42eb44bb0798b16d09e0192d534cf46e390f9",
+        "loaderLimitBytes": 16777216,
+        "exactRoundtripVerified": true
+      }
+    }
+  },
+  "focusedSharedPluginTests": [
+    "[OK] mlc_win64.py -> mlc_win64.py linux-x64 shared plugin (executed)",
+    "[OK] mlc_win64.py -> mlc_win64.py windows-x64 shared plugin (built)",
+    "[OK] mlc-linux -> mlc_win64.py linux-x64 shared plugin (executed)",
+    "[OK] mlc-linux -> mlc_win64.py windows-x64 shared plugin (built)",
+    "[OK] mlc_win64.py -> mlc-linux linux-x64 shared plugin (executed)",
+    "[OK] mlc_win64.py -> mlc-linux windows-x64 shared plugin (built)",
+    "[OK] mlc-linux -> mlc-linux linux-x64 shared plugin (executed)",
+    "[OK] mlc-linux -> mlc-linux windows-x64 shared plugin (built)"
+  ],
+  "focusedCompilerOutputComparison": [
+    "[OK] linux-x64 contract 9accb43e148a23a964eee197246f7b3411df8caaa9f28578fe3cde0ae9fa2d14",
+    "[DIFF] linux-x64 host sizes=3173360/3173360, first byte at 0x1ea42d",
+    "[OK] linux-x64 class_plugin 7eb9c3ac9161848e6c5ef5f5eb62d809d8d16d0166a01e150edab4ba22d720dd",
+    "[OK] linux-x64 class_plugin_modern 115384a68c5ace42183ee923554f415c77f7f1206ae0904ca4b8ad65f8b73e89",
+    "[OK] windows-x64 contract 90de65219e0ebe8622b8d9ac19a7fcb4b4426722001b697de05d600a0253ca9c",
+    "[DIFF] windows-x64 host sizes=3144704/3144704, first byte at 0x1e5f8d",
+    "[OK] windows-x64 class_plugin 788baf7e127d979c4d2d1641446174e65f8adddf6e249b1d4c9e83b571c5cbfb",
+    "[OK] windows-x64 class_plugin_modern 319a22bccb9a5b39dc1a340feb96c3f51f1ad1fe03afff1012c9d8539c80d46e"
+  ],
+  "pythonNativeMetadataUnitTests": 6,
+  "linuxBootstrapChecks": [
+    "compiler version",
+    "monolithic and MLO smoke",
+    "byte-identical smoke executables",
+    "project build"
+  ],
+  "runtimeSourceRelease": "v1.3.25"
+}

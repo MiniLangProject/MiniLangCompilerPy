@@ -11,6 +11,7 @@ import struct
 import sys
 import ctypes
 import tempfile
+import copy
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
@@ -18,13 +19,14 @@ from mlc.codegen import Codegen
 from .errors import CompileError, Diagnostic, MultiCompileError
 from .frontend import load_minilang_frontend, parse_program, parse_program_keepgoing, read_source
 from .minilang_parser import ParseError, parse_compile_define_specs, typed_array_code
-from .pe import PEBuilder, build_idata, KERNEL32, MSVCRT
+from .pe import PEBuilder, build_base_relocations, build_idata, KERNEL32, MSVCRT
+from .resources import append_resources
 from .project import ProjectError, expand_project_args, fingerprint as project_fingerprint, restore as project_restore, store as project_store
 from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.21"
+COMPILER_VERSION = "1.3.39"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 
@@ -198,7 +200,8 @@ def _is_abs_like(p: str) -> bool:
 
 
 
-def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], module: Optional[str] = None) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
+def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], module: Optional[str] = None,
+                    target: str = "windows-x64", native_include_dirs=None) -> tuple[Optional[str], List[str], List[str], Optional[str], Optional[str]]:
     """Resolve an import to an absolute path.
 
     Search order:
@@ -229,6 +232,8 @@ def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], m
     if module:
         stem = module.replace(".", os.sep)
         candidates = [stem + ".ml", stem + ".ml2"]
+        from .native_module import import_candidates
+        candidates.extend(import_candidates(module, target))
     for candidate in candidates:
         if _is_abs_like(candidate):
             add_cand(candidate, kind="abs", root=None)
@@ -240,6 +245,17 @@ def _resolve_import(requested: str, *, base_dir: str, include_dirs: List[str], m
                 add_cand(os.path.join(inc_abs, candidate), kind="include", root=inc_abs)
 
     matches = [ap for ap in tried if os.path.exists(ap)]
+    # Explicit binary include roots take priority over deployed copies beside
+    # the executable. Quoted library filenames retain importer-relative lookup.
+    # Source/source and source/binary ambiguity remains an error as before.
+    if matches and all(path.lower().endswith(('.dll', '.so')) for path in matches):
+        if module:
+            preferred = [os.path.realpath(os.path.abspath(path)) for path in (native_include_dirs or [])]
+            def native_priority(path):
+                kind, root = origins[path]
+                return (preferred.index(root) if kind == 'include' and root in preferred else len(preferred), tried.index(path))
+            matches.sort(key=native_priority)
+        matches = matches[:1]
     resolved = matches[0] if matches else None
     if not resolved:
         return None, tried, matches, None, None
@@ -254,8 +270,12 @@ def _path_to_package(rel_path: str) -> Optional[str]:
     if rp.startswith('../') or '/..' in rp:
         return None
     base, ext = os.path.splitext(rp)
-    if ext.lower() in ('.ml', '.ml2'):
+    if ext.lower() in ('.ml', '.ml2', '.dll', '.so'):
         rp = base
+        if ext.lower() == '.so':
+            directory, name = os.path.split(rp)
+            if name.startswith('lib') and len(name) > 3:
+                rp = os.path.join(directory, name[3:]).replace('\\', '/')
     if not rp:
         return None
     parts = [p for p in rp.split('/') if p and p not in ('.', '..')]
@@ -439,7 +459,8 @@ def load_modules_recursive(
     keep_going: bool = False,
     max_errors: int = 20,
     syntax: str = "auto",
-) -> tuple[str, List[Any], Dict[str, str], Dict[str, Optional[str]]]:
+    target: str = "windows-x64",
+) -> tuple[str, List[Any], Dict[str, Dict[str, str]], Dict[str, Optional[str]]]:
     """Load entry file + all transitive imports.
 
     - Imports resolved relative to importing file's directory.
@@ -454,7 +475,13 @@ def load_modules_recursive(
     :class:`~mlc.errors.MultiCompileError` is raised at the end.
 
     Returns:
-      (entry_source, merged_program_stmts, import_aliases, packages_by_file)
+      (entry_source, merged_program_stmts, import_aliases_by_file, packages_by_file)
+
+    ``import_aliases_by_file`` maps each loaded file (absolute real path) to the
+    aliases that file's own import statements declare. Aliases are file-local:
+    equal alias names in unrelated files denote different packages without
+    conflicting, and an alias never leaks into a file that merely imports the
+    declaring module.
     """
 
     if not isinstance(max_errors, int) or max_errors <= 0:
@@ -463,6 +490,17 @@ def load_modules_recursive(
     cache: Dict[str, List[Any]] = {}
     sources: Dict[str, str] = {}
     failed: set[str] = set()
+    from . import native_imports
+    native_records = {}
+    source_records = {}
+    native_libraries = {}
+    ml._native_imports = []
+
+    def source_content(statements, filename, module_id):
+        from . import native_module_ast
+        return native_imports.identity(native_module_ast.project(
+            [statement for statement in statements if not _is_import_stmt(ml, statement)],
+            filenames={filename: native_imports.canonical_filename(module_id)}, omit_positions=True))
 
     entry_abs = os.path.realpath(os.path.abspath(entry_path))
     entry_root = os.path.dirname(entry_abs)
@@ -486,7 +524,7 @@ def load_modules_recursive(
     visiting_edges: List[Optional[_ImportEdge]] = []
     order: List[str] = []
     packages: Dict[str, Optional[str]] = {}
-    import_aliases: Dict[str, str] = {}
+    import_aliases_by_file: Dict[str, Dict[str, str]] = {}
 
     diags: List[Diagnostic] = []
     stop_now = False
@@ -620,6 +658,61 @@ def load_modules_recursive(
         visiting_edges.append(edge)
 
         try:
+            if native_imports.is_native_path(ap):
+                imported = native_imports.read(ap, target)
+                previous = native_libraries.get(imported.entry_id)
+                if previous is not None:
+                    if previous.path != imported.path:
+                        raise CompileError(f"Multiple native libraries provide {imported.entry_id}: {previous.path} and {imported.path}", filename=ap)
+                    return
+                native_libraries[imported.entry_id] = imported
+                # Binary dependencies remain separate artifacts. Resolve them
+                # next to their owner before consulting explicit include roots.
+                for dependency, dependency_id, crc, castagnoli in imported.dependencies:
+                    child, tried, matches, _, _ = _resolve_import(
+                        dependency, base_dir=os.path.dirname(ap), include_dirs=include_dirs_norm, target=target)
+                    if not child or len(matches) != 1:
+                        raise CompileError(f"Missing or ambiguous native dependency {dependency} of {ap}", filename=ap)
+                    load_one(child, is_main=False)
+                    actual = native_libraries.get(dependency_id)
+                    if actual is None or actual.api != [crc, castagnoli]:
+                        raise CompileError(f"Incompatible native dependency {dependency} of {ap}", filename=ap)
+                for record in imported.records:
+                    module_id, package, interface, content = record
+                    canonical = native_imports.canonical_filename(module_id)
+                    known = native_records.get(module_id)
+                    if known is not None:
+                        if known[0] != content:
+                            raise CompileError(f"Conflicting native definitions of {module_id}: {known[1]} and {ap}", filename=ap)
+                        continue
+                    source_known = source_records.get(module_id)
+                    if source_known is not None:
+                        if source_content(source_known[1], source_known[0], module_id) != content:
+                            raise CompileError(f"Conflicting source and native definitions of {module_id}: {source_known[0]} and {ap}", filename=ap)
+                        # The compiled source provider is already in this build;
+                        # the library binds its identical dependency to it.
+                        native_records[module_id] = (content, ap)
+                        continue
+                    statements = native_imports.declarations(ml, record, imported)
+                    for statement in statements:
+                        _check_decl_only_recursive(ml, statement, module_path=canonical)
+                    native_records[module_id] = (content, ap)
+                    cache[canonical] = statements
+                    sources[canonical] = ''
+                    packages[canonical] = package
+                    order.append(canonical)
+                native_file_aliases = import_aliases_by_file.setdefault(ap, {})
+                for alias, package in imported.aliases:
+                    previous_alias = native_file_aliases.get(alias)
+                    if previous_alias is not None and previous_alias != package:
+                        raise CompileError(f"Import alias {alias} refers to multiple packages in this file: {previous_alias} and {package}", filename=ap)
+                    native_file_aliases[alias] = package
+                entry_record = next(record for record in imported.records if record[0] == imported.entry_id)
+                packages[ap] = entry_record[1]
+                cache[ap] = []
+                sources[ap] = ''
+                ml._native_imports.append(imported)
+                return
             try:
                 module_syntax = syntax if ap == entry_abs else "auto"
                 if keep_going:
@@ -659,6 +752,19 @@ def load_modules_recursive(
                         pkg_name = nm
                     break
             packages[ap] = pkg_name
+            # Aliases declared by *this* file. Files never share alias scopes,
+            # so equal names in unrelated modules cannot conflict.
+            file_aliases: Dict[str, str] = import_aliases_by_file.setdefault(ap, {})
+            module_id = native_imports.source_id(ap, entry_root, pkg_name)
+            source_records[module_id] = (ap, stmts)
+            known_native = native_records.get(module_id)
+            if known_native is not None:
+                content = source_content(stmts, ap, module_id)
+                if known_native[0] != content:
+                    raise CompileError(f"Conflicting source and native definitions of {module_id}: {ap} and {known_native[1]}", filename=ap)
+                cache[ap] = []
+                order.append(ap)
+                return
             # Imported modules are libraries and must be declaration-only.
             if ap != entry_abs:
                 for st in stmts:
@@ -689,6 +795,8 @@ def load_modules_recursive(
                     base_dir=base_dir,
                     include_dirs=include_dirs_norm,
                     module=getattr(st, "module", None),
+                    target=target,
+                    native_include_dirs=include_dirs,
                 )
 
                 if not resolved:
@@ -798,10 +906,10 @@ def load_modules_recursive(
                             module_failed = True
                             continue
                         raise ce
-                    prev = import_aliases.get(alias)
+                    prev = file_aliases.get(alias)
                     if prev is not None and prev != target_pkg:
                         ce = CompileError(
-                            f"import alias {alias} refers to multiple packages: {prev} and {target_pkg}",
+                            f"import alias {alias} refers to multiple packages in this file: {prev} and {target_pkg}",
                             pos=_node_pos(st),
                             filename=_node_filename(st) or ap,
                         )
@@ -810,7 +918,7 @@ def load_modules_recursive(
                             module_failed = True
                             continue
                         raise ce
-                    import_aliases[alias] = target_pkg
+                    file_aliases[alias] = target_pkg
 
                 # Implicit aliasing (quality-of-life): import std.fs => fs.delete(...)
                 if not (isinstance(alias, str) and alias):
@@ -820,13 +928,13 @@ def load_modules_recursive(
                         if implicit in _RESERVED_IDENTIFIERS:
                             pass
                         else:
-                            prev = import_aliases.get(implicit)
+                            prev = file_aliases.get(implicit)
                             if prev is None:
-                                import_aliases[implicit] = target_pkg
+                                file_aliases[implicit] = target_pkg
                             elif prev != target_pkg:
                                 ce = CompileError(
-                                    f"Implicit import alias '{implicit}' is ambiguous between packages {prev} and {target_pkg}. "
-                                    f"Use 'import ... as <alias>' to disambiguate.",
+                                    f"Implicit import alias '{implicit}' is ambiguous between packages {prev} and {target_pkg} "
+                                    f"in this file. Use 'import ... as <alias>' to disambiguate.",
                                     pos=_node_pos(st),
                                     filename=_node_filename(st) or ap,
                                 )
@@ -878,7 +986,7 @@ def load_modules_recursive(
         async_module = os.path.join("std", "concurrent", "thread_pool.ml")
         resolved, tried, matches, _, _ = _resolve_import(
             async_module, base_dir=entry_root, include_dirs=include_dirs_norm,
-            module="std.concurrent.thread_pool")
+            module="std.concurrent.thread_pool", target=target, native_include_dirs=include_dirs)
         if not resolved:
             tried_s = "\n".join("  - " + path for path in tried)
             raise CompileError(
@@ -900,7 +1008,7 @@ def load_modules_recursive(
     for ap in order:
         merged.extend(cache.get(ap, []))
 
-    return sources.get(entry_abs, ""), merged, import_aliases, packages
+    return sources.get(entry_abs, ""), merged, import_aliases_by_file, packages
 
 @dataclass(frozen=True)
 class ExternSig:
@@ -1263,7 +1371,8 @@ def collect_extern_structs(ml: Any, program: List[Any], packages_by_file: Dict[s
         fn = _node_filename(node)
         if not fn:
             return []
-        ap = os.path.realpath(os.path.abspath(fn))
+        # Native declarations use canonical module identities, not disk paths.
+        ap = fn if fn.startswith("<native:") else os.path.realpath(os.path.abspath(fn))
         pkg = packages_by_file.get(ap)
         if not pkg:
             return []
@@ -1413,7 +1522,8 @@ def collect_extern_sigs(ml: Any, program: List[Any], packages_by_file: Dict[str,
         fn = _node_filename(node)
         if not fn:
             return []
-        ap = os.path.realpath(os.path.abspath(fn))
+        # Native declarations use canonical module identities, not disk paths.
+        ap = fn if fn.startswith("<native:") else os.path.realpath(os.path.abspath(fn))
         pkg = packages_by_file.get(ap)
         if not pkg:
             return []
@@ -1556,6 +1666,8 @@ def compile_to_exe(
     object_pipeline: bool = False,
     object_emit_only: bool = False,
     link_obj_dir: Optional[str] = None,
+    emit: str = "program",
+    version_metadata: tuple[tuple[str, str], ...] = (),
 ) -> None:
     """Compile one MiniLang entry file and its imports to a native image."""
 
@@ -1594,11 +1706,40 @@ def compile_to_exe(
     configure_defines = getattr(ml, "set_compile_defines", None)
     if callable(configure_defines):
         configure_defines(compile_defines or {})
-    source, program, import_aliases, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax)
+    source, program, import_aliases_by_file, packages_by_file = load_modules_recursive(ml, input_ml, include_dirs=include_dirs, keep_going=keep_going, max_errors=max_errors, syntax=syntax, target=target)
+    # Aliases are file-local, so consumers that need a single flat map for
+    # identity purposes get one keyed by `<file>::<alias>`.
+    import_alias_identity = {f"{path}::{alias}": pkg
+                             for path, scope in import_aliases_by_file.items()
+                             for alias, pkg in scope.items()}
+    library_mode = emit == 'library'
+    from . import native_imports, native_link, native_module, native_semantics, shared_runtime
+    native_dependencies = list(getattr(ml, '_native_imports', []))
+    native_enabled = target in ('windows-x64', 'linux-x64') and (library_mode or bool(native_dependencies))
+    module_snapshot = (native_imports.snapshot(ml, program, packages_by_file, import_alias_identity,
+                        input_ml, target, native_dependencies) if library_mode and native_enabled else None)
+    if native_dependencies:
+        incremental_cache = None
+    library_specs = []
+    if library_mode:
+        heap_config = dict(heap_config or {}, library_mode=True)
+        incremental_cache = None
+        program, library_specs = library.prepare_program(ml, program, input_ml, target)
     # Validate interface contracts and lower lambdas, iterators and async sugar
     # only after imports have been combined, so cross-module declarations work.
     if hasattr(ml, "prepare_language_features"):
-        program = ml.prepare_language_features(program)
+        program = ml.prepare_language_features(program, import_aliases_by_file)
+    if native_enabled:
+        # A private/protected method's native symbol includes the mangled
+        # declaration name. Preserve the defining class on inherited methods.
+        for node in library._nodes(program):
+            key = getattr(node, '_ml_native_key', None)
+            if key and isinstance(node, ml.FunctionDef) and '.' in key:
+                node._ml_native_key = key.rsplit('.', 1)[0] + '.' + node.name
+        requested = sorted({key for item in native_dependencies for key in item.semantic_keys})
+        program, semantic_catalog = native_semantics.prepare(program, requested)
+    else:
+        semantic_catalog = {}
 
     extern_sigs = collect_extern_sigs(ml, program, packages_by_file)
 
@@ -1611,12 +1752,16 @@ def compile_to_exe(
         from .minux_runtime import validate_externs
         validate_externs(extern_sigs)
 
-    cg = Codegen(
+    def make_codegen(probe=None):
+        result = Codegen(
         ml,
         source,
         input_ml,
-        heap_config=heap_config,
-        import_aliases=import_aliases,
+        heap_config=copy.deepcopy(heap_config),
+        # Entry-file aliases double as the fallback scope for synthesized nodes
+        # that carry no origin file; every parsed node resolves its own file.
+        import_aliases=import_aliases_by_file.get(os.path.realpath(os.path.abspath(input_ml)), {}),
+        import_aliases_by_file=import_aliases_by_file,
         extern_sigs=extern_sigs,
         extern_structs=extern_structs,
         call_profile=bool(call_profile),
@@ -1625,7 +1770,33 @@ def compile_to_exe(
         # Runtime helpers must use the same subsystem as the PE header.
         subsystem='windows' if int(subsystem) == 2 and target == 'windows-x64' else 'console',
         target=target,
-    )
+        )
+        result.library_specs = library_specs
+        result.library_exports = []
+        if module_snapshot:
+            shared_runtime.prepare_module(result, module_snapshot.config, probe)
+        if native_enabled:
+            native_link.prepare(result, native_dependencies, packages_by_file, input_ml)
+            result.native_semantic_host = not library_mode
+            for key in semantic_catalog:
+                native_semantics.request(result, key)
+        if library_mode:
+            from . import library_boundary
+            library_boundary.prepare(result)
+        return result
+
+    probe = None
+    if module_snapshot:
+        # The first pass plans complete stable symbol names. The second emits
+        # the same program with data/call indirection before any bytes exist.
+        probe = make_codegen()
+        probe.emit_program(copy.deepcopy(program))
+        if target == 'linux-x64':
+            from . import linux_runtime
+            linux_runtime.emit_runtime(probe)
+        native_link.finalize(probe)
+        module_snapshot.enrich_globals(probe)
+    cg = make_codegen(probe)
 
     if incremental_cache and not asm_listing and not dump_labels_out and not debug_info:
         from .incremental import FunctionCache
@@ -1650,7 +1821,8 @@ def compile_to_exe(
     if target in ('linux-x64', 'minux-x64'):
         from . import linux_runtime, minux_runtime
         runtime = minux_runtime if target == 'minux-x64' else linux_runtime
-        runtime.emit_startup(cg)
+        if not library_mode:
+            runtime.emit_startup(cg)
     cg.emit_program(program)
     if getattr(cg, '_incremental_cache', None) is not None:
         cg._incremental_cache.report()
@@ -1674,13 +1846,30 @@ def compile_to_exe(
                           show_addr=asm_show_addr, show_bytes=asm_show_bytes,
                           show_text=asm_show_text, dump_data=asm_dump_data)
         return
+    native_manifest = None
+    runpath = '$ORIGIN' if native_dependencies else None
+    if target == 'windows-x64':
+        native_link.finalize(cg)
+        if module_snapshot:
+            native_manifest = shared_runtime.finalize_module(cg)
 
     if target in ('linux-x64', 'minux-x64'):
-        from .elf import build_elf64, dynamic_size, plan_elf64
+        from .elf import (build_elf64, dynamic_size, plan_elf64,
+                          build_runtime_shared_elf64, shared_dynamic_size,
+                          plan_shared_elf64)
         runtime.emit_runtime(cg)
+        native_link.finalize(cg)
+        if module_snapshot:
+            native_manifest = shared_runtime.finalize_module(cg)
         dynamic_imports = runtime.dynamic_imports(cg)
-        layout = plan_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
-                            dynamic_size(dynamic_imports, target=target), target=target)
+        exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
+        if library_mode:
+            relative_count = len(cg.rdata.patches) + len(cg.data.patches)
+            layout = plan_shared_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
+                shared_dynamic_size(os.path.basename(output_exe), exports, dynamic_imports, relative_count, runpath=runpath))
+        else:
+            layout = plan_elf64(len(cg.asm.buf), len(cg.rdata.data), len(cg.data.data),
+                                dynamic_size(dynamic_imports, target=target, runpath=runpath), target=target)
         text_rva = layout.text_off
         rdata_rva = layout.rdata_off
         data_rva = layout.data_off
@@ -1705,9 +1894,10 @@ def compile_to_exe(
                 raise RuntimeError(f"Unknown ELF patch kind: {kind}")
             cg.asm.buf[pos:pos + 4] = u32(disp)
 
-        for blob, patches in (
-            (cg.rdata.data, getattr(cg.rdata, 'patches', []) or []),
-            (cg.data.data, getattr(cg.data, 'patches', []) or []),
+        relative_relocations = []
+        for blob, patches, section_rva in (
+            (cg.rdata.data, getattr(cg.rdata, 'patches', []) or [], rdata_rva),
+            (cg.data.data, getattr(cg.data, 'patches', []) or [], data_rva),
         ):
             for pos, patch_target, kind in patches:
                 if patch_target not in label_rva_map:
@@ -1715,21 +1905,33 @@ def compile_to_exe(
                 if kind != 'abs64':
                     raise RuntimeError(f"Unknown ELF data patch kind: {kind}")
                 blob[pos:pos + 8] = u64(layout.base + label_rva_map[patch_target])
+                if library_mode:
+                    relative_relocations.append((section_rva + pos, label_rva_map[patch_target]))
 
         debug_sections = {}
         debug_functions = []
         if debug_info:
             from .debug_info import build_dwarf
             debug_sections, debug_functions = build_dwarf(cg.asm, layout.base + layout.text_off)
-        image = build_elf64(
-            bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
-            int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
-            entry_offset=int(cg.asm.labels.get('_start', 0)),
-            imports=dynamic_imports, target=target,
-            debug_sections=debug_sections, debug_functions=debug_functions,
-        )
+        if library_mode:
+            image = build_runtime_shared_elf64(bytes(cg.asm.buf), bytes(cg.rdata.data),
+                bytes(cg.data.data), int(cg.bss.size if getattr(cg, 'bss', None) else 0),
+                os.path.basename(output_exe), exports, dynamic_imports, relative_relocations, runpath=runpath)
+        else:
+            image = build_elf64(
+                bytes(cg.asm.buf), bytes(cg.rdata.data), bytes(cg.data.data),
+                int(getattr(cg, 'bss', None).size if getattr(cg, 'bss', None) is not None else 0),
+                entry_offset=int(cg.asm.labels.get('_start', 0)),
+                imports=dynamic_imports, target=target,
+                debug_sections=debug_sections, debug_functions=debug_functions, runpath=runpath,
+            )
+        if module_snapshot:
+            image = native_module.append_module(image, module_snapshot.envelope(native_manifest))
         with open(output_exe, 'wb') as f:
             f.write(image)
+        native_imports.deploy(native_dependencies, output_exe)
+        if library_mode:
+            library.write_header(library_specs, output_exe)
         # Native Unix hosts require the executable permission bit in addition to
         # a valid ELF image.  Windows cross-builds cannot represent that bit and
         # leave it to the copy/deployment step (WSL tests invoke chmod there).
@@ -1775,6 +1977,9 @@ def compile_to_exe(
     # Build PE with 2-pass layout (important!)
     pe = PEBuilder()
     pe.subsystem = int(subsystem or 3)
+    if library_mode:
+        pe.is_dll = True
+        pe.image_base = 0x180000000
 
     text_sec = pe.add_section('.text', bytes(cg.asm.buf), 0x60000020)
     rdata_sec = pe.add_section('.rdata', bytes(cg.rdata.data), 0x40000040)
@@ -1786,6 +1991,10 @@ def compile_to_exe(
     bss_sec.virt_size = int(getattr(cg, 'bss', None).size) if getattr(cg, 'bss', None) is not None else 0
 
     idata_sec = pe.add_section('.idata', b'', 0xC0000040)
+    if library_mode:
+        from .pe import build_exports
+        exports = [(name, cg.asm.labels[label], size) for name, label, size in cg.library_exports]
+        edata_sec = pe.add_section('.edata', build_exports(os.path.basename(output_exe), exports, 0, 0), 0x40000040)
 
     # First layout
     pe.layout()
@@ -1806,7 +2015,7 @@ def compile_to_exe(
     bss_rva = bss_sec.virt_addr
 
     # Entry is start of .text
-    pe.entry_rva = text_rva
+    pe.entry_rva = 0 if library_mode else text_rva
 
     # Patch labels (rip32 + rel32)
     label_rva_map: Dict[str, int] = {}
@@ -1865,9 +2074,10 @@ def compile_to_exe(
             raise RuntimeError(f"Unknown patch kind: {kind}")
 
     # apply .rdata / .data absolute-address patches
-    for blob, patches in (
-        (cg.rdata.data, getattr(cg.rdata, 'patches', []) or []),
-        (cg.data.data, getattr(cg.data, 'patches', []) or []),
+    base_relocations = []
+    for blob, patches, section_rva in (
+        (cg.rdata.data, getattr(cg.rdata, 'patches', []) or [], rdata_rva),
+        (cg.data.data, getattr(cg.data, 'patches', []) or [], data_rva),
     ):
         for pos, target, kind in patches:
             if target not in label_rva_map:
@@ -1876,11 +2086,22 @@ def compile_to_exe(
                 raise RuntimeError(f"Unknown data patch kind: {kind}")
             target_va = pe.image_base + label_rva_map[target]
             blob[pos:pos + 8] = u64(target_va)
+            base_relocations.append(section_rva + pos)
 
     # update .text with patched bytes
     text_sec.data = bytearray(cg.asm.buf)
     rdata_sec.data = bytearray(cg.rdata.data)
     data_sec.data = bytearray(cg.data.data)
+    if library_mode:
+        edata_sec.data = bytearray(build_exports(os.path.basename(output_exe), exports, text_rva, edata_sec.virt_addr))
+        pe.export_rva, pe.export_size = edata_sec.virt_addr, len(edata_sec.data)
+
+    # The loader must rebase absolute data pointers in EXEs as well as DLLs.
+    reloc_sec = pe.add_section('.reloc', build_base_relocations(base_relocations), 0x42000040)
+    pe.layout()
+    pe.reloc_rva, pe.reloc_size = reloc_sec.virt_addr, len(reloc_sec.data)
+    if emit == 'program':
+        pe.add_version_resource(version_metadata)
 
     if debug_info:
         from .debug_info import build_dwarf
@@ -1900,8 +2121,13 @@ def compile_to_exe(
         pe.debug_size = 28
 
     exe = pe.build()
+    if module_snapshot:
+        exe = native_module.append_module(exe, module_snapshot.envelope(native_manifest))
     with open(output_exe, 'wb') as f:
         f.write(exe)
+    native_imports.deploy(native_dependencies, output_exe)
+    if library_mode:
+        library.write_header(library_specs, output_exe)
 
     if isinstance(dump_labels_out, str) and dump_labels_out:
         labels: List[Tuple[str, int]] = []
@@ -2241,7 +2467,7 @@ def main(argv: List[str]) -> int:
                         help='write macOS .mlo fragments to output-parent/tmp/output-stem without linking')
     parser.add_argument('--link-obj-dir', metavar='DIR',
                         help='link previously emitted macOS .mlo fragments; input argument is ignored')
-    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64', 'macos-arm64'),
+    parser.add_argument('--target', default='windows-x64', choices=('windows-x64', 'linux-x64', 'minux-x64', 'macos-arm64', 'win-lib', 'windows-lib', 'linux-lib'),
                         help='native output target (default: windows-x64)')
     parser.add_argument('--incremental-cache', metavar='DIR',
                         help='reuse validated native functions across changed builds')
@@ -2303,6 +2529,16 @@ def main(argv: List[str]) -> int:
                         help='console|cui or windows|window|gui (Windows PE flag; accepted for macOS apps)')
 
     args = parser.parse_args(argv[1:])
+    library_aliases = {'win-lib': 'windows-x64', 'windows-lib': 'windows-x64', 'linux-lib': 'linux-x64'}
+    if args.target in library_aliases:
+        args.target = library_aliases[args.target]
+        args.emit = 'library'
+    embedded = project_build.resources if project_build is not None else ()
+    packed_windows = args.target == 'windows-x64' and not pack_options.upx
+    library_builtin = args.target in ('windows-x64', 'linux-x64') and not pack_options.upx
+    if embedded and ((pack_options.mode and not packed_windows) or args.target not in ('windows-x64', 'linux-x64')):
+        print("CompileOptionError: embedded resources require Windows x64 with built-in packing or an unpacked Windows/Linux x64 image")
+        return 2
     if args.debug_info and args.emit != 'program':
         print('CompileOptionError: --debug-info currently requires program output')
         return 2
@@ -2320,6 +2556,10 @@ def main(argv: List[str]) -> int:
         return 2
     if args.debug_info and (args.object_pipeline or args.object_emit_only or args.link_obj_dir):
         print('CompileOptionError: --debug-info currently requires the monolithic pipeline')
+        return 2
+
+    if args.emit == 'library' and ((pack_options.mode and not library_builtin) or args.object_pipeline or args.debug_info or args.pdb):
+        print('CompileOptionError: library packing requires the built-in Windows or Linux x64 packer and no object linking or debug options')
         return 2
     if args.debug_info and pack_options.mode:
         print('CompileOptionError: --debug-info currently requires an unpacked program')
@@ -2371,11 +2611,32 @@ def main(argv: List[str]) -> int:
         return 2
 
     project_digest = ""
-    project_cache_enabled = bool(project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile and not args.object_pipeline and not args.object_emit_only and not args.link_obj_dir and not str(out).lower().endswith('.app'))
+    project_cache_enabled = bool(args.emit == 'program' and project_build is not None and project_build.incremental and not args.asm and not args.dump_labels and not args.debug_info and not pack_options.mode and not args.pgo_profile and not args.object_pipeline and not args.object_emit_only and not args.link_obj_dir and not str(out).lower().endswith('.app'))
     if project_cache_enabled:
         try:
             project_digest = project_fingerprint(project_build, inp, include_dirs)
-            if project_restore(project_build, project_digest, out):
+            restored = project_restore(project_build, project_digest, out)
+            if restored and project_build.native_inputs:
+                # The image cache does not own deployed DLL/SO copies. Resolve
+                # the import graph again so deleted/replaced runtime files are
+                # restored even when the output lies outside all source roots.
+                try:
+                    cached_frontend = load_minilang_frontend(inp)
+                    configure_target = getattr(cached_frontend, "set_compile_target", None)
+                    if callable(configure_target):
+                        configure_target(args.target)
+                    configure_defines = getattr(cached_frontend, "set_compile_defines", None)
+                    if callable(configure_defines):
+                        configure_defines(compile_defines)
+                    load_modules_recursive(cached_frontend, inp, include_dirs=include_dirs,
+                                           syntax=args.syntax, target=args.target)
+                    from . import native_imports
+                    native_imports.deploy(getattr(cached_frontend, "_native_imports", []), out)
+                except Exception:
+                    # A cache optimization must not bypass the ordinary
+                    # compilation path's diagnostics on a changed input.
+                    restored = False
+            if restored:
                 print(f"OK: cache hit; restored {out}")
                 return 0
         except OSError as e:
@@ -2443,7 +2704,7 @@ def main(argv: List[str]) -> int:
         heap_config['gc_disable_periodic'] = True
 
     try:
-        if args.emit == 'library':
+        if args.emit == 'library' and args.target in ('minux-x64', 'macos-arm64'):
             library.compile_library(inp, out, args.target, compile_defines, syntax=args.syntax)
             library_arch = 'ARM64 Mach-O' if args.target == 'macos-arm64' else 'x64'
             print(f"OK: wrote {out} (native {library_arch} shared library, MiniLang Python compiler {COMPILER_VERSION})")
@@ -2475,8 +2736,9 @@ def main(argv: List[str]) -> int:
             object_pipeline=args.object_pipeline,
             object_emit_only=args.object_emit_only,
             link_obj_dir=args.link_obj_dir,
-            incremental_cache=(str(project_build.cache_dir)
-                if project_build is not None else args.incremental_cache)
+            emit=args.emit,
+            version_metadata=project_build.metadata if project_build is not None else (),
+            incremental_cache=(str(project_build.cache_dir) if project_build is not None else args.incremental_cache)
                 if not args.no_incremental and (project_build is None or project_build.incremental) else None,
         )
 
@@ -2570,6 +2832,11 @@ def main(argv: List[str]) -> int:
 
     if args.object_emit_only:
         return 0
+    try:
+        append_resources(out, embedded)
+    except OSError as e:
+        print(f"ProjectError: cannot write embedded resources: {e}")
+        return 2
 
     if pack_options.mode == 'compile':
         try:

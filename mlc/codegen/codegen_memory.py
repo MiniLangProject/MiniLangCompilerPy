@@ -56,7 +56,7 @@ THREAD_TLAB_END_OFFSET = 192
 THREAD_HEAP_PROFILE_KIND_OFFSET = 216
 
 # GC
-GC_MARK_STACK_QWORDS = 8388608  # 64 MiB reserved maximum; 64 KiB initially committed
+GC_MARK_STACK_QWORDS = 33554432  # 256 MiB reserved maximum; 64 KiB initially committed
 GC_DEFAULT_BYTES_LIMIT = 64 << 20  # 64 MiB periodic GC trigger (if enabled)
 GC_DISABLE_PERIODIC_LIMIT = 0x7FFFFFFFFFFFFFFF
 GC_YOUNG_DEFAULT_BYTES_LIMIT = 8 << 20  # small-object pressure trigger
@@ -2134,6 +2134,30 @@ class CodegenMemory:
                 a.mov_rax_rip_qword(glb)
                 a.call(L_MARK_VALUE)
 
+        # Native modules register private global slots before initialization.
+        # The list can grow without baking a DLL's private root count into the
+        # host, so replacing a compatible DLL preserves collector reachability.
+        if 'ml_native_roots_head' in self.data.labels:
+            a.mov_rax_rip_qword('ml_native_roots_head')
+            a.mov_r64_r64('r13', 'rax')
+            a.mark(L_BODY + '_native_roots')
+            a.test_r64_r64('r13', 'r13')
+            a.jcc('e', L_ROOT_FRAMES)
+            a.mov_r64_membase_disp('r14', 'r13', 8)
+            a.mov_r64_membase_disp('rbx', 'r13', 16)
+            a.mark(L_BODY + '_native_root_slot')
+            a.test_r64_r64('rbx', 'rbx')
+            a.jcc('e', L_BODY + '_native_roots_next')
+            a.mov_r64_membase_disp('rax', 'r14', 0)
+            a.mov_r64_membase_disp('rax', 'rax', 0)
+            a.call(L_MARK_VALUE)
+            a.add_r64_imm('r14', 8)
+            a.dec_r64('rbx')
+            a.jmp(L_BODY + '_native_root_slot')
+            a.mark(L_BODY + '_native_roots_next')
+            a.mov_r64_membase_disp('r13', 'r13', 0)
+            a.jmp(L_BODY + '_native_roots')
+
         a.mark(L_ROOT_FRAMES)
         if threaded_gc:
             a.mov_rax_rip_qword("thread_contexts_head")
@@ -2996,6 +3020,7 @@ class CodegenMemory:
         a.mark('fn_incref')
         if not MEMORY_ENABLE_REFCOUNT:
             a.ret()
+            return
         lid = self.new_label_id()
         l_ret = f"incref_ret_{lid}"
 
@@ -3039,6 +3064,7 @@ class CodegenMemory:
         a.mark('fn_decref')
         if not MEMORY_ENABLE_REFCOUNT:
             a.ret()
+            return
         lid = self.new_label_id()
         l_ret = f"decref_ret_{lid}"
         l_push = f"decref_push_{lid}"

@@ -1,0 +1,116 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+import std.math.bigint as big;
+import std.math.ec as ec;
+import std.math.ec.field as fields;
+import std.math.ec.curves as curves;
+
+dynamic expect(bool condition, string label)
+{
+    if (!condition) { return error(1, "Elliptic curve: " + label); }
+    return true;
+}
+
+dynamic expectPoint(dynamic point, string x, string y, string label)
+{
+    dynamic affine = ec.coordinates(point);
+    return expect(big.toDecimal(affine[0]) == x && big.toDecimal(affine[1]) == y, label);
+}
+
+bool shouldCancel(dynamic state)
+{
+    state[0] = state[0] + 1;
+    return state[0] >= 3;
+}
+
+dynamic customCurves()
+{
+    dynamic prime = fields.prime(17);
+    dynamic shortCurve = ec.shortWeierstrass(prime,2,2);
+    dynamic g = ec.point(shortCurve,5,1);
+    expectPoint(ec.double(g),"6","3","short Weierstrass doubling");
+    expect(ec.isIdentity(ec.multiply(g,19)),"19 G is the identity");
+    expect(ec.isIdentity(ec.subtract(g,g)) && ec.isIdentity(ec.multiply(g,0)),"identity and inverse");
+    expect(ec.equal(ec.multiply(g,-3),ec.negate(ec.multiply(g,3))),"negative scalar");
+    expect(typeof(try(ec.point(shortCurve,5,0))) == "error","invalid point");
+    expect(typeof(try(ec.shortWeierstrass(prime,0,0))) == "error","singular curve");
+    expect(typeof(try(ec.add(g,ec.identity(ec.shortWeierstrass(prime,2,3))))) == "error","cross-curve addition");
+    dynamic same = ec.point(ec.shortWeierstrass(fields.prime(17),2,2),5,1);
+    expect(ec.equal(g,same) && ec.equal(ec.add(g,same),ec.double(g)),"separately constructed equivalent curves");
+    expect(typeof(try(fields.prime(15))) == "error","composite characteristic");
+
+    // Independent affine long-Weierstrass vectors over GF(17).
+    dynamic general = ec.weierstrass(prime,1,2,3,4,5);
+    dynamic p = ec.point(general,9,15);
+    dynamic q = ec.point(general,12,10);
+    expectPoint(ec.add(p,q),"14","16","long Weierstrass addition");
+    expectPoint(ec.double(p),"1","11","long Weierstrass doubling");
+    expectPoint(ec.multiply(p,7),"14","1","long Weierstrass scalar multiplication");
+    expectPoint(ec.double(ec.point(ec.montgomery(prime,5,3),1,5)),"0","0","Montgomery model with B != 1");
+
+    // This Edwards doubling leaves its affine chart. Its Weierstrass point
+    // remains usable for subsequent group operations.
+    dynamic ed = ec.twistedEdwards(prime,1,4);
+    dynamic edPoint = ec.point(ed,3,5);
+    dynamic exceptional = ec.double(edPoint);
+    dynamic mapped = ec.weierstrassCoordinates(exceptional);
+    expect(typeof(try(ec.coordinates(exceptional))) == "error" && big.toDecimal(mapped[0]) == "13" && big.toDecimal(mapped[1]) == "0",
+        "Edwards point outside its affine chart");
+    expect(ec.equal(ec.weierstrassPoint(ed,13,0),exceptional) && ec.isIdentity(ec.double(exceptional)),"Edwards projective closure");
+    expectPoint(ec.identity(ed),"0","1","Edwards affine identity");
+
+    dynamic gf16 = fields.binaryField(19);
+    dynamic binaryCurve = ec.weierstrass(gf16,1,1,0,0,1);
+    expectPoint(ec.double(ec.point(binaryCurve,1,6)),"0","1","binary Weierstrass doubling");
+    dynamic supersingular = ec.weierstrass(gf16,0,0,1,0,0);
+    dynamic sp = ec.point(supersingular,0,0);
+    expectPoint(ec.double(sp),"0","1","characteristic-two a3 term");
+    expect(ec.isIdentity(ec.multiply(sp,3)),"characteristic-two group order");
+    expect(typeof(try(fields.binaryField(21))) == "error","reducible binary polynomial");
+
+    dynamic gf9 = fields.extension(fields.prime(3),[1,0,1]);
+    dynamic extensionCurve = ec.shortWeierstrass(gf9,1,1);
+    dynamic ep = ec.point(extensionCurve,[0,1],1);
+    dynamic twice = ec.coordinates(ec.double(ep));
+    expect(big.toDecimal(twice[0][0]) == "1" && big.toDecimal(twice[0][1]) == "1" &&
+        big.toDecimal(twice[1][0]) == "0" && big.toDecimal(twice[1][1]) == "0","non-base point over GF(3^2)");
+    expect(ec.isIdentity(ec.multiply(ep,4)),"extension field scalar multiplication");
+    expect(typeof(try(fields.extension(fields.prime(3),[2,0,1]))) == "error","reducible odd-characteristic polynomial");
+}
+
+dynamic namedCurves()
+{
+    dynamic scalar = big.fromDecimal("8275010459161273218802051641626671116172076035483901450597468136928");
+    dynamic vectors = [
+        ["secp256k1","113276771467704073066902173561118091551595858779013906104663472581263448681373",
+            "69656277166529685376655863613177571249262186816489894917308109515348230537228"],
+        ["p-256","59738601324900239266902138697469108633784839149767194934748614040348318871860",
+            "51619214866624553231476014958896081849924143344651950046890396003277989127754"],
+        ["curve25519","46118947459820103214494589968231627741320549612259868115885220919888254092581",
+            "9437615604252928080258092195540226070625931987844187311351487646644044890417"],
+        ["ed25519","1163842966961494138536818261082231105764482895807434726880248580799270880091",
+            "11446025514369607395907738264954860564857779660700411279200940940787648540525"],
+        ["sect409r1","155860342044420979135877752554727280814013963271084285183823986234316024742077491192253003819974490781241782715896132469655",
+            "616609693816015336276861181425843388649282064456846178114407704084995491688396186549933828509241395936134180267244803211557"]
+    ];
+    foreach (vector in vectors) {
+        dynamic domain = curves.get(vector[0]);
+        expectPoint(ec.multiply(domain.generator,scalar),vector[1],vector[2],"independent scalar vector " + vector[0]);
+    }
+    foreach (name in curves.names()) {
+        dynamic domain = curves.get(name);
+        expect(!ec.isIdentity(domain.generator) && ec.isIdentity(ec.multiply(domain.generator,domain.order)),"generator order " + name);
+    }
+    dynamic named = curves.get("secp256k1");
+    dynamic calls = [0];
+    dynamic cancelled = try(ec.multiply(named.generator,scalar,shouldCancel,calls));
+    expect(typeof(cancelled) == "error" && cancelled.code == 1650 && calls[0] == 3,"cooperative cancellation");
+    expect(typeof(try(curves.get("unknown-example-curve"))) == "error","unknown name");
+}
+
+int main(dynamic args)
+{
+    customCurves();
+    namedCurves();
+    print("Elliptic curves OK");
+    return 0;
+}

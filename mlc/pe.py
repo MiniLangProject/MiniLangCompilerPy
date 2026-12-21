@@ -4,11 +4,55 @@ PE32+ (Windows x64) writer utilities.
 
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from .tools import align_up, u16, u32, u64
+
+
+def _version_block(key: str, kind: int, value: bytes = b'', children: tuple[bytes, ...] = ()) -> bytes:
+    key_bytes = key.encode('utf-16le') + b'\0\0'
+    body = bytearray(key_bytes + bytes(-(6 + len(key_bytes)) % 4) + value)
+    for child in children:
+        body += bytes(-(6 + len(body)) % 4) + child
+    length = 6 + len(body)
+    if length > 0xffff:
+        raise ValueError('Windows version resource exceeds 65535 bytes')
+    return struct.pack('<HHH', length, len(value) // 2 if kind else len(value), kind) + body
+
+
+def _version_info(metadata: tuple[tuple[str, str], ...]) -> bytes:
+    version = dict(metadata).get('FileVersion', '')
+    parts = [0, 0, 0, 0]
+    if version:
+        if not re.fullmatch(r'[0-9]{1,5}(?:\.[0-9]{1,5}){0,3}', version):
+            raise ValueError('metadata version must have one to four decimal components (0 to 65535 each)')
+        components = [int(part) for part in version.split('.')]
+        if any(part > 65535 for part in components):
+            raise ValueError('metadata version must have one to four decimal components (0 to 65535 each)')
+        parts[:len(components)] = components
+        metadata += (('ProductVersion', version),)
+    else:
+        # Some Windows consumers require FileVersion to retain the string table.
+        metadata += (('FileVersion', '0.0.0.0'),)
+    major_minor = (parts[0] << 16) | parts[1]
+    patch_build = (parts[2] << 16) | parts[3]
+    fixed = struct.pack('<13I', 0xFEEF04BD, 0x10000, major_minor, patch_build,
+                        major_minor, patch_build, 0x3f, 0, 0x40004, 1, 0, 0, 0)
+    strings = tuple(_version_block(key, 1, value.encode('utf-16le') + b'\0\0')
+                    for key, value in metadata)
+    table = _version_block('000004B0', 1, children=strings)  # Neutral language, Unicode.
+    translation = _version_block('Translation', 0, struct.pack('<HH', 0, 1200))
+    return _version_block('VS_VERSION_INFO', 0, fixed, (
+        _version_block('StringFileInfo', 1, children=(table,)),
+        _version_block('VarFileInfo', 1, children=(translation,)),
+    ))
+
+
+_RESOURCE_DATA_ENTRY = 72
+_RESOURCE_PAYLOAD = _RESOURCE_DATA_ENTRY + 16
 
 
 @dataclass
@@ -65,6 +109,16 @@ class PEBuilder:
         sec = Section(name=name, data=bytearray(data), characteristics=characteristics)
         self.sections.append(sec)
         return sec
+
+    def add_version_resource(self, metadata: tuple[tuple[str, str], ...]) -> None:
+        if not metadata:
+            return
+        info = _version_info(metadata)
+        # Three single-entry directories: RT_VERSION, resource ID 1, neutral language.
+        directory = b''.join(struct.pack('<IIHHHHII', 0, 0, 0, 0, 0, 1, key, offset)
+                             for key, offset in ((16, 0x80000018), (1, 0x80000030), (0, _RESOURCE_DATA_ENTRY)))
+        data_entry = struct.pack('<IIII', 0, len(info), 1200, 0)
+        self.add_section('.rsrc', directory + data_entry + info, 0x40000040)
 
     def layout(self) -> None:
         """Assign RVAs / file offsets for all sections and compute header sizes."""
@@ -163,7 +217,7 @@ class PEBuilder:
 
         subsystem = int(getattr(self, "subsystem", 3) or 3)
         dll_chars = 0x0100 | 0x8000  # NX_COMPAT | TERMINAL_SERVER_AWARE
-        if self.is_dll:
+        if self.reloc_size:
             dll_chars |= 0x0040  # DYNAMIC_BASE
 
         opt = bytearray()
@@ -193,6 +247,10 @@ class PEBuilder:
         dirs = [(0, 0)] * 16
         dirs[0] = (self.export_rva, self.export_size)
         dirs[1] = (self.import_rva, self.import_size)
+        resource = next((section for section in self.sections if section.name == '.rsrc'), None)
+        if resource is not None:
+            dirs[2] = (resource.virt_addr, len(resource.data))
+            struct.pack_into('<I', resource.data, _RESOURCE_DATA_ENTRY, resource.virt_addr + _RESOURCE_PAYLOAD)
         dirs[5] = (self.reloc_rva, self.reloc_size)
         dirs[6] = (self.debug_rva, self.debug_size)
         for rva, sz in dirs:
@@ -263,6 +321,37 @@ def _exports(name: str, exports: list[tuple[str, int, int]], text_rva: int, base
     directory = struct.pack('<IIHHIIIIIII', 0, 0, 0, 0, base_rva + strings_off, 1,
                             count, count, base_rva + funcs, base_rva + names, base_rva + ordinals)
     return directory + func_table + name_table + ordinal_table + strings
+
+
+def build_exports(name: str, exports: list[tuple[str, int, int]], text_rva: int, base_rva: int) -> bytes:
+    """Serialize the public exports of a full-runtime DLL."""
+    return _exports(name, exports, text_rva, base_rva)
+
+
+def build_base_relocations(relocations: list[int]) -> bytes:
+    """Group absolute 64-bit pointer RVAs into PE loader relocation blocks.
+
+    Code uses RIP-relative addressing; only pointers stored in data need
+    IMAGE_REL_BASED_DIR64 fixups. Each block is padded to a DWORD boundary.
+    """
+    addresses = sorted(set(int(value) for value in relocations))
+    if not addresses:
+        return struct.pack('<IIHH', 0, 12, 0, 0)
+    blocks = bytearray()
+    index = 0
+    while index < len(addresses):
+        page = addresses[index] & ~0xFFF
+        entries = bytearray()
+        while index < len(addresses) and addresses[index] & ~0xFFF == page:
+            address = addresses[index]
+            if address < 0 or address > 0xFFFFFFF8:
+                raise ValueError('PE base relocation lies outside the image RVA range')
+            entries += u16(0xA000 | (address - page))
+            index += 1
+        if len(entries) % 4:
+            entries += u16(0)  # IMAGE_REL_BASED_ABSOLUTE padding.
+        blocks += struct.pack('<II', page, 8 + len(entries)) + entries
+    return bytes(blocks)
 
 
 def build_dll(text: bytes, name: str, exports: list[tuple[str, int, int]]) -> bytes:

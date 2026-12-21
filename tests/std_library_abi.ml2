@@ -1,0 +1,18 @@
+// Copyright 2026 Nils Kopal. SPDX-License-Identifier: Apache-2.0
+// Regression fixture: a library consumer that imports std must compile against
+// the compiler's own native copy helper (`__ml_lib_memmove`) without an ABI
+// clash. 1.3.34 declared std.bytes._copyWords with `returns ptr` while the
+// helper binds the same Windows symbol with `returns void`.
+import std.bytes as bin;
+import std.memory as mem;
+import std.concurrent.shared_value as shared_value;
+
+int stdLibraryAbiProbe(dynamic values)
+{
+    dynamic buffer = bin.alloc(16);
+    bin.writeU64LE(buffer, 0, 42);
+    mem.writeNative(nativeBytesPtr(buffer), bin.sub(buffer, 0, 8));
+    dynamic block = shared_value.allocate(64);
+    if (block != 0) { shared_value.free(block); }
+    return bin.readU64LE(buffer, 0);
+}

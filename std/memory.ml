@@ -24,18 +24,89 @@ const MAX_SNAPSHOT_ASSET_BYTES = 1073741824
 const SNAPSHOT_CHUNK_BYTES = 1048576
 
 #if TARGET_OS == "windows"
+/// Reserves native backing storage through the current platform allocator.
+/// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
+/// @param size Region or allocation size in bytes.
+/// @param allocationType Windows reservation and commitment flags.
+/// @param protect Requested Windows page protection flags.
+/// @returns Native allocation address or the platform failure sentinel.
 extern function _reserve(address as ptr, size as u64, allocationType as u32, protect as u32) from "kernel32.dll" symbol "VirtualAlloc" returns ptr
+/// Releases native backing storage through the current platform allocator.
+/// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
+/// @param size Region or allocation size in bytes.
+/// @param freeType Windows release flags.
+/// @returns Native release status; the platform wrapper interprets success.
 extern function _release(address as ptr, size as u64, freeType as u32) from "kernel32.dll" symbol "VirtualFree" returns bool
+/// Changes the access protection of a native memory region.
+/// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
+/// @param size Region or allocation size in bytes.
+/// @param protection Requested native page protection flags.
+/// @param oldProtection Writable buffer receiving the previous Windows protection flags.
+/// @returns Native protection status; the platform wrapper interprets success.
 extern function _protect(address as ptr, size as u64, protection as u32, oldProtection as bytes) from "kernel32.dll" symbol "VirtualProtect" returns bool
-extern function _copy(destination as ptr, source as bytes, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
-extern function _copyNative(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+/// Copies managed byte contents into a native destination region.
+/// @internal
+/// @param destination Native address receiving the copied bytes.
+/// @param source Source bytes or native source address, according to the binding signature.
+/// @param count Maximum number of bytes to transfer.
+extern function _copy(destination as ptr, source as bytes, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
+/// Moves bytes between two native addresses.
+/// @internal
+/// @param destination Native address receiving the copied bytes.
+/// @param source Source bytes or native source address, according to the binding signature.
+/// @param count Maximum number of bytes to transfer.
+extern function _copyNative(destination as ptr, source as ptr, count as u64) from "kernel32.dll" symbol "RtlMoveMemory" returns void
+/// Positions a Windows file handle before a direct region read.
+/// @internal
+/// @param handle Open native file handle.
+/// @param distance Requested signed file-position displacement.
+/// @param newPosition Optional native address receiving the resulting file position.
+/// @param method Windows file-position origin selector.
+/// @returns Whether the requested file-position change succeeded.
 extern function _seekFile(handle as ptr, distance as i64, newPosition as ptr, method as u32) from "kernel32.dll" symbol "SetFilePointerEx" returns bool
+/// Reads a Windows file handle directly into native region memory.
+/// @internal
+/// @param handle Open native file handle.
+/// @param output Native destination address for the read.
+/// @param count Maximum number of bytes to transfer.
+/// @param actual Writable buffer receiving the transferred byte count.
+/// @param overlapped Optional Windows overlapped-operation pointer.
+/// @returns Whether the native read call succeeded.
 extern function _readFile(handle as ptr, output as ptr, count as u32, actual as bytes, overlapped as ptr) from "kernel32.dll" symbol "ReadFile" returns bool
 #elif TARGET_OS == "minux"
+/// Reserves native backing storage through the current platform allocator.
+/// @internal
+/// @param size Region or allocation size in bytes.
+/// @returns Native allocation address or the platform failure sentinel.
 extern function _reserve(size as u64) from "libc.so.1" symbol "malloc" returns ptr
+/// Releases native backing storage through the current platform allocator.
+/// @internal
+/// @param address Native region address, or zero when requesting an allocator-selected address.
 extern function _release(address as ptr) from "libc.so.1" symbol "free" returns void
+/// Copies managed byte contents into a native destination region.
+/// @internal
+/// @param destination Native address receiving the copied bytes.
+/// @param source Source bytes or native source address, according to the binding signature.
+/// @param count Maximum number of bytes to transfer.
+/// @returns Native copy result, unused by this module.
 extern function _copy(destination as ptr, source as bytes, count as u64) from "libc.so.1" symbol "memmove" returns ptr
+/// Moves bytes between two native addresses.
+/// @internal
+/// @param destination Native address receiving the copied bytes.
+/// @param source Source bytes or native source address, according to the binding signature.
+/// @param count Maximum number of bytes to transfer.
+/// @returns Native move result, unused by this module.
 extern function _copyNative(destination as ptr, source as ptr, count as u64) from "libc.so.1" symbol "memmove" returns ptr
+/// Reads a native file handle at an explicit byte offset.
+/// @internal
+/// @param handle Open native file handle.
+/// @param output Native destination address for the read.
+/// @param count Maximum number of bytes to transfer.
+/// @param offset Byte offset at which the mapping or read begins.
+/// @returns Number of bytes read, or a negative native error result.
 extern function _preadFile(handle as int, output as ptr, count as u64, offset as i64) from "libminilang_minux.so" symbol "mlc_pread" returns i64
 #else
 #if TARGET_OS == "macos"
@@ -70,6 +141,8 @@ extern function _preadFile(handle as int, output as ptr, count as u64, offset as
 #endif
 #endif
 
+/// Tracks a native backing allocation and its consumed byte count.
+/// @internal
 struct Block
   address
   capacity
@@ -82,20 +155,28 @@ struct Blob
   address
   size
 
+  /// Returns the byte length recorded for this blob.
+  /// Returns: The blob payload length, including after its owning space is closed.
   function len()
     return this.size
   end function
 
   /// Copy a range to an ordinary MiniLang bytes object.
+  /// Returns: A managed bytes copy, or an error for a closed space or invalid range.
+  /// @param offset Zero-based byte offset within this blob.
+  /// @param count Number of bytes to copy, including zero.
   function read(offset, count)
     return std.memory.readBlob(this, offset, count)
   end function
 
+  /// Copies this entire blob into an ordinary managed bytes value.
+  /// Returns: The copied bytes, or an error if the owning space is closed.
   function toBytes()
     return this.read(0, this.size)
   end function
 
   /// Native payload address for APIs that accept ptr. Caller owns its lifetime.
+  /// Returns: The native payload address, or zero when the owning space is closed.
   function nativePtr()
     if this.space.closed then return 0 end if
     return this.address
@@ -115,66 +196,112 @@ struct Space
   sealed
   closed
 
+  /// Registers an empty named space with the default initial block capacity.
+  /// Returns: The new Space, or an error for an invalid or duplicate name.
+  /// @param name Non-empty unique name for the live space.
   static function new(name)
     return std.memory.create(name)
   end function
 
+  /// Registers a space with a requested minimum initial block capacity.
+  /// Returns: The new Space with page-rounded capacity, or a validation error.
+  /// @param name Non-empty unique name for the live space.
+  /// @param minimumBytes Requested initial capacity in bytes, from 1 through MAX_SNAPSHOT_ASSET_BYTES.
   static function withCapacity(name, minimumBytes)
     return std.memory.createWithCapacity(name, minimumBytes)
   end function
 
+  /// Restores a named space from an MLSPACE1 or MLSPACE2 snapshot.
+  /// Returns: The restored Space, or an I/O, format or duplicate-name error.
+  /// @param path Snapshot file to read.
   static function fromFile(path)
     return std.memory.fromFile(path)
   end function
 
+  /// Clones managed bytes into this space under a new asset name.
+  /// Returns: Region-owned bytes, or an error for invalid input or unavailable storage.
+  /// @param name Non-empty asset name not already registered in this space.
+  /// @param data Managed bytes value to clone.
   function addBytes(name, data)
     return std.memory.addBytes(this, name, data)
   end function
 
+  /// Copies bytes into this space as a native Blob view.
+  /// Returns: The new Blob, or an error for invalid input or unavailable storage.
+  /// @param name Non-empty asset name not already registered in this space.
+  /// @param data Managed bytes value to copy.
   function addBlob(name, data)
     return std.memory.addBlob(this, name, data)
   end function
 
   /// Clone a supported MiniLang value graph into this space.
+  /// Returns: The region-owned clone, or an error; failed allocations are rolled back.
+  /// @param name Non-empty unused asset name.
+  /// @param value Supported self-contained MiniLang value graph to clone.
   function add(name, value)
     return std.memory.add(this, name, value)
   end function
 
   /// Build a value and then clone its graph into this space.
+  /// Returns: The cloned result, or the loader or storage error.
+  /// @param name Non-empty unused name for the generated asset.
+  /// @param loader Zero-argument function producing the value graph.
   function load(name, loader)
     return std.memory.load(this, name, loader)
   end function
 
+  /// Loads a file directly into a region-owned MiniLang bytes object.
+  /// Returns: Region-owned bytes, or an I/O, validation or allocation error.
+  /// @param name Non-empty unused asset name.
+  /// @param path File whose complete contents are loaded.
   function loadBytes(name, path)
     return std.memory.loadBytes(this, name, path)
   end function
 
+  /// Loads file contents directly into a native Blob in this space.
+  /// Returns: The new Blob, or an I/O, validation or allocation error.
+  /// @param name Non-empty unused asset name.
+  /// @param path File whose complete contents are loaded.
   function loadBlob(name, path)
     return std.memory.loadBlob(this, name, path)
   end function
 
+  /// Looks up a named asset in this space.
+  /// Returns: The stored value, or void if absent or this space is closed.
+  /// @param name Asset name to look up.
   function get(name)
     return std.memory.asset(this, name)
   end function
 
+  /// Checks whether this open space contains an asset name.
+  /// Returns: True when the name is present; false for missing names or a closed space.
+  /// @param name Asset name to test.
   function has(name)
     return std.memory.has(this, name)
   end function
 
+  /// Removes an asset name without reclaiming its backing allocation.
+  /// Returns: True when removed; false for a missing asset or a closed or sealed space.
+  /// @param name Asset name to remove.
   function remove(name)
     return std.memory.remove(this, name)
   end function
 
   /// Reject further writes and protect completed OS memory mappings.
+  /// Returns: True when sealed, or an error; MinUX uses a logical seal without page protection.
   function seal()
     return std.memory.seal(this)
   end function
 
+  /// Writes this space and its named assets to a versioned snapshot.
+  /// Returns: Number of snapshot bytes written, or an error.
+  /// @param path Destination file, created or replaced by the file API.
   function save(path)
     return std.memory.save(this, path)
   end function
 
   /// Release every native block and remove the global name.
+  /// Returns: True if already closed or all block releases succeeded; false on release failure.
   function close()
     return std.memory.close(this)
   end function
@@ -183,10 +310,17 @@ end struct
 // Imported module globals must have constexpr initializers.
 _spaces = void
 
+/// Creates and registers an empty space using the default block capacity.
+/// Returns: The new Space, or an invalid-name or duplicate-name error.
+/// @param name Non-empty unique live-space name.
 function synchronized create(name)
   return createWithCapacity(name, DEFAULT_BLOCK_BYTES)
 end function
 
+/// Creates a named space with page-rounded initial block capacity.
+/// Returns: The new Space, or an invalid-name, duplicate-name or capacity error.
+/// @param name Non-empty unique live-space name.
+/// @param minimumBytes Minimum first-block capacity, between 1 and MAX_SNAPSHOT_ASSET_BYTES.
 function synchronized createWithCapacity(name, minimumBytes)
   global _spaces
   if typeof(name) != "string" or len(name) == 0 then return error(1, "std.memory: invalid space name") end if
@@ -204,22 +338,35 @@ function synchronized createWithCapacity(name, minimumBytes)
 end function
 
 /// Find a live space by name, or return void.
+/// Returns: The matching Space, or void when no such space is registered.
+/// @param name Registered live-space name to look up.
 function synchronized get(name)
   if _spaces == void then return end if
   return _spaces.get(name)
 end function
 
+/// Looks up an asset in an open memory space.
+/// Returns: The stored value, or void if the space is invalid, closed or the name is absent.
+/// @param space Space owning the named asset.
+/// @param name Asset key to look up.
 function synchronized asset(space, name)
   if not (space is Space) or space.closed then return end if
   return space.index.get(name)
 end function
 
+/// Tests for an asset name in a live space.
+/// Returns: True if the name exists; false for invalid or closed spaces and missing names.
+/// @param space Space whose asset index is queried.
+/// @param name Asset name to test.
 function synchronized has(space, name)
   if not (space is Space) or space.closed then return false end if
   return space.index.has(name)
 end function
 
 /// Remove a name. Storage is retained until close(), as with an arena.
+/// Returns: True if the name was removed; otherwise false. The underlying allocation remains owned by the space.
+/// @param space Open, unsealed Space containing the asset.
+/// @param name Asset name to remove.
 function synchronized remove(space, name)
   if not (space is Space) or space.closed or space.sealed then return false end if
   if not space.index.remove(name) then return false end if
@@ -231,6 +378,11 @@ function synchronized remove(space, name)
   return true
 end function
 
+/// Copies a validated range from a live native blob into managed bytes.
+/// Returns: The copied managed bytes, or an error for a closed space or invalid range.
+/// @param blob Blob whose owning space must still be open.
+/// @param offset Zero-based start position in the blob.
+/// @param count Non-negative number of bytes within the blob bounds.
 function synchronized readBlob(blob, offset, count)
   if blob.space.closed then return error(1, "std.memory: space is closed") end if
   if typeof(offset) != "int" or typeof(count) != "int" or offset < 0 or count < 0 or offset > blob.size or count > blob.size - offset then
@@ -241,6 +393,10 @@ function synchronized readBlob(blob, offset, count)
   return output
 end function
 
+/// Obtains a writable native backing block for region storage.
+/// Returns: The native allocation result; zero or -1 indicates allocation failure.
+/// @internal
+/// @param size Requested block size in bytes.
 function _allocate(size)
 #if TARGET_OS == "windows"
   return _reserve(0, size, 0x3000, 0x04)
@@ -254,6 +410,11 @@ function _allocate(size)
 #endif
 end function
 
+/// Releases a native backing block using the target allocator.
+/// Returns: Whether release succeeded; the MinUX free wrapper reports true.
+/// @internal
+/// @param address Native address returned by the allocation wrapper.
+/// @param size Size of the original allocation in bytes.
 function _free(address, size)
 #if TARGET_OS == "windows"
   return _release(address, 0, 0x8000)
@@ -265,6 +426,11 @@ function _free(address, size)
 #endif
 end function
 
+/// Applies read-only protection where the target allocator supports it.
+/// Returns: Whether protection succeeded; MinUX returns true for its logical seal.
+/// @internal
+/// @param address Start of an allocated native block.
+/// @param size Mapped block size in bytes.
 function _readOnly(address, size)
 #if TARGET_OS == "windows"
   previous = bytes(4, 0)
@@ -277,6 +443,11 @@ function _readOnly(address, size)
 #endif
 end function
 
+/// Allocates aligned payload storage from existing or newly acquired space blocks.
+/// Returns: The native payload address, or zero for an empty request or failed allocation.
+/// @internal
+/// @param space Open Space whose allocation bookkeeping is updated.
+/// @param size Requested payload size before eight-byte alignment.
 function _take(space, size)
   if size == 0 then return 0 end if
   size = ((size + 7) div 8) * 8
@@ -315,6 +486,15 @@ function _take(space, size)
   return address
 end function
 
+/// Restores allocation bookkeeping after a failed asset operation.
+/// @internal
+/// @param space Space whose provisional allocations are discarded.
+/// @param blockCount Number of blocks before the operation.
+/// @param lastUsed Previous used-byte count in the last pre-existing block.
+/// @param bytesUsed Previous total consumed-byte count.
+/// @param bytesReserved Previous total reserved-byte count.
+/// @param nextBlockBytes Previous capacity planned for the next native block.
+/// @param created Optional list of provisional object addresses to remove from objectInfo.
 function _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBlockBytes, created)
   if created != void and created.len() > 0 then
     for i = 0 to created.len() - 1
@@ -331,6 +511,12 @@ function _rollback(space, blockCount, lastUsed, bytesUsed, bytesReserved, nextBl
   space.nextBlockBytes = nextBlockBytes
 end function
 
+/// Allocates and registers an empty native Blob for a new asset name.
+/// Returns: The registered Blob, or a validation or allocation error.
+/// @internal
+/// @param space Space supplying payload storage and the asset index.
+/// @param name Non-empty asset name not already present.
+/// @param size Payload length from zero through MAX_SNAPSHOT_ASSET_BYTES.
 function _newBlob(space, name, size)
   if typeof(name) != "string" or len(name) == 0 or space.index.has(name) then return error(1, "std.memory: invalid or duplicate asset name") end if
   if typeof(size) != "int" or size < 0 or size > MAX_SNAPSHOT_ASSET_BYTES then return error(1, "std.memory: invalid asset size") end if
@@ -342,11 +528,21 @@ function _newBlob(space, name, size)
   return blob
 end function
 
+/// Reads a native four-byte little-endian word through a managed scratch buffer.
+/// Returns: The unsigned 32-bit word.
+/// @internal
+/// @param address Native source address with at least four readable bytes.
+/// @param scratch Writable managed buffer of at least four bytes.
 function _readU32At(address, scratch)
   _copyNative(nativeBytesPtr(scratch), address, 4)
   return by.readU32LE(scratch, 0)
 end function
 
+/// Decodes an aligned x64 object pointer from a native value slot.
+/// Returns: The pointer, zero for an immediate value, or -1 for an unsupported high address.
+/// @internal
+/// @param address Native source address with eight readable bytes.
+/// @param scratch Writable managed buffer of at least eight bytes.
 function _readPointerAt(address, scratch)
   _copyNative(nativeBytesPtr(scratch), address, 8)
   if (scratch[0] & 7) != 0 then return 0 end if
@@ -356,12 +552,29 @@ function _readPointerAt(address, scratch)
   return by.readU32LE(scratch, 0) + high * 4294967296
 end function
 
+/// Writes an x64 raw value into a native eight-byte slot.
+/// @internal
+/// @param address Native destination address with eight writable bytes.
+/// @param raw Raw value bits to encode in little-endian order.
+/// @param scratch Writable managed buffer of at least eight bytes.
 function _writePointerAt(address, raw, scratch)
   by.writeU32LE(scratch, 0, raw & 0xFFFFFFFF)
   by.writeU32LE(scratch, 4, raw >> 32)
   _copy(address, scratch, 8)
 end function
 
+/// Copies one supported heap object and queues reference-bearing payloads for graph traversal.
+/// Returns: The immediate value or region-owned clone, or a validation or allocation error.
+/// @internal
+/// @param space Space receiving the object copy.
+/// @param value Immediate value or supported object to copy.
+/// @param heapBase Beginning of the current managed heap region.
+/// @param heapFrontier End of the currently allocated managed heap range.
+/// @param memo Map from source object addresses to previously cloned addresses.
+/// @param pending Queue receiving payloads whose child references still require copying.
+/// @param roots List keeping original managed values alive during copying.
+/// @param scratch Eight-byte scratch buffer for headers and pointer slots.
+/// @param created List receiving cloned addresses for failure rollback.
 function _cloneShallow(space, value, heapBase, heapFrontier, memo, pending, roots, scratch, created)
   raw = nativeRawValue(value)
   if raw == 0 or (raw & 7) != 0 then return value end if
@@ -419,6 +632,12 @@ function _cloneShallow(space, value, heapBase, heapFrontier, memo, pending, root
   return nativeValueFromRaw(cloneRaw)
 end function
 
+/// Clones a value graph while preserving shared references through an address memo.
+/// Returns: The cloned graph root, or an unsupported-object, pointer or allocation error.
+/// @internal
+/// @param space Destination Space for the complete supported value graph.
+/// @param value Root value to copy.
+/// @param created List receiving allocated object addresses for rollback.
 function _cloneGraph(space, value, created)
   heapBase = nativeHeapBase()
   heapFrontier = nativeHeapFrontier()
@@ -461,6 +680,10 @@ end function
 
 /// Copy a self-contained value graph so ordinary MiniLang field/array access
 /// works on the returned region-owned value.
+/// Returns: The region-owned graph root, or an error after rolling back provisional allocations.
+/// @param space Open, unsealed Space receiving the graph.
+/// @param name Non-empty unused asset name.
+/// @param value Supported self-contained MiniLang value graph to clone.
 function synchronized add(space, name, value)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if space.sealed then return error(1, "std.memory: space is sealed") end if
@@ -482,6 +705,11 @@ function synchronized add(space, name, value)
   return cloned
 end function
 
+/// Invokes a loader and stores a clone of its successful value graph.
+/// Returns: The cloned value, or a callback, argument or storage error.
+/// @param space Destination Space passed to add after the callback succeeds.
+/// @param name Name for the new asset.
+/// @param loader Zero-argument function producing the value to store.
 function load(space, name, loader)
   if typeof(loader) != "function" then return error(1, "std.memory: expected loader function") end if
   value = try(loader())
@@ -490,12 +718,20 @@ function load(space, name, loader)
 end function
 
 /// Copy a byte sequence as an ordinary region-owned MiniLang bytes object.
+/// Returns: Region-owned bytes, or a validation or storage error.
+/// @param space Open, unsealed destination Space.
+/// @param name Non-empty unused asset name.
+/// @param data Managed bytes value to copy.
 function addBytes(space, name, data)
   if typeof(data) != "bytes" then return error(1, "std.memory: expected bytes") end if
   return add(space, name, data)
 end function
 
 /// Copy a byte sequence as a native Blob for pointer-based APIs.
+/// Returns: The registered Blob, or a validation or allocation error.
+/// @param space Open, unsealed destination Space.
+/// @param name Non-empty unused asset name.
+/// @param data Managed bytes value copied into the native payload.
 function synchronized addBlob(space, name, data)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if space.sealed then return error(1, "std.memory: space is sealed") end if
@@ -508,6 +744,11 @@ function synchronized addBlob(space, name, data)
 end function
 
 /// Read a file directly into a native region block without a full managed copy.
+/// Returns: True when all bytes were copied, or an I/O or premature-end error.
+/// @internal
+/// @param file Open FileHandle with a readable nativeHandle.
+/// @param address Native destination region with at least size writable bytes.
+/// @param size Number of bytes to read from the beginning of the file.
 function _readIntoRegion(file, address, size)
   position = 0
   while position < size
@@ -527,6 +768,11 @@ function _readIntoRegion(file, address, size)
   return true
 end function
 
+/// Loads an entire file into native region memory and registers a Blob.
+/// Returns: The registered Blob, or an error; provisional allocations are rolled back on read or close failure.
+/// @param space Open, unsealed destination Space.
+/// @param name Non-empty unused asset name.
+/// @param path Input file whose contents must fit MAX_SNAPSHOT_ASSET_BYTES.
 function synchronized loadBlob(space, name, path)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if space.sealed then return error(1, "std.memory: space is sealed") end if
@@ -562,6 +808,10 @@ function synchronized loadBlob(space, name, path)
 end function
 
 /// Load a file as an ordinary bytes value, directly into region memory.
+/// Returns: The region-owned bytes object, or an I/O, validation or allocation error.
+/// @param space Open, unsealed destination Space.
+/// @param name Non-empty unused asset name.
+/// @param path Input file whose contents must fit the region bytes-object size limit.
 function synchronized loadBytes(space, name, path)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if space.sealed then return error(1, "std.memory: space is sealed") end if
@@ -603,6 +853,9 @@ function synchronized loadBytes(space, name, path)
   return value
 end function
 
+/// Prevents new assets and protects existing native blocks against writes where supported.
+/// Returns: True when sealed, or an invalid-space or protection error. MinUX uses a logical seal.
+/// @param space Open Space to seal; an already sealed space succeeds immediately.
 function synchronized seal(space)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if space.sealed then return true end if
@@ -616,6 +869,9 @@ function synchronized seal(space)
   return true
 end function
 
+/// Unregisters a space, invalidates its assets and releases every native backing block.
+/// Returns: True if already closed or all releases succeeded; false for an invalid Space or release failure.
+/// @param space Space to close; repeated closure is accepted.
 function synchronized close(space)
   if not (space is Space) then return false end if
   if space.closed then return true end if
@@ -638,6 +894,9 @@ function synchronized close(space)
 end function
 
 /// Write a versioned snapshot of all named binary assets.
+/// Returns: Number of bytes written, or a validation or I/O error.
+/// @param space Open Space whose named assets are serialized; value graphs select MLSPACE2 automatically.
+/// @param path Destination snapshot file to create or replace.
 function synchronized save(space, path)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if typeof(path) != "string" or len(path) == 0 then return error(1, "std.memory: invalid path") end if
@@ -700,6 +959,8 @@ function synchronized save(space, path)
 end function
 
 /// Restore a snapshot as a newly registered space.
+/// Returns: The newly registered Space, or an I/O, format, allocation or duplicate-name error.
+/// @param path Path to an MLSPACE1 or MLSPACE2 snapshot file.
 function fromFile(path)
   file = fileio.FileHandle.openRead(path)
   if typeof(file) == "error" then return file end if
@@ -765,6 +1026,13 @@ function fromFile(path)
   return space
 end function
 
+/// Assigns an object-table index to an owned object encountered during snapshot traversal.
+/// Returns: True if already present or newly indexed, or an ownership or object-limit error.
+/// @internal
+/// @param space Space whose objectInfo validates object ownership and payload kind.
+/// @param raw Native object address to include.
+/// @param ids Map from already visited addresses to object-table indices.
+/// @param objects List receiving address, payload-length and kind records.
 function _snapshotVisit(space, raw, ids, objects)
   if ids.has(raw) then return true end if
   info = space.objectInfo.get(raw)
@@ -781,6 +1049,9 @@ function _snapshotVisit(space, raw, ids, objects)
 end function
 
 /// Write names, object payloads and relocations without copying whole assets.
+/// Returns: Number of bytes written, or an ownership, validation or I/O error.
+/// @param space Open Space containing the graph roots and their owned objects.
+/// @param path Destination MLSPACE2 snapshot file to create or replace.
 function synchronized saveGraph(space, path)
   if not (space is Space) or space.closed then return error(1, "std.memory: space is closed") end if
   if typeof(path) != "string" or len(path) == 0 then return error(1, "std.memory: invalid path") end if
@@ -959,6 +1230,8 @@ function synchronized saveGraph(space, path)
 end function
 
 /// Restore MLSPACE2 records and patch every managed reference after loading.
+/// Returns: A newly registered Space with restored references, or an I/O, validation or allocation error.
+/// @param path Path to a complete MLSPACE2 graph snapshot.
 function fromGraphFile(path)
   file = fileio.FileHandle.openRead(path)
   if typeof(file) == "error" then return file end if
@@ -1163,4 +1436,45 @@ function fromGraphFile(path)
   end if
   file.close()
   return space
+end function
+
+/// Copy a native byte range into newly allocated MiniLang bytes.
+/// The result never aliases the native region; invalid arguments yield
+/// `error(1604, ...)` instead of a partial copy.
+/// @param address Native source address.
+/// @param count Byte count to read.
+function readNative(address, count)
+  if typeof(count) != "int" then
+    return error(1604, "readNative expects an integer byte count")
+  end if
+  if count < 0 or count > 2147483647 then
+    return error(1604, "Invalid native input buffer")
+  end if
+  if count > 0 and (typeof(address) != "int" or address == 0) then
+    return error(1604, "Invalid native input buffer")
+  end if
+  result = bytes(count)
+  if count > 0 then
+    _copyNative(nativeBytesPtr(result), address, count)
+  end if
+  return result
+end function
+
+/// Copy MiniLang bytes into a native region.
+/// Returns the number of bytes written; invalid arguments yield
+/// `error(1604, ...)` before any native write.
+/// @param address Native destination address.
+/// @param value Bytes to write.
+function writeNative(address, value)
+  if typeof(value) != "bytes" then
+    return error(1604, "writeNative expects bytes")
+  end if
+  count = len(value)
+  if count > 0 and (typeof(address) != "int" or address == 0) then
+    return error(1604, "Invalid native output buffer")
+  end if
+  if count > 0 then
+    _copyNative(address, nativeBytesPtr(value), count)
+  end if
+  return count
 end function

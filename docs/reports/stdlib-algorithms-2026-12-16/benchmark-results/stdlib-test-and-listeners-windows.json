@@ -1,0 +1,460 @@
+{
+  "compiler": "MiniLang Python compiler 1.3.29",
+  "workload_file": "benchmarks/stdlib_test_and_listeners.ml",
+  "baseline_commit": "147a608abfad7bc7605ea5576b35cf0abf2f60b1",
+  "candidate_branch": "perf/stdlib-algorithms (uncommitted tree)",
+  "target": "windows-x64",
+  "affinity_cores": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "measurement": "9 fresh process samples, alternating baseline/candidate order, QueryPerformanceCounter; setup and process startup excluded",
+  "data": [
+    {
+      "workload": "jobs",
+      "count": 16,
+      "samples_us": {
+        "base": [
+          277,
+          269,
+          283,
+          199,
+          182,
+          247,
+          213,
+          262,
+          228
+        ],
+        "candidate": [
+          241,
+          195,
+          250,
+          239,
+          248,
+          213,
+          253,
+          271,
+          271
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 247,
+          "min_us": 182,
+          "max_us": 283
+        },
+        "candidate": {
+          "median_us": 248,
+          "min_us": 195,
+          "max_us": 271
+        }
+      }
+    },
+    {
+      "workload": "jobs",
+      "count": 2048,
+      "samples_us": {
+        "base": [
+          14809,
+          18682,
+          18460,
+          19749,
+          20272,
+          16755,
+          17117,
+          18570,
+          15063
+        ],
+        "candidate": [
+          18040,
+          18099,
+          17870,
+          16818,
+          20225,
+          19451,
+          20651,
+          18871,
+          17842
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 18460,
+          "min_us": 14809,
+          "max_us": 20272
+        },
+        "candidate": {
+          "median_us": 18099,
+          "min_us": 16818,
+          "max_us": 20651
+        }
+      }
+    },
+    {
+      "workload": "results",
+      "count": 512,
+      "samples_us": {
+        "base": [
+          298,
+          235,
+          224,
+          288,
+          275,
+          217,
+          229,
+          259,
+          279
+        ],
+        "candidate": [
+          146,
+          106,
+          135,
+          97,
+          99,
+          100,
+          140,
+          96,
+          146
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 259,
+          "min_us": 217,
+          "max_us": 298
+        },
+        "candidate": {
+          "median_us": 106,
+          "min_us": 96,
+          "max_us": 146
+        }
+      }
+    },
+    {
+      "workload": "results",
+      "count": 4096,
+      "samples_us": {
+        "base": [
+          9740,
+          10978,
+          9697,
+          9953,
+          10054,
+          8686,
+          9375,
+          9458,
+          8845
+        ],
+        "candidate": [
+          517,
+          395,
+          487,
+          463,
+          481,
+          566,
+          530,
+          331,
+          543
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 9697,
+          "min_us": 8686,
+          "max_us": 10978
+        },
+        "candidate": {
+          "median_us": 487,
+          "min_us": 331,
+          "max_us": 566
+        }
+      }
+    },
+    {
+      "workload": "listeners",
+      "count": 16,
+      "samples_us": {
+        "base": [
+          35,
+          26,
+          27,
+          28,
+          34,
+          28,
+          34,
+          27,
+          27
+        ],
+        "candidate": [
+          63,
+          56,
+          53,
+          56,
+          45,
+          44,
+          54,
+          43,
+          44
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 28,
+          "min_us": 26,
+          "max_us": 35
+        },
+        "candidate": {
+          "median_us": 53,
+          "min_us": 43,
+          "max_us": 63
+        }
+      }
+    },
+    {
+      "workload": "listeners",
+      "count": 512,
+      "samples_us": {
+        "base": [
+          575,
+          596,
+          582,
+          692,
+          616,
+          615,
+          744,
+          796,
+          571
+        ],
+        "candidate": [
+          877,
+          967,
+          855,
+          862,
+          1201,
+          1138,
+          880,
+          1053,
+          1142
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 615,
+          "min_us": 571,
+          "max_us": 796
+        },
+        "candidate": {
+          "median_us": 967,
+          "min_us": 855,
+          "max_us": 1201
+        }
+      }
+    },
+    {
+      "workload": "listeners",
+      "count": 4096,
+      "samples_us": {
+        "base": [
+          12149,
+          13064,
+          11354,
+          12066,
+          12901,
+          12384,
+          13607,
+          12189,
+          11327
+        ],
+        "candidate": [
+          6766,
+          6758,
+          6801,
+          7603,
+          8135,
+          6738,
+          8563,
+          6997,
+          8401
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 12189,
+          "min_us": 11327,
+          "max_us": 13607
+        },
+        "candidate": {
+          "median_us": 6997,
+          "min_us": 6738,
+          "max_us": 8563
+        }
+      }
+    },
+    {
+      "workload": "listeners",
+      "count": 8192,
+      "samples_us": {
+        "base": [
+          22643,
+          27729,
+          26858,
+          26264,
+          26293,
+          25474,
+          25746,
+          25532,
+          28094
+        ],
+        "candidate": [
+          14124,
+          13817,
+          16731,
+          18025,
+          15684,
+          14900,
+          13806,
+          15029,
+          16986
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 26264,
+          "min_us": 22643,
+          "max_us": 28094
+        },
+        "candidate": {
+          "median_us": 15029,
+          "min_us": 13806,
+          "max_us": 18025
+        }
+      }
+    },
+    {
+      "workload": "churn",
+      "count": 512,
+      "samples_us": {
+        "base": [
+          616,
+          568,
+          576,
+          634,
+          569,
+          760,
+          568,
+          585,
+          577
+        ],
+        "candidate": [
+          1143,
+          884,
+          856,
+          858,
+          1192,
+          1182,
+          863,
+          869,
+          873
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 577,
+          "min_us": 568,
+          "max_us": 760
+        },
+        "candidate": {
+          "median_us": 873,
+          "min_us": 856,
+          "max_us": 1192
+        }
+      }
+    },
+    {
+      "workload": "churn",
+      "count": 4096,
+      "samples_us": {
+        "base": [
+          14523,
+          13280,
+          10578,
+          10934,
+          11995,
+          13012,
+          10532,
+          12025,
+          12528
+        ],
+        "candidate": [
+          7136,
+          8834,
+          9411,
+          7611,
+          6763,
+          6805,
+          9179,
+          6769,
+          8641
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 12025,
+          "min_us": 10532,
+          "max_us": 14523
+        },
+        "candidate": {
+          "median_us": 7611,
+          "min_us": 6763,
+          "max_us": 9411
+        }
+      }
+    },
+    {
+      "workload": "churn",
+      "count": 8192,
+      "samples_us": {
+        "base": [
+          25728,
+          22938,
+          25097,
+          27320,
+          28797,
+          26267,
+          24889,
+          28469,
+          25333
+        ],
+        "candidate": [
+          16546,
+          16109,
+          13694,
+          17686,
+          17758,
+          15293,
+          18055,
+          14507,
+          17761
+        ]
+      },
+      "summary": {
+        "base": {
+          "median_us": 25728,
+          "min_us": 22938,
+          "max_us": 28797
+        },
+        "candidate": {
+          "median_us": 16546,
+          "min_us": 13694,
+          "max_us": 18055
+        }
+      }
+    }
+  ]
+}

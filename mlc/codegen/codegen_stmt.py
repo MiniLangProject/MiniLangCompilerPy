@@ -430,6 +430,8 @@ class CodegenStmt:
         maximum = 0
         if isinstance(expr, ml.Call):
             maximum = len(expr.args)
+            if bool(getattr(self, 'native_module_mode', False) or (self.heap_config or {}).get('native_module_mode')):
+                maximum += 1
             functions = getattr(self, 'user_functions', {}) or {}
             externs = getattr(self, 'extern_sigs', {}) or {}
             structs = getattr(self, 'struct_fields', {}) or {}
@@ -1333,7 +1335,7 @@ class CodegenStmt:
                         return 'float'
                 if raw in ('len',):
                     return 'int' if not extended or self._opt_builtin_name_is_direct('len', call_shadows) else None
-                if raw in ('typeof', 'typeName'):
+                if raw in ('typeof', 'typeName') and self._opt_builtin_name_is_direct(raw, call_shadows):
                     return 'string'
                 try:
                     fn_qname = self._opt_static_user_fn(getattr(expr, 'callee', None), call_shadows)
@@ -3558,15 +3560,6 @@ class CodegenStmt:
         """Lower one statement using the current lexical and cleanup state."""
 
         ml = self.ml
-        if self.debug_info:
-            filename = getattr(s, '_filename', None)
-            line = getattr(s, '_line', 0)
-            if (isinstance(filename, str) and filename and filename != '__ml_generated__'
-                    and isinstance(line, int) and line > 0):
-                self.asm.mark_debug_location(
-                    os.path.abspath(filename), line, int(getattr(s, '_col', 0) or 0),
-                    str(getattr(self, '_current_fn_qname', '') or ''))
-
         # Track per-file package prefix for implicit name resolution.
         #
         # Declarations in `package X` files are qualified as `X.<name>` by the decl collector.
@@ -3637,6 +3630,21 @@ class CodegenStmt:
         if hasattr(ml, 'Import') and isinstance(s, ml.Import):
             return
 
+        if hasattr(ml, 'ExternFunctionDef') and isinstance(s, ml.ExternFunctionDef):
+            if bool(getattr(self, 'in_function', False)):
+                raise self.error('extern function declarations are only allowed at top-level', s)
+            # Externs are collected by the frontend/compiler into extern_sigs.
+            return
+
+        if self.debug_info:
+            filename = getattr(s, '_filename', None)
+            line = getattr(s, '_line', 0)
+            if (isinstance(filename, str) and filename and filename != '__ml_generated__'
+                    and isinstance(line, int) and line > 0):
+                a.mark_debug_location(
+                    os.path.abspath(filename), line, int(getattr(s, '_col', 0) or 0),
+                    str(getattr(self, '_current_fn_qname', '') or ''))
+
         # const name = expr
         if hasattr(ml, 'ConstDecl') and isinstance(s, ml.ConstDecl):
             nm = getattr(s, 'name', None)
@@ -3706,6 +3714,13 @@ class CodegenStmt:
             return
 
         if isinstance(s, ml.Assign):
+            if (not self.in_function
+                    and str(getattr(s, '_filename', '')).startswith('<native:')):
+                # The native module initializes this shared slot. Its
+                # declaration may retain a fixed-type guard for host writes,
+                # but the placeholder value is never an initializer here.
+                self.declare_global_binding_root(s.name, node=s)
+                return
             # Resolve global aliases using the same binding as the store.
             contracts = self._global_binding_contracts
             global_name = None
@@ -4835,6 +4850,11 @@ class CodegenStmt:
                 self.emit_store_existing_global(full, s)
                 return
 
+            from .. import native_semantics, shared_runtime
+            if native_semantics.active(self):
+                self._emit_native_semantic_call('set:' + field, [obj_expr, s.expr], s)
+                return
+
             known_struct = self._opt_expr_known_type(obj_expr)
             if isinstance(known_struct, str) and known_struct.startswith('struct:'):
                 struct_qname = known_struct.split(':', 1)[1]
@@ -4888,7 +4908,8 @@ class CodegenStmt:
             # No allocating operation follows: restore the target and shrink
             # the published temporary-root range before the checked store.
             a.mov_r64_membase_disp("r12", "rsp", target_off)
-            if not contracts:
+            dynamic_dispatch = shared_runtime.dynamic_dispatch(self)
+            if not contracts and not dynamic_dispatch:
                 self.free_expr_temps(8)
 
             fid = self.new_label_id()
@@ -4915,6 +4936,23 @@ class CodegenStmt:
                 field = getattr(s, 'name', None)
             field = str(field)
 
+            if dynamic_dispatch:
+                static = f'setm_static_{fid}'
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_FIRST)
+                a.jcc('b', static)
+                a.cmp_r32_imm('edx', shared_runtime.DYNAMIC_TYPE_LIMIT)
+                a.jcc('ae', static)
+                shared_runtime.emit_dynamic_lookup(self, 's:set:' + field, 'rdx')
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('e', l_fail)
+                a.mov_r64_r64('rcx', 'r12')
+                a.mov_r64_r64('rdx', 'r13')
+                a.mov_r64_imm64('r10', enc_void())
+                a.call_rax()
+                self._emit_auto_errprop()
+                a.jmp(l_done)
+                a.mark(static)
+
             # Shared dispatch: sets ECX=index and jumps to l_ok on match
             self.emit_struct_field_index_dispatch(field, 'edx', 'ecx', l_ok, l_fail, tag=f"setm_{fid}")
 
@@ -4936,7 +4974,7 @@ class CodegenStmt:
             if contracts:
                 store = f"setm_store_{fid}"
                 for sid, _, _ in contracts:
-                    a.cmp_r32_imm('edx', sid)
+                    native_semantics.type_cmp(self, 'edx', 'struct', sid)
                     a.jcc('e', f"setm_check_{fid}_{sid}")
                 a.jmp(store)
                 for sid, index, contract in contracts:
@@ -4958,6 +4996,8 @@ class CodegenStmt:
             a.mark(l_done)
             if contracts:
                 self.free_expr_temps(16)
+            elif dynamic_dispatch:
+                self.free_expr_temps(8)
             return
 
         if isinstance(s, ml.SetIndex):
@@ -5539,13 +5579,6 @@ class CodegenStmt:
             self._emit_defer_registration(s)
             return
 
-        # extern function ... (top-level only; declaration-only)
-        if hasattr(ml, 'ExternFunctionDef') and isinstance(s, ml.ExternFunctionDef):
-            if bool(getattr(self, 'in_function', False)):
-                raise self.error('extern function declarations are only allowed at top-level', s)
-            # Externs are collected by the frontend/compiler into extern_sigs; nothing to emit here.
-            return
-
         # Unsupported statements for now
         raise self.error(f"Unsupported statement in native backend: {type(s).__name__}", s)
 
@@ -5716,20 +5749,25 @@ class CodegenStmt:
         if getattr(self, '_incremental_cache', None) is not None:
             self._incremental_cache.prepare(program)
         a = self.asm
-        if self.debug_info:
+        library_mode = bool(self.heap_config.get('library_mode'))
+        if self.debug_info or library_mode:
             a.mark('__ml_entry')
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
         self.heap_config['darwin_callbacks'] = (self.target == 'macos-arm64' and
                                                 (self._program_uses_native_threads(program, 'nativeCallback') or
                                                  self._program_uses_native_threads(program, 'nativeCallbackWithContext')))
-        self.native_threads_possible = (self._program_uses_native_threads(program) or
+        self.native_threads_possible = (library_mode or bool(getattr(self, 'native_host_mode', False)) or
+                                        self._program_uses_native_threads(program) or
                                         bool(self.heap_config.get('gc_concurrent')) or
                                         self.heap_config['darwin_callbacks'])
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
         self.heap_config['gc_frame_requested'] = self._program_uses_native_threads(program, 'gc_frame_step')
+        if getattr(self, 'native_host_mode', False) or getattr(self, 'native_module_mode', False):
+            self.heap_config['gc_stats_requested'] = True
+            self.heap_config['gc_frame_requested'] = True
         # Step 10: value-enum storage (EnumName -> {Member -> Expr})
         self.value_enum_values = {}
 
@@ -5833,7 +5871,7 @@ class CodegenStmt:
                         raise self.error(f"function name '{base_name}' is reserved", st)
 
                     # Special entrypoint: main(args) (top-level only)
-                    if base_name == "main":
+                    if base_name == "main" and not library_mode and not getattr(st, '_ml_native_key', None):
                         if prefix:
                             raise self.error(
                                 "main(args) must be declared at top-level (not inside a namespace or package)", st)
@@ -5846,14 +5884,17 @@ class CodegenStmt:
                     if not in_ns:
                         file_seen_nonpackage[current_file or ''] = True
 
-                    qname = prefix + base_name
+                    # Constructor factories are global helpers whose names
+                    # already encode the fully qualified class. Keep their
+                    # original source file for default-expression lookup.
+                    qname = base_name if base_name.startswith("__ml_ctor$") else prefix + base_name
                     setattr(st, "name", qname)  # rewrite name in-place (used by codegen/calls)
                     if qname in self.user_functions:
                         raise self.error(f"duplicate function: {qname}", st)
                     self.user_functions[qname] = st
 
                     # record main for later codegen stages
-                    if base_name == "main" and not prefix:
+                    if base_name == "main" and not prefix and not getattr(st, '_ml_native_key', None):
                         self.main_function = qname
                     continue
 
@@ -5961,7 +6002,7 @@ class CodegenStmt:
                                 return_optional=bool(getattr(mfn, "return_optional", False)),
                             )
                             # preserve source position/filename if present
-                            for attr in ("_pos", "_filename"):
+                            for attr in ("_pos", "_filename", "_ml_native_key", "_ml_native_owner"):
                                 if hasattr(mfn, attr):
                                     setattr(fn_node, attr, getattr(mfn, attr))
 
@@ -6119,7 +6160,10 @@ class CodegenStmt:
         self._file_prefix_map = file_prefix_map
         self.current_file_prefix = ''
         self._validate_modern_constructor_calls(program)
-        self._dead_functions = codegen_opt.unused_functions(self)
+        self._dead_functions = set() if library_mode or getattr(self, 'native_host_mode', False) else codegen_opt.unused_functions(self)
+        if getattr(self, 'native_imports', None):
+            from .. import native_link
+            native_link.plan(self)
 
         # Step 10.0: materialize boxed string constants for typeName(x).
         # typeName() is like typeof(), but returns concrete struct/enum names.
@@ -6639,6 +6683,8 @@ class CodegenStmt:
         self.inline_functions = {}
         self.inline_function_stats = {}
         for qn, fn in (getattr(self, "user_functions", {}) or {}).items():
+            if getattr(fn, '_ml_native_key', None) or str(qn).startswith('__ml_native_semantic_'):
+                continue
             explicit_inline = bool(getattr(fn, "is_inline", False))
             params = list(getattr(fn, 'params', []) or [])
             param_types = list(getattr(fn, 'param_types', []) or [])
@@ -6749,13 +6795,16 @@ class CodegenStmt:
         main_frame = align_to_mod(frame_end + 0x20, 16, 8)  # entry RSP is 8 mod 16
         root_rec_off = main_frame - 0x20
 
+        if library_mode:
+            for register in ('rbx', 'rbp', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15'):
+                a.push_reg(register)
         a.sub_rsp_imm32(main_frame)
 
         # For GUI / windows-subsystem builds, detach from any inherited console.
         # This preserves normal Win32 window behavior (e.g. fullscreen) while
         # preventing a console window/scrollbar from sticking around when started
         # from PowerShell/cmd.
-        if getattr(self, 'is_windows_subsystem', False):
+        if getattr(self, 'is_windows_subsystem', False) and not library_mode:
             a.mov_rax_rip_qword('iat_FreeConsole')
             a.call_rax()
 
@@ -6766,7 +6815,7 @@ class CodegenStmt:
         a.mov_rbx_rax()
 
         # SetConsoleOutputCP(CP_UTF8=65001) so UTF-8 bytes are displayed correctly if we fall back to WriteFile
-        if not getattr(self, 'is_windows_subsystem', False):
+        if not getattr(self, 'is_windows_subsystem', False) and not library_mode:
             a.mov_rcx_imm32(65001)
             a.mov_rax_rip_qword('iat_SetConsoleOutputCP')
             a.call_rax()
@@ -6787,10 +6836,16 @@ class CodegenStmt:
 
         # Install the main managed-thread context before heap initialization;
         # GC temporary roots are per-thread and route through gs:[0x28].
+        if library_mode and getattr(self, 'native_module_mode', False):
+            a.mov_rax_rip_qword('ml_native_attached_host')
+            a.test_r64_r64('rax', 'rax')
+            a.jcc('ne', 'ml_native_entry_runtime_ready')
         self.emit_sync_init()
         # Initialize the one process-wide managed heap and collector metadata.
         self.emit_heap_init()
         a.call('fn_cpu_init')
+        if library_mode and getattr(self, 'native_module_mode', False):
+            a.mark('ml_native_entry_runtime_ready')
 
         # Top-level module initializers execute inline in this entry frame and
         # use the same expression-temp arena as normal functions.  Publish that
@@ -6804,6 +6859,8 @@ class CodegenStmt:
         self.emit_gc_push_root_frame(root_rec_off, entry_root_base, entry_root_static_top)
         self._current_root_rec_off = root_rec_off
         self._current_root_static_qwords = (entry_root_static_top - entry_root_base) // 8
+        if library_mode:
+            self._library_init_ret_label = '__ml_library_init_return'
 
         # Point global function names at immutable OBJ_FUNCTION objects in .rdata.
         voidv = enc_void()
@@ -7013,6 +7070,14 @@ class CodegenStmt:
 
             if cur_items:
                 groups.append((cur_file or '<module:entry>', cur_items))
+            if getattr(self, 'native_module_mode', False) or getattr(self, 'native_host_mode', False):
+                # Generated constructor declarations are appended after the
+                # original source groups. Give each canonical module exactly
+                # one shared initialization guard, including those declarations.
+                combined = {}
+                for filename, statements in groups:
+                    combined.setdefault(filename, []).extend(statements)
+                return list(combined.items())
             return groups
 
         module_init_recs: List[Tuple[str, List[Any], str, str, str]] = []
@@ -7033,6 +7098,9 @@ class CodegenStmt:
         # We still keep internal per-module guard labels/flags so each block executes
         # at most once, but the execution itself stays inside the entry stub.
         self.push_cold_block_scope()
+        if getattr(self, 'native_imports', None):
+            from .. import native_link
+            native_link.emit_startup(self)
         for _mfile, _mstmts, _fn_lbl, _flag_lbl, _status_lbl in module_init_recs:
             _done_lbl = f"{_fn_lbl}_done"
             a.mov_rax_rip_qword(_flag_lbl)
@@ -7058,7 +7126,7 @@ class CodegenStmt:
 
         # If main(args) exists (top-level), call it after executing top-level code.
         main_name = getattr(self, "main_function", None)
-        if main_name:
+        if main_name and not library_mode:
             # args := build_args()  (argv[1..] as array<string>)
             a.call("fn_build_args")
             a.mov_r64_r64("rcx", "rax")  # RCX = args
@@ -7106,10 +7174,19 @@ class CodegenStmt:
             a.mov_rax_rip_qword("iat_ExitProcess")
             a.call_rax()
 
-        # No main(): default ExitProcess(0)
-        a.xor_ecx_ecx()
-        a.mov_rax_rip_qword('iat_ExitProcess')
-        a.call_rax()
+        if library_mode:
+            a.mov_rax_imm64(enc_void())
+            a.mark(self._library_init_ret_label)
+            self.emit_gc_pop_root_frame(root_rec_off)
+            a.add_rsp_imm32(main_frame)
+            for register in ('r15', 'r14', 'r13', 'r12', 'rdi', 'rsi', 'rbp', 'rbx'):
+                a.pop_reg(register)
+            a.ret()
+        else:
+            # No main(): default ExitProcess(0)
+            a.xor_ecx_ecx()
+            a.mov_rax_rip_qword('iat_ExitProcess')
+            a.call_rax()
 
         self.emit_deferred_cold_blocks()
         if self.debug_info:
@@ -7117,6 +7194,10 @@ class CodegenStmt:
             a.debug_functions.append(('__ml_entry', '__ml_entry_debug_end', '__ml_entry',
                                       os.path.abspath(self.filename), 1, '__ml_entry', -1))
         self.pop_cold_block_scope()
+        if library_mode:
+            self._library_init_ret_label = None
+            from .. import library
+            library.emit_runtime_exports(self)
 
         # Internal per-file module init blocks currently execute inline in the
         # entry stub (see above) so they share the entry frame/scratch area.
@@ -7170,12 +7251,19 @@ class CodegenStmt:
 
         # Internal helpers: only emit what was actually referenced
 
+        if getattr(self, 'native_host_mode', False):
+            from .. import shared_runtime
+            self.used_helpers.update(shared_runtime.runtime_helpers(self))
         self.emit_used_helpers()
 
     # ---------- user functions ----------
 
     def emit_user_function(self, fn: Any) -> None:
         """Reuse a validated native fragment or lower its function normally."""
+        if getattr(fn, '_ml_native_key', None):
+            from .. import native_link
+            if native_link.emit_function(self, fn):
+                return
         cache = getattr(self, '_incremental_cache', None)
         if cache is not None:
             return cache.emit(self, fn, self._emit_user_function_uncached)
@@ -7325,7 +7413,7 @@ class CodegenStmt:
             "copyStringBytes", "__ml_packed_i32_get", "__ml_packed_i32_set",
             "nativeCrc32c", "nativeCrc32", "bytesConstantTimeEquals",
             "runtimeCpuFeatures", "runtimeCpuActiveFeatures", "runtimeCpuSetMask",
-            "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback", "nativeCallbackWithContext", "nativeCall", "nativePointerRead", "nativePointerWrite",
+            "__ml_native_shared", "__ml_native_call0", "nativeBytesPtr", "nativeRawValue", "nativeValueFromRaw", "nativeHeapBase", "nativeHeapFrontier", "nativeCallback", "nativeCallbackWithContext", "nativeCall", "nativePointerRead", "nativePointerWrite",
             "nativeIsBinaryStruct", "nativeBinaryPtr", "nativeBinarySize", "nativeBinaryOffset", "nativeBinaryRefOffset",
             "typeName", "heap_count", "heap_bytes_used", "heap_bytes_committed", "heap_bytes_reserved", "heap_free_bytes",
             "heap_free_blocks", "gc_collect", "gc_collect_async", "gc_frame_step", "gc_set_limit", "gc_stat", "gc_lock_stat", "callStats" }
@@ -7474,7 +7562,7 @@ class CodegenStmt:
                     qn0 = _flatten_member_chain(e.callee)
                     if isinstance(qn0, str) and qn0:
                         parts0 = qn0.split(".")
-                        aliases0 = getattr(self, "import_aliases", None) or {}
+                        aliases0 = self._alias_map(e)
                         qn = qn0
                         if parts0 and parts0[0] in aliases0:
                             ali = str(aliases0[parts0[0]])
@@ -7545,10 +7633,10 @@ class CodegenStmt:
                     parts.append(str(cur.name))
                     parts.reverse()
                     qn0 = ".".join(parts)
-                    aliases = getattr(self, "import_aliases", None) or {}
+                    aliases = self._alias_map(e)
                     if parts and parts[0] in aliases:
                         return
-                    qn = self._apply_import_alias(qn0)
+                    qn = self._apply_import_alias(qn0, e)
                     if qn in allowed_function_names or qn in allowed_struct_names or qn in allowed_extern_names:
                         return
                 # Preserve the legacy member-analysis behavior. Runtime member
@@ -8298,8 +8386,12 @@ class CodegenStmt:
         if self.debug_info and isinstance(getattr(fn, '_filename', None), str):
             end_label = f'__ml_debug_end_{len(a.debug_functions)}'
             a.mark(end_label)
+            debug_file = fn._filename
+            if debug_file not in ('__ml_generated__', '<native-library-support>',
+                                  '__ml_native_semantics__'):
+                debug_file = os.path.abspath(debug_file)
             a.debug_functions.append((fn_label, end_label, str(code_name),
-                                      os.path.abspath(fn._filename), int(getattr(fn, '_line', 0) or 0),
+                                      debug_file, int(getattr(fn, '_line', 0) or 0),
                                       prologue_label, frame_size))
 
         # restore analysis state for outer compilation (other functions)

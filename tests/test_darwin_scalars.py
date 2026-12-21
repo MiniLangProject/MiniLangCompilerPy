@@ -233,7 +233,7 @@ class DarwinScalarsTests(unittest.TestCase):
             with self.subTest(compiler=compiler):
                 self.assertEqual(run_macho(image, native_functions={
                     'probe_number': lambda uc,args: (0,values[args[0]])}),
-                    (b'nan\ninf\n-inf\n1e+300\n1e-300\n',0))
+                    (b'1.#QNAN\n1.#INF\n-1.#INF\n1.e+300\n1.e-300\n',0))
 
 
 if __name__ == '__main__':

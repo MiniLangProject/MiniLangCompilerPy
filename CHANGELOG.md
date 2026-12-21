@@ -2,6 +2,268 @@
 
 All notable changes to the MiniLang compiler are documented here.
 
+## Unreleased
+
+## 1.3.39 - 2026-12-20
+
+- Correct packed-array method dispatch in namespace-only files.
+- Resolve compiler-inserted legacy type checks against the root validator
+  and preserve namespace lookup for explicit `typeof` calls.
+- Respect lexical `toFloat` calls and infer builtin return types only for
+  calls that resolve to the builtin.
+
+## 1.3.38 - 2026-12-20
+
+- Validate Linux shared-object layout and relocation bounds before packing,
+  clear stale ELF section offsets in packed images and terminate all threads
+  when the decompression stub fails.
+- Bound Linux float formatting and handle multibyte decimal separators.
+- Cache debug line indexes in the Python backend, preserve LF in shell
+  scripts for WSL and correct three Python test expectations.
+
+## 1.3.37 - 2026-12-20
+
+- Pack Linux x64 shared objects with the built-in packer. `--emit library
+  --target linux-x64 --pack`, `--pack-exe lib.so` and `--unpack-exe` work like
+  their executable counterparts. The stub runs as `DT_INIT`, unpacks the code
+  in place and returns to the dynamic loader, so exports, dependency metadata
+  and the normal library search path stay unchanged.
+- Pack shared objects without moving segments: the executable segment becomes a
+  zero-filled hole, the following content is compacted, and the stub, compressed
+  code and a copied dynamic table are appended behind it. A checked `PT_NULL`
+  marker restores the exact original bytes. PIE images, libraries with entry
+  code, text relocations or RELR are rejected instead of packed unsafely.
+- Add seven shared-object unit tests and extend `tests/check_native_packing.py`
+  with a shared-object matrix across both compilers (byte parity, exact
+  restoration, consumer execution, corruption rejection). The Python unified
+  suite and the self-hosted Linux section gain packing/restoring/loading gates.
+
+## 1.3.36 - 2026-12-18
+
+- Keep the fixed-width fields of binary structs when decoding library metadata.
+  1.3.35 normalized every `field_types` entry, so importing a library that used
+  the `std.bytes` float accessors failed with `binary struct
+  std.bytes._CarrierF32: unsupported or optional field type
+  '__ml_native_number'`. Function contracts, type guards and declared local
+  types are normalized again, matching the emit side and the self-hosted
+  compiler.
+- Add the `library imports keep binary struct field layouts` regression to the
+  Python unified suite.
+
+## 1.3.35 - 2026-12-18
+
+- Format Linux x64 doubles exactly like the Windows CRT. The runtime imports
+  `snprintf`, rounds 17 digits to 15 with the Windows discriminator and lays out
+  the shortest form itself (`100.`, `1.e+015`, `123456789012345`, `-0.`,
+  `1.#QNAN`, `-1.#IND`). All 9,103 recorded Windows cases match.
+- Bind Windows `RtlMoveMemory` as `returns void` in `std.bytes`, `std.memory`,
+  `std._native_memory` and `std.concurrent.shared_value`. The 1.3.34 `returns
+  ptr` declarations conflicted with the compiler's own `void` helper, so every
+  `--emit library` build importing `std.bytes` failed with an incompatible ABI
+  signature.
+- Fix self-hosted `async`/`await` compilation: dead-function pruning tried to
+  read the synthetic source name `__ml_generated__` and aborted the compile. The
+  pass now bails out conservatively for missing sources, like the Python
+  compiler.
+- Add `std.math.vector` and `std.math.matrix` with shared helpers in
+  `std.math._linear`: vector arithmetic, dot/cross/norms, matrix arithmetic,
+  transpose, determinant, solve and inverse. Documented in
+  `docs/LINEAR_ALGEBRA.md`.
+- Add `tests/std_library_abi.ml2` as a unified-suite gate that emits libraries
+  for `windows-x64` and `linux-x64` from a consumer importing `std.bytes`,
+  `std.memory` and `std.concurrent.shared_value`.
+- Extend `tests/linux_float_format.ml` to the full formatting contract and pin
+  the refreshed Linux runtime blob (2,639 bytes, 96 labels, four `FF 15` patch
+  sites including the new `snprintf` thunk) in `scripts/run_tests.ps1`.
+
+## 1.3.34 - 2026-12-18
+
+- Add 64-bit word and IEEE-754 access to `std.bytes`: `readU64LE`, `readU64BE`,
+  `writeU64LE`, `writeU64BE`, `readU64Parts`, `writeU64Parts`,
+  `readI64LE`/`readI64BE`/`writeI64LE`/`writeI64BE` and
+  `readF32LE`/`readF32BE`/`readF64LE`/`readF64BE` with the matching writers.
+  Floats are transported through `binary struct` carriers, so their bit pattern
+  survives every magnitude.
+- Add `std.memory.readNative` and `std.memory.writeNative` for copying between
+  native addresses and managed bytes through `RtlMoveMemory`/`memmove`, with
+  range validation before any memory access.
+- Add `std.json`: RFC 8259 `parse`, `tryParse`, `stringify`,
+  `stringifyPretty`, `get`, `escape` and `typeName`. Numbers are converted
+  through `bigint` arithmetic and the IEEE-754 bit pattern, so parsing is
+  correctly rounded over the whole double range and rendering emits the shortest
+  digit string that reparses to the same bits.
+- Add process capture to `std.process`: `exec`, `capture`, `captureOut` return
+  a `CaptureResult` with exit code, standard output and standard error, and
+  `where` resolves executables through `PATH`/`PATHEXT`.
+- Add IPv6 and readiness polling to `std.net`: `parseIPv6`, `formatIPv6`,
+  `resolveAddress` and `pollSockets` (RFC 4291/RFC 5952 text form, system
+  resolver, `WSAPoll`/`poll(2)`).
+- Add `std.crypto.aes_ctr` (AES-128/192/256 CTR via an AES-ECB keystream,
+  because CNG has no CTR chaining mode) and `std.crypto.chacha20poly1305`
+  (RFC 8439 in MiniLang).
+- Add `std.crypto.ed25519.keyPair`, `publicKeyFromSeed` and `sign` (portable
+  RFC 8032 on Windows, OpenSSL raw keys on Linux) and
+  `std.crypto.rsa.generateKeyPair`, `signPkcs1`, `signPss` (keys from CNG or
+  OpenSSL, signatures computed in MiniLang with `std.math.bigint`).
+- Complete MiniDoc documentation for the compiler and the standard library and
+  record the MiniDoc 0.5.0 limitation for visibility-modified class methods in
+  `COMPILER_PARITY.md`.
+- Document the new byte, memory, process, networking and crypto surfaces in
+  `docs/PLATFORM_SERVICES.md`.
+
+## 1.3.33 - 2026-12-18
+
+- Make `import ... as <alias>` file-local in both compilers. Two files may
+  reuse the same alias for different packages, an alias declared in an imported
+  file is no longer visible to its importers, and a duplicate alias inside one
+  file still fails with `refers to multiple packages ... in this file`.
+- Fix `std._native_memory._copy` to declare `ptr` parameters so that importing
+  `std.net` together with `std.memory` no longer reports an incompatible ABI
+  signature for `RtlMoveMemory`.
+- Add SHA-512, HMAC-SHA-512 and HKDF-SHA-512 to `std.crypto`, plus
+  `RtlZeroMemory`/`explicit_bzero`-backed `secureZero`.
+- Add ECDSA P-256 key generation and signing (`std.crypto.ecdsa_p256`
+  `generateKeyPair`, `sign`, `signDigest`, `verifyDigest`) on CNG and OpenSSL.
+- Add `std.crypto.rsa` with PKCS#1 v1.5 and PSS verification over raw big-endian
+  modulus/exponent keys for SHA-256/384/512.
+- Add `std.crypto.ed25519.verify` (RFC 8032): OpenSSL EVP on Linux, portable
+  RFC 8032 verification on Windows because CNG has no Ed25519 provider.
+- MinUX keeps the existing mbedTLS primitives and gains SHA-512 from the rebuilt
+  `native/minux/crypto.c`; P-256 keygen/signing, RSA and Ed25519 report an
+  unsupported target there instead of failing silently.
+
+## 1.3.32 - 2026-12-16
+
+- Add Windows x64 X.509 inspection, offline validation against a supplied root,
+  ephemeral PKCS#12 RSA identities and RSASSA-PKCS1-v1_5/SHA-256 signatures.
+- Extend `std.net` with IPv4 name resolution and interface enumeration on
+  Windows and Linux, UDP socket options, address binding, local port queries
+  and nonblocking receive status.
+- Treat Windows UDP send and receive results as signed 32-bit values so Winsock
+  failures propagate as errors.
+
+## 1.3.31 - 2026-12-16
+
+- Add elliptic-curve group arithmetic and finite-field operations under `std.math.ec`.
+- Support general Weierstrass curves and direct constructors for short Weierstrass,
+  Montgomery and twisted Edwards models.
+- Include 81 named parameter sets and regression tests for custom curves,
+  independent scalar multiplication vectors and generator orders.
+
+## 1.3.30 - 2026-12-16
+
+- Add signed arbitrary-precision arithmetic and reusable modulus contexts in
+  `std.math.bigint`.
+- Enumerate embedded resources and collect test results in linear time.
+- Rebuild hash tables at high occupied-bucket load to bound probing after
+  repeated insertions and removals.
+- Bound worst-case time in the fast sort and long substring search.
+- Register and remove thread-pool completion listeners in constant time.
+
+## 1.3.29 - 2026-12-13
+
+- Add optional Windows version resources to project executables via `[metadata]`.
+- Match DWARF output between the Python and self-hosted compilers.
+- Check byte parity for project metadata, binary layouts and debug builds.
+
+## 1.3.28 - 2026-12-12
+
+- Emit PE base relocations for Windows executables and enable dynamic rebasing.
+- Support Windows DLLs, resources, icons and native module metadata with the
+  built-in packer. Preserve existing export and import addresses.
+- Keep generated native source names independent of the working directory.
+- Avoid an import alias collision between TLS and reflection. Exclude
+  unsupported directory discovery code on MinUX.
+- Resolve package-less imports across Windows drives in the Python compiler.
+
+## 1.3.27 - 2026-12-12
+
+- Embed named files from the project manifest in unpacked PE and ELF images.
+- Enumerate and read resources without loading the image. Include resource
+  contents in project cache fingerprints while preserving the native ABI.
+- Include the relocation-safe native method dispatch fixes added since 1.3.26.
+
+## 1.3.26 - 2026-12-11
+
+- Discover, validate and load native plugins built after their host.
+- Construct dynamic classes and dispatch inherited interface methods through
+  the host runtime. Read and write plugin properties using ordinary member syntax.
+- Close deferred plugins before attachment and close loader handles after
+  attachment while issued objects and callbacks remain valid.
+- Add typed auto-properties, events and function attributes to Classic and
+  Modern, including native declaration metadata.
+
+## 1.3.25 - 2026-12-10
+
+- Preserve synthetic native-module file identities in the Python compiler's
+  external-function and external-struct package lookup. Same-named FFI
+  declarations in different native packages remain distinct, and struct
+  parameter types retain their package qualification.
+- Keep real source-path normalization, nested namespace lookup and genuine
+  duplicate/name-conflict diagnostics. Native metadata and shared-runtime ABI
+  versions remain unchanged.
+- Add parser-to-native-declaration regression coverage for package preservation
+  and the corresponding negative duplicate/conflict cases.
+
+- Match native-library support, semantic-adapter debug metadata, initializer
+  guards and initializer error returns to the reference code stream.
+- Emit binary-struct GC dispatch and pointer saves only where required, while
+  preserving reference tracing; align binary-field conversion diagnostics.
+- Preserve imported global values instead of emitting metadata placeholders;
+  align persistent library data allocation and ELF dynamic-tag ordering.
+- Stop Python disabled-reference-counting emitters after their return stubs.
+- Preserve the inlined callee identity for native semantic dispatch inside
+  generated library wrappers, including standard-library imports.
+- Cover both CLI entry paths, full native-library images, mixed producers,
+  binary-layout collection and rejected field assignments with regressions.
+
+## 1.3.24 - 2026-12-09
+
+- Declare Windows `kernel32.dll!RtlMoveMemory` with its `void` result in
+  generated library support. Preserve Linux `memmove`'s pointer result and
+  compatibility with ordinary source declarations of the same native symbol.
+- Fix the companion self-hosted compiler's metadata traversal so ordinary
+  field/parameter-name arrays such as `["node", "x", "y"]` remain data instead
+  of being interpreted as internal AST records. The metadata format and runtime
+  ABI versions are unchanged.
+- Add shared source-free producer/consumer regressions for copy signatures and
+  metadata names. Targeted Python/native matrices pass Linux execution and
+  Windows cross-compilation; Windows execution remains unverified. Document a
+  separate observed `std.time` full-body identity mismatch in mixed builds.
+
+## 1.3.23 - 2026-12-09
+
+- Dispatch user-defined methods with native Thread spellings through normal
+  struct and managed-library lookup. Check the receiver's native Thread identity
+  before applying Thread signatures or runtime helpers.
+- Preserve named/default arguments for known struct receivers and evaluate
+  dynamic receivers and arguments once in source order, keeping managed values
+  rooted during dispatch. Retain native Thread lifecycle and timeout validation.
+- Add shared source and source-free library regressions covering all ten Thread
+  spellings, host-defined types, mixed Python/native compiler builds, collection
+  between arguments, and non-object/void receiver errors. Linux runtime and
+  Windows cross-compilation checks pass; Windows execution was unavailable.
+
+## 1.3.22 - 2026-12-09
+
+- Build full-runtime Windows/Linux libraries with normal MiniLang function
+  bodies, managed values, recursion, imports, closures, async and iterators.
+  Keep `--emit library` and add `win-lib` / `linux-lib` target aliases.
+- Resolve compiled MiniLang DLLs/SOs through ordinary imports using embedded,
+  versioned declaration metadata. Deploy transitive native dependencies beside
+  the application and preserve replacement between process runs.
+- Share heap, globals, type identities, object/interface dispatch and GC roots
+  across the application and attached libraries; initialize each module once.
+  Preserve typed global contracts and application-defined type dispatch.
+- Validate interface/runtime compatibility and required native bindings. Track
+  native dependencies in project caches and restore deployment copies on hits.
+- Preserve explicit `extern` declarations and the standalone C ABI; generate
+  headers, expose managed handles and support foreign-thread/re-entrant calls.
+  Protect the lifetime of attached shared-runtime dependency graphs.
+- Add source-free cross-compiler import, replacement, semantic, cache, C ABI,
+  lifecycle and metadata regressions. See `docs/NATIVE_LIBRARIES.md` and the
+  1.3.22 release notes for platform scope and compatibility requirements.
+
 ## 1.3.21 - 2026-12-08
 
 - Add three-clause Modern `for (init; condition; update)` alongside range-for,

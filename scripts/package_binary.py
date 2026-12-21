@@ -18,7 +18,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--platform', required=True, choices=['windows-x64', 'linux-x64', 'minux-x64'])
-    parser.add_argument('--version', default='1.3.21')
+    parser.add_argument('--version', default='1.3.39')
     parser.add_argument('--third-party', action='append', default=[], type=Path)
     parser.add_argument('--runtime-dir', type=Path, help='verified MinUX runtime output, including its manifest and licenses')
     args = parser.parse_args()
@@ -80,8 +80,9 @@ def main() -> int:
         # Retain the historical notes linked by the cumulative release notes.
         for notes in sorted(root.glob('RELEASE_NOTES_*.md')):
             shutil.copy2(notes, package / notes.name)
-        for document in ('EXECUTABLE_PACKING.md', 'INCREMENTAL_BUILDS.md',
+        for document in ('ELLIPTIC_CURVES.md', 'EXECUTABLE_PACKING.md', 'INCREMENTAL_BUILDS.md',
                          'LANGUAGE_REFERENCE.md', 'MEMORY_SPACES.md', 'NATIVE_PRIMITIVES.md',
+                         'NATIVE_LIBRARIES.md', 'reports/native-library-1.3.24.json',
                          'MINUX.md',
                          'PLATFORM_SERVICES.md', 'OOP.md',
                          'reports/NATIVE_COPY_AND_LENGTH_2026-11-25.md',

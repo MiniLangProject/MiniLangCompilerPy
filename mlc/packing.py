@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import zlib
 
-from . import native_packing
+from . import native_packing, resources
 
 MAGIC = b'MLPACK01'
 LIMIT = 1 << 30
@@ -150,6 +150,10 @@ def transform(source, destination, upx, *, unpack=False, replace=False):
     if not replace and destination.exists():
         raise PackingError('destination already exists; choose a new output path')
     original = read_image(source)
+    resource_start = len(original) - resources.FOOTER.size
+    if not unpack and upx and resource_start >= 0:
+        if original[resource_start:resource_start + 8] in (resources.MAGIC, b'MLNMIR01'):
+            raise PackingError("embedded resources and native modules require the built-in packer")
     if upx and not unpack and native_packing.is_minux_elf(original):
         raise PackingError('MinUX requires the built-in packer; UPX startup stubs use another OS ABI')
     if not unpack and not (original[:2] == b'MZ' or original[:4] == b'\x7fELF'):
@@ -197,6 +201,10 @@ def transform(source, destination, upx, *, unpack=False, replace=False):
         if replace:
             os.replace(result, destination)
         else:
-            # link() is atomic and refuses a concurrently created destination.
-            os.link(result, destination)
+            # Windows rename also refuses an existing destination, including
+            # on volumes where creating a hard link is not permitted.
+            if os.name == 'nt':
+                os.rename(result, destination)
+            else:
+                os.link(result, destination)
         print(f"OK: {'unpacked' if unpack else 'packed'} {destination} ({len(original)} -> {len(output)} bytes)")

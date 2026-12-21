@@ -14,6 +14,28 @@ Reachable from entry: **no**
 
 ## Declarations
 
+<a id="constant-constant-std-concurrent-thread-pool-watch-guard-count-const-watch-guard-count-32-std-concurrent-thread-pool-ml-1264573299"></a>
+### _WATCH_GUARD_COUNT
+
+```ml
+const _WATCH_GUARD_COUNT = 32
+```
+
+Observer operations and disposal take the same outer guard before touching the job's native mutex. The outer guards stay valid after any one job closes.
+
+
+Source: `std/concurrent/thread_pool.ml:35`
+
+<a id="global-global-std-concurrent-thread-pool-watchguards-watchguards-std-concurrent-thread-pool-ml-1486812229"></a>
+### _watchGuards
+
+```ml
+_watchGuards
+```
+
+
+Source: `std/concurrent/thread_pool.ml:47`
+
 <a id="constant-constant-std-concurrent-thread-pool-job-cancelled-const-job-cancelled-cancelled-std-concurrent-thread-pool-ml-151839329"></a>
 ### JOB_CANCELLED
 

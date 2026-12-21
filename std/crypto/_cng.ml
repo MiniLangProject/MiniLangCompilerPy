@@ -72,6 +72,15 @@ extern function BCryptDestroySecret(secret as ptr) from "bcrypt.dll" returns i32
 /// Provide the bcrypt derive key pbkdf2 operation for this standard-library module.
 /// @internal
 extern function BCryptDeriveKeyPBKDF2(provider as ptr, password as ptr, passwordLength as u32, salt as ptr, saltLength as u32, iterations as u64, output as ptr, outputLength as u32, flags as u32) from "bcrypt.dll" returns i32
+/// Provide the bcrypt generate key pair operation for this standard-library module.
+/// @internal
+extern function BCryptGenerateKeyPair(algorithm as ptr, result as bytes, keyLength as u32, flags as u32) from "bcrypt.dll" returns i32
+/// Provide the bcrypt finalize key pair operation for this standard-library module.
+/// @internal
+extern function BCryptFinalizeKeyPair(key as ptr, flags as u32) from "bcrypt.dll" returns i32
+/// Provide the bcrypt sign hash operation for this standard-library module.
+/// @internal
+extern function BCryptSignHash(key as ptr, paddingInfo as ptr, hash as ptr, hashLength as u32, signature as ptr, signatureLength as u32, resultLength as bytes, flags as u32) from "bcrypt.dll" returns i32
 /// Verify an asymmetric signature over a caller-supplied digest.
 /// @internal
 extern function BCryptVerifySignature(key as ptr, paddingInfo as ptr, hash as ptr, hashLength as u32, signature as ptr, signatureLength as u32, flags as u32) from "bcrypt.dll" returns i32
@@ -94,6 +103,18 @@ const BCRYPT_ECDH_PRIVATE_GENERIC_MAGIC = 0x564B4345
 /// Magic used by a CNG P-256 ECDSA public-key blob.
 /// @internal
 const BCRYPT_ECDSA_PUBLIC_P256_MAGIC = 0x31534345
+/// Magic used by a CNG P-256 ECDSA private-key blob.
+/// @internal
+const BCRYPT_ECDSA_PRIVATE_P256_MAGIC = 0x32534345
+/// Magic used by a CNG raw RSA public-key blob (big-endian "RSA1").
+/// @internal
+const BCRYPT_RSAPUBLIC_MAGIC = 0x31415352
+/// Padding flag selecting PKCS#1 v1.5 in `BCryptVerifySignature`.
+/// @internal
+const BCRYPT_PAD_PKCS1 = 0x00000002
+/// Padding flag selecting PSS in `BCryptVerifySignature`.
+/// @internal
+const BCRYPT_PAD_PSS = 0x00000008
 
 /// Encode a low 64-bit native address into a C structure.
 /// @internal
@@ -147,6 +168,8 @@ function hash(algorithm, key, input, output)
     if typeof(key) == "bytes" then provider = 0xB1 else provider = 0x41 end if
   else if algorithm == "SHA384" then
     if typeof(key) == "bytes" then provider = 0xC1 else provider = 0x51 end if
+  else if algorithm == "SHA512" then
+    if typeof(key) == "bytes" then provider = 0xD1 else provider = 0x61 end if
   end if
   if provider == 0 then
     _zero(output)
@@ -465,4 +488,159 @@ function ecdsaP256Verify(publicKey, digest, signature)
   _zero(keyHandleBytes)
   _zero(publicBlob)
   return ok
+end function
+
+/// Build a CNG P-256 private-key blob from a raw scalar and public point.
+/// @internal
+function _makeEcdsaP256PrivateBlob(privateKey, publicKey)
+  blob = bytes(104, 0)
+  _putU32(blob, 0, BCRYPT_ECDSA_PRIVATE_P256_MAGIC)
+  _putU32(blob, 4, 32)
+  copyBytes(blob, 8, publicKey, 0, 64)
+  copyBytes(blob, 72, privateKey, 0, 32)
+  return blob
+end function
+
+/// Generate a P-256 key pair inside CNG and export the raw scalar and point.
+/// @internal
+function ecdsaP256GenerateKey(privateKey, publicKey)
+  providerBytes = bytes(8, 0)
+  keyBytes = bytes(8, 0)
+  resultLength = bytes(4, 0)
+  privateBlob = bytes(104, 0)
+
+  status = BCryptOpenAlgorithmProvider(providerBytes, "ECDSA_P256", 0, 0)
+  provider = _getPtr(providerBytes)
+  keyHandle = 0
+  ok = status == 0 and provider != 0
+  if ok then
+    status = BCryptGenerateKeyPair(provider, keyBytes, 256, 0)
+    keyHandle = _getPtr(keyBytes)
+    ok = status == 0 and keyHandle != 0
+  end if
+  if ok then
+    status = BCryptFinalizeKeyPair(keyHandle, 0)
+    ok = status == 0
+  end if
+  if ok then
+    status = BCryptExportKey(keyHandle, 0, "ECCPRIVATEBLOB", nativeBytesPtr(privateBlob), len(privateBlob), resultLength, 0)
+    ok = status == 0 and _getU32(resultLength) == len(privateBlob)
+  end if
+  if ok then
+    copyBytes(privateKey, 0, privateBlob, 72, 32)
+    copyBytes(publicKey, 0, privateBlob, 8, 64)
+  end if
+
+  if keyHandle != 0 then BCryptDestroyKey(keyHandle) end if
+  if provider != 0 then BCryptCloseAlgorithmProvider(provider, 0) end if
+  _zero(providerBytes)
+  _zero(keyBytes)
+  _zero(resultLength)
+  _zero(privateBlob)
+  if not ok then
+    _zero(privateKey)
+    _zero(publicKey)
+  end if
+  return ok
+end function
+
+/// Sign a caller-supplied digest with a P-256 private key.
+/// @internal
+function ecdsaP256Sign(privateKey, publicKey, digest, signature)
+  providerBytes = bytes(8, 0)
+  keyBytes = bytes(8, 0)
+  resultLength = bytes(4, 0)
+  privateBlob = _makeEcdsaP256PrivateBlob(privateKey, publicKey)
+
+  status = BCryptOpenAlgorithmProvider(providerBytes, "ECDSA_P256", 0, 0)
+  provider = _getPtr(providerBytes)
+  keyHandle = 0
+  ok = status == 0 and provider != 0
+  if ok then
+    status = BCryptImportKeyPair(provider, 0, "ECCPRIVATEBLOB", keyBytes, nativeBytesPtr(privateBlob), len(privateBlob), 0)
+    keyHandle = _getPtr(keyBytes)
+    ok = status == 0 and keyHandle != 0
+  end if
+  if ok then
+    status = BCryptSignHash(keyHandle, 0, nativeBytesPtr(digest), len(digest), nativeBytesPtr(signature), len(signature), resultLength, 0)
+    ok = status == 0 and _getU32(resultLength) == len(signature)
+  end if
+
+  if keyHandle != 0 then BCryptDestroyKey(keyHandle) end if
+  if provider != 0 then BCryptCloseAlgorithmProvider(provider, 0) end if
+  _zero(providerBytes)
+  _zero(keyBytes)
+  _zero(resultLength)
+  _zero(privateBlob)
+  if not ok then _zero(signature) end if
+  return ok
+end function
+
+/// Encode a hash name as a NUL-terminated UTF-16LE string for CNG padding info.
+/// @internal
+function _wideAlgId(hashName)
+  raw = bytes(hashName)
+  output = bytes((len(raw) + 1) * 2, 0)
+  for i = 0 to len(raw) - 1
+    output[i * 2] = raw[i]
+  end for
+  return output
+end function
+
+/// Verify an RSA signature through BCryptVerifySignature.
+/// Public keys arrive as raw big-endian modulus and exponent, which map
+/// directly onto the BCRYPT_RSAKEY_BLOB wire layout.
+/// @internal
+function _rsaVerify(modulus, exponent, digest, signature, hashName, saltLength, flags)
+  blobLength = 24 + len(exponent) + len(modulus)
+  blob = bytes(blobLength, 0)
+  _putU32(blob, 0, BCRYPT_RSAPUBLIC_MAGIC)
+  _putU32(blob, 4, len(modulus) * 8)
+  _putU32(blob, 8, len(exponent))
+  _putU32(blob, 12, len(modulus))
+  _putU32(blob, 16, 0)
+  _putU32(blob, 20, 0)
+  copyBytes(blob, 24, exponent, 0, len(exponent))
+  copyBytes(blob, 24 + len(exponent), modulus, 0, len(modulus))
+
+  algId = _wideAlgId(hashName)
+  padding = bytes(16, 0)
+  _putPtr(padding, 0, nativeBytesPtr(algId))
+  if flags == BCRYPT_PAD_PSS then _putU32(padding, 8, saltLength) end if
+
+  providerBytes = bytes(8, 0)
+  keyBytes = bytes(8, 0)
+  status = BCryptOpenAlgorithmProvider(providerBytes, "RSA", 0, 0)
+  provider = _getPtr(providerBytes)
+  keyHandle = 0
+  ok = status == 0 and provider != 0
+  if ok then
+    status = BCryptImportKeyPair(provider, 0, "RSAPUBLICBLOB", keyBytes, nativeBytesPtr(blob), len(blob), 0)
+    keyHandle = _getPtr(keyBytes)
+    ok = status == 0 and keyHandle != 0
+  end if
+  if ok then
+    ok = BCryptVerifySignature(keyHandle, nativeBytesPtr(padding), nativeBytesPtr(digest), len(digest), nativeBytesPtr(signature), len(signature), flags) == 0
+  end if
+
+  if keyHandle != 0 then BCryptDestroyKey(keyHandle) end if
+  if provider != 0 then BCryptCloseAlgorithmProvider(provider, 0) end if
+  _zero(providerBytes)
+  _zero(keyBytes)
+  _zero(blob)
+  _zero(padding)
+  _zero(algId)
+  return ok
+end function
+
+/// Verify a PKCS#1 v1.5 signature over a caller-supplied digest.
+/// @internal
+function rsaVerifyPkcs1(modulus, exponent, digest, signature, hashName)
+  return _rsaVerify(modulus, exponent, digest, signature, hashName, 0, BCRYPT_PAD_PKCS1)
+end function
+
+/// Verify a PSS signature over a caller-supplied digest.
+/// @internal
+function rsaVerifyPss(modulus, exponent, digest, signature, hashName, saltLength)
+  return _rsaVerify(modulus, exponent, digest, signature, hashName, saltLength, BCRYPT_PAD_PSS)
 end function

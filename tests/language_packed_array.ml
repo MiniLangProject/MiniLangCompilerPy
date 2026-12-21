@@ -4,6 +4,10 @@ function writeTo(values, offset, value)
   values.set(offset, value)
 end function
 
+function lengthOf(values)
+  return values.len()
+end function
+
 function main(args)
   values = std.ds.packed_array.Int32Array(3)
   aliasValues = values
@@ -27,6 +31,7 @@ function main(args)
   empty = std.ds.packed_array.Int32Array(0)
   if empty.len() != 0 or try(empty.get(0)).code != 1300 then return 11 end if
   if try(std.ds.packed_array.Int32Array(-1)).code != 1307 then return 12 end if
+  if lengthOf(values) != 3 or lengthOf(empty) != 0 then return 13 end if
   print "PACKED ARRAY [OK]"
   return 0
 end function

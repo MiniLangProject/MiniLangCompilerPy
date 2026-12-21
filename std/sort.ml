@@ -64,6 +64,8 @@ function sortBy(arr, lessFn)
     return arr
   end if
 
+  if __isOrdered(arr, n, lessFn, defaultMode) then return arr end if
+
   // Alternate source and destination buffers to avoid copying after each pass.
   temporary = array(n)
   source = arr
@@ -127,13 +129,13 @@ function sortBy(arr, lessFn)
   return arr
 end function
 
-/// Faster in-place sort using the default comparator (ascending) - uses an iterative quicksort with insertion-sort fallback for small ranges - not guaranteed stable.
+/// In-place sort using the default comparator (ascending) with O(n log n) worst-case time. Unstable.
 /// @param arr Value supplied for `arr`.
 function sortFast(arr)
   return sortFastBy(arr, void)
 end function
 
-/// Faster in-place sort with a custom comparator - uses an iterative quicksort with insertion-sort fallback for small ranges - not guaranteed stable.
+/// In-place sort using quicksort with a heapsort fallback after the partition depth limit. Unstable.
 /// @param arr Value supplied for `arr`.
 /// @param lessFn Value supplied for `lessFn`.
 function sortFastBy(arr, lessFn)
@@ -151,70 +153,59 @@ function sortFastBy(arr, lessFn)
     lessFn = __defaultLess
   end if
 
-  // Iterative quicksort with explicit stacks.
-  // Use insertion sort for very small segments for speed.
+  // Use insertion sort for small segments and stop partitioning if pivots
+  // keep producing unbalanced ranges.
   SMALL = 16
+  if n - 1 <= SMALL then
+    if defaultMode then __insertionSortDefaultRange(arr, 0, n - 1) else __insertionSortRange(arr, 0, n - 1, lessFn) end if
+    return arr
+  end if
+  depthLimit = 0
+  remaining = n
+  while remaining > 1
+    depthLimit = depthLimit + 2
+    remaining = remaining >> 1
+  end while
 
-  // Smaller partitions are processed first, so at most logarithmically many
-  // larger partitions remain pending. Cap storage at 64 without increasing
-  // the allocation for tiny arrays.
-  stackCapacity = n
-  if stackCapacity > 64 then stackCapacity = 64 end if
+  // Process the smaller partition in place and save only the larger one.
+  // Each nested push halves the active range at least once.
+  stackCapacity = depthLimit >> 1
   loStack = __allocArray(stackCapacity, 0)
   hiStack = __allocArray(stackCapacity, 0)
+  depthStack = __allocArray(stackCapacity, 0)
 
   sp = 0
-  loStack[sp] = 0
-  hiStack[sp] = n - 1
-  sp = sp + 1
+  lo = 0
+  hi = n - 1
+  depth = depthLimit
+  p = 0
+  while true
+    while hi - lo > SMALL and depth > 0
+      depth = depth - 1
+      if defaultMode then p = __partitionDefault(arr, lo, hi) else p = __partition(arr, lo, hi, lessFn) end if
+      if p - lo < hi - p + 1 then
+        loStack[sp] = p
+        hiStack[sp] = hi
+        hi = p - 1
+      else
+        loStack[sp] = lo
+        hiStack[sp] = p - 1
+        lo = p
+      end if
+      depthStack[sp] = depth
+      sp = sp + 1
+    end while
 
-  while sp > 0
+    if hi - lo > SMALL then
+      __heapSortRange(arr, lo, hi, lessFn)
+    else if lo < hi then
+      if defaultMode then __insertionSortDefaultRange(arr, lo, hi) else __insertionSortRange(arr, lo, hi, lessFn) end if
+    end if
+    if sp == 0 then break end if
     sp = sp - 1
     lo = loStack[sp]
     hi = hiStack[sp]
-
-    // Small segment: insertion sort directly
-    if (hi - lo) <= SMALL then
-      if defaultMode then __insertionSortDefaultRange(arr, lo, hi) else __insertionSortRange(arr, lo, hi, lessFn) end if
-    else
-      // Partition
-      p = 0
-      if defaultMode then p = __partitionDefault(arr, lo, hi) else p = __partition(arr, lo, hi, lessFn) end if
-
-      // Left: [lo, p-1], Right: [p, hi]
-      leftLo = lo
-      leftHi = p - 1
-      rightLo = p
-      rightHi = hi
-
-      leftSize = leftHi - leftLo
-      rightSize = rightHi - rightLo
-
-      // Push larger segment first to keep stack shallow.
-      if leftSize > rightSize then
-        if leftLo < leftHi then
-          loStack[sp] = leftLo
-          hiStack[sp] = leftHi
-          sp = sp + 1
-        end if
-        if rightLo < rightHi then
-          loStack[sp] = rightLo
-          hiStack[sp] = rightHi
-          sp = sp + 1
-        end if
-      else
-        if rightLo < rightHi then
-          loStack[sp] = rightLo
-          hiStack[sp] = rightHi
-          sp = sp + 1
-        end if
-        if leftLo < leftHi then
-          loStack[sp] = leftLo
-          hiStack[sp] = leftHi
-          sp = sp + 1
-        end if
-      end if
-    end if
+    depth = depthStack[sp]
   end while
 
   return arr
@@ -227,21 +218,21 @@ function isSorted(arr, lessFn)
   if typeof(arr) != "array" then
     return false
   end if
-  if typeof(lessFn) != "function" then
-    lessFn = __defaultLess
-  end if
+  return __isOrdered(arr, len(arr), lessFn, typeof(lessFn) != "function")
+end function
 
-  n = len(arr)
-  if n <= 1 then
-    return true
-  end if
-
-  for i = 1 to(n - 1)
-    // if arr[i] < arr[i-1] then not sorted
-    if __less(arr[i], arr[i - 1], lessFn) then
-      return false
+/// Test order without allocating a merge buffer.
+/// @internal
+function __isOrdered(arr, n, lessFn, defaultMode)
+  i = 1
+  while i < n
+    if defaultMode then
+      if arr[i] < arr[i - 1] then return false end if
+    else
+      if __less(arr[i], arr[i - 1], lessFn) then return false end if
     end if
-  end for
+    i = i + 1
+  end while
   return true
 end function
 
@@ -333,6 +324,41 @@ function __partitionDefault(arr, lo, hi)
     end if
   end while
   return i
+end function
+
+/// Restore the max-heap rooted at index within a zero-based heap of size count
+/// stored in arr starting at offset.
+/// @internal
+function __siftDown(arr, offset, index, count, lessFn)
+  value = arr[offset + index]
+  child = index * 2 + 1
+  while child < count
+    right = child + 1
+    if right < count and __less(arr[offset + child], arr[offset + right], lessFn) then
+      child = right
+    end if
+    if not __less(value, arr[offset + child], lessFn) then break end if
+    arr[offset + index] = arr[offset + child]
+    index = child
+    child = index * 2 + 1
+  end while
+  arr[offset + index] = value
+end function
+
+/// Sort an inclusive range in place when the quicksort depth limit is reached.
+/// @internal
+function __heapSortRange(arr, lo, hi, lessFn)
+  count = hi - lo + 1
+  index = (count >> 1) - 1
+  while index >= 0
+    __siftDown(arr, lo, index, count, lessFn)
+    index = index - 1
+  end while
+  while count > 1
+    count = count - 1
+    __swap(arr, lo, lo + count)
+    __siftDown(arr, lo, 0, count, lessFn)
+  end while
 end function
 
 /// Internal helper: insertion sort for a slice [lo..hi].

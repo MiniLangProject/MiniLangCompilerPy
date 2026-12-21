@@ -69,3 +69,38 @@ Compiler images in this performance report were built before the 1.3.7 version
 stamp and are not release artifacts; the 1.3.7 release hashes are in its
 [version matrix](release-1.3.7-version-matrix.json). The existing UPX method remains available
 explicitly; UPX was not installed for a comparative measurement in this run.
+
+## Linux shared objects (added in 1.3.37)
+
+The built-in packer also accepts compiler-generated Linux x64 shared objects.
+A library has no entry point, so the packed stub runs as `DT_INIT`: the dynamic
+loader maps the library, applies its relocations and calls the stub before any
+caller can reach an exported function. The stub verifies the compressed block,
+makes the original code pages writable, decompresses them in place and restores
+read-and-execute protection.
+
+The packer does not move any segment. The executable segment becomes a
+zero-filled hole, the content behind it is compacted forward, and the stub, the
+compressed code and a copy of the dynamic table are appended behind it. The
+compiled dynamic table has no free `DT_NULL` slot, so it is copied into a new
+writable `PT_LOAD`; the stub address becomes `DT_INIT`. A checked `PT_NULL`
+program header stores the compacted trailer size and shift, which makes
+`--unpack-exe` reproduce the original file byte-for-byte.
+
+| Shared object | Original | Packed | Reduction |
+| --- | ---: | ---: | ---: |
+| `tests/native_packing_shared.so` | 721,030 B | 289,590 B | 59.84% |
+
+The Python and self-hosted compilers emit byte-identical packed libraries for
+the same source and flags. `tests/check_native_packing.py` extends its matrix
+with the shared fixture: every host packs to the same bytes, each host restores
+the original image exactly, a consumer program built against the packed library
+prints `native shared total 55 / native shared pack [OK]` with
+`LD_LIBRARY_PATH` pointing at the packed directory, and a corrupted payload no
+longer loads. The runtime check was run on Ubuntu under WSL with glibc 2.39;
+the unpacked library produces identical output.
+
+Position-independent executables, libraries with `PT_INTERP`,
+`DT_INIT`/`DT_FINI`/init-array code, text relocations or RELR are rejected
+instead of being packed unsafely. Packing only reduces the file size; the live
+library behaves exactly like the unpacked build after `DT_INIT` returns.

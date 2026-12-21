@@ -308,6 +308,108 @@ Find the final needle occurrence, or return -1.
 
 Source: `std/bytes.ml:327`
 
+<a id="function-function-std-bytes-readf32be-function-readf32be-b-off-std-bytes-ml-152115359"></a>
+### readF32BE
+
+```ml
+function readF32BE(b, off)
+```
+
+Read an IEEE-754 single-precision value in big-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:971`
+
+<a id="function-function-std-bytes-readf32le-function-readf32le-b-off-std-bytes-ml-330561459"></a>
+### readF32LE
+
+```ml
+function readF32LE(b, off)
+```
+
+Read an IEEE-754 single-precision value in little-endian order. Bit-exact for every pattern, including subnormals, signed zero and NaN payloads.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:953`
+
+<a id="function-function-std-bytes-readf64be-function-readf64be-b-off-std-bytes-ml-4550293"></a>
+### readF64BE
+
+```ml
+function readF64BE(b, off)
+```
+
+Read an IEEE-754 double-precision value in big-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:1009`
+
+<a id="function-function-std-bytes-readf64le-function-readf64le-b-off-std-bytes-ml-413677381"></a>
+### readF64LE
+
+```ml
+function readF64LE(b, off)
+```
+
+Read an IEEE-754 double-precision value in little-endian order. Bit-exact for every pattern, including subnormals, signed zero and NaN payloads.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:991`
+
+<a id="function-function-std-bytes-readi64be-function-readi64be-b-off-std-bytes-ml-1392030531"></a>
+### readI64BE
+
+```ml
+function readI64BE(b, off)
+```
+
+Read a signed big-endian 64-bit integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:825`
+
+<a id="function-function-std-bytes-readi64le-function-readi64le-b-off-std-bytes-ml-648651995"></a>
+### readI64LE
+
+```ml
+function readI64LE(b, off)
+```
+
+Read a signed little-endian 64-bit integer. Magnitudes above 2^60 exceed the 61-bit int range and return void.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:818`
+
 <a id="function-function-std-bytes-readu16be-function-readu16be-b-off-std-bytes-ml-388570013"></a>
 ### readU16BE
 
@@ -323,7 +425,7 @@ Read an unsigned big-endian 16-bit integer.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:553`
+Source: `std/bytes.ml:560`
 
 <a id="function-function-std-bytes-readu16le-function-readu16le-b-off-std-bytes-ml-827175377"></a>
 ### readU16LE
@@ -340,7 +442,7 @@ Read an unsigned little-endian 16-bit integer.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:534`
+Source: `std/bytes.ml:541`
 
 <a id="function-function-std-bytes-readu32be-function-readu32be-b-off-std-bytes-ml-157086745"></a>
 ### readU32BE
@@ -357,7 +459,7 @@ Read an unsigned big-endian 32-bit integer.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:649`
+Source: `std/bytes.ml:656`
 
 <a id="function-function-std-bytes-readu32le-function-readu32le-b-off-std-bytes-ml-1814407613"></a>
 ### readU32LE
@@ -374,7 +476,75 @@ Read an unsigned little-endian 32-bit integer.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:628`
+Source: `std/bytes.ml:635`
+
+<a id="function-function-std-bytes-readu64be-function-readu64be-b-off-std-bytes-ml-2076270939"></a>
+### readU64BE
+
+```ml
+function readU64BE(b, off)
+```
+
+Read an unsigned big-endian 64-bit integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:734`
+
+<a id="function-function-std-bytes-readu64le-function-readu64le-b-off-std-bytes-ml-1593793643"></a>
+### readU64LE
+
+```ml
+function readU64LE(b, off)
+```
+
+Read an unsigned little-endian 64-bit integer. Values of 2^60 and above exceed the 61-bit int range and return void; use `readU64Parts` when the full unsigned range matters.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+
+
+Source: `std/bytes.ml:727`
+
+<a id="function-function-std-bytes-readu64parts-function-readu64parts-b-off-std-bytes-ml-677021859"></a>
+### readU64Parts
+
+```ml
+function readU64Parts(b, off)
+```
+
+Read the low and high words of a little-endian 64-bit value. Returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Source byte buffer. |
+| `off` | `dynamic` | — | Byte offset of the value. |
+
+
+Source: `std/bytes.ml:678`
+
+<a id="function-function-std-bytes-readu64partsbe-function-readu64partsbe-b-off-std-bytes-ml-1112980435"></a>
+### readU64PartsBE
+
+```ml
+function readU64PartsBE(b, off)
+```
+
+Read the low and high words of a big-endian 64-bit value. Returns `[low, high]` with two unsigned 32-bit words, or void on invalid input.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Source byte buffer. |
+| `off` | `dynamic` | — | Byte offset of the value. |
+
+
+Source: `std/bytes.ml:694`
 
 <a id="function-function-std-bytes-readu8-function-readu8-b-off-std-bytes-ml-1101136119"></a>
 ### readU8
@@ -391,7 +561,7 @@ Read one unsigned byte or return a range/type error.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:465`
+Source: `std/bytes.ml:472`
 
 <a id="function-function-std-bytes-startswith-function-startswith-b-prefix-std-bytes-ml-913248740"></a>
 ### startsWith
@@ -462,6 +632,114 @@ Encode bytes as lowercase hexadecimal text.
 
 Source: `std/bytes.ml:352`
 
+<a id="function-function-std-bytes-writef32be-function-writef32be-b-off-value-std-bytes-ml-1357732686"></a>
+### writeF32BE
+
+```ml
+function writeF32BE(b, off, value)
+```
+
+Write an IEEE-754 single-precision value in big-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:1053`
+
+<a id="function-function-std-bytes-writef32le-function-writef32le-b-off-value-std-bytes-ml-648840358"></a>
+### writeF32LE
+
+```ml
+function writeF32LE(b, off, value)
+```
+
+Write an IEEE-754 single-precision value in little-endian order. Integers and floats are accepted; the field keeps the exact single-precision bits.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:1030`
+
+<a id="function-function-std-bytes-writef64be-function-writef64be-b-off-value-std-bytes-ml-1374522374"></a>
+### writeF64BE
+
+```ml
+function writeF64BE(b, off, value)
+```
+
+Write an IEEE-754 double-precision value in big-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:1101`
+
+<a id="function-function-std-bytes-writef64le-function-writef64le-b-off-value-std-bytes-ml-435777982"></a>
+### writeF64LE
+
+```ml
+function writeF64LE(b, off, value)
+```
+
+Write an IEEE-754 double-precision value in little-endian order. Integers and floats are accepted; the field keeps the exact double bits.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:1078`
+
+<a id="function-function-std-bytes-writei64be-function-writei64be-b-off-value-std-bytes-ml-1655328366"></a>
+### writeI64BE
+
+```ml
+function writeI64BE(b, off, value)
+```
+
+Write a signed big-endian 64-bit integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:873`
+
+<a id="function-function-std-bytes-writei64le-function-writei64le-b-off-value-std-bytes-ml-978544050"></a>
+### writeI64LE
+
+```ml
+function writeI64LE(b, off, value)
+```
+
+Write a signed little-endian 64-bit integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:865`
+
 <a id="function-function-std-bytes-writeu16be-function-writeu16be-b-off-value-std-bytes-ml-1415343010"></a>
 ### writeU16BE
 
@@ -478,7 +756,7 @@ Write an unsigned 16-bit integer in big-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:509`
+Source: `std/bytes.ml:516`
 
 <a id="function-function-std-bytes-writeu16le-function-writeu16le-b-off-value-std-bytes-ml-623641502"></a>
 ### writeU16LE
@@ -496,7 +774,7 @@ Write an unsigned 16-bit integer in little-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:483`
+Source: `std/bytes.ml:490`
 
 <a id="function-function-std-bytes-writeu32be-function-writeu32be-b-off-value-std-bytes-ml-560161774"></a>
 ### writeU32BE
@@ -514,7 +792,7 @@ Write an unsigned 32-bit integer in big-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:601`
+Source: `std/bytes.ml:608`
 
 <a id="function-function-std-bytes-writeu32le-function-writeu32le-b-off-value-std-bytes-ml-720189578"></a>
 ### writeU32LE
@@ -532,7 +810,81 @@ Write an unsigned 32-bit integer in little-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:573`
+Source: `std/bytes.ml:580`
+
+<a id="function-function-std-bytes-writeu64be-function-writeu64be-b-off-value-std-bytes-ml-268467430"></a>
+### writeU64BE
+
+```ml
+function writeU64BE(b, off, value)
+```
+
+Write a big-endian 64-bit two's complement integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:806`
+
+<a id="function-function-std-bytes-writeu64le-function-writeu64le-b-off-value-std-bytes-ml-63629626"></a>
+### writeU64LE
+
+```ml
+function writeU64LE(b, off, value)
+```
+
+Write a little-endian 64-bit two's complement integer.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `value` | `dynamic` | — | Value to process. |
+
+
+Source: `std/bytes.ml:794`
+
+<a id="function-function-std-bytes-writeu64parts-function-writeu64parts-b-off-low-high-std-bytes-ml-160663561"></a>
+### writeU64Parts
+
+```ml
+function writeU64Parts(b, off, low, high)
+```
+
+Write a 64-bit value from two 32-bit words in little-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `low` | `dynamic` | — | Low 32-bit word. |
+| `high` | `dynamic` | — | High 32-bit word. |
+
+
+Source: `std/bytes.ml:765`
+
+<a id="function-function-std-bytes-writeu64partsbe-function-writeu64partsbe-b-off-low-high-std-bytes-ml-1459551155"></a>
+### writeU64PartsBE
+
+```ml
+function writeU64PartsBE(b, off, low, high)
+```
+
+Write a 64-bit value from two 32-bit words in big-endian order.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `b` | `dynamic` | — | Second input value. |
+| `off` | `dynamic` | — | Value supplied for `off`. |
+| `low` | `dynamic` | — | Low 32-bit word. |
+| `high` | `dynamic` | — | High 32-bit word. |
+
+
+Source: `std/bytes.ml:780`
 
 <a id="function-function-std-bytes-writeu8-function-writeu8-b-off-value-std-bytes-ml-1748622230"></a>
 ### writeU8
@@ -550,7 +902,7 @@ Write one unsigned byte and return the next offset.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:441`
+Source: `std/bytes.ml:448`
 
 <a id="function-function-std-bytes-xor-function-xor-a-b-std-bytes-ml-2027129921"></a>
 ### xor
@@ -567,7 +919,7 @@ Return the bytewise XOR of two equal-length sequences.
 | `b` | `dynamic` | — | Second input value. |
 
 
-Source: `std/bytes.ml:670`
+Source: `std/bytes.ml:1124`
 
 <a id="function-function-std-bytes-xorinplace-function-xorinplace-a-b-std-bytes-ml-1831427983"></a>
 ### xorInPlace
@@ -584,4 +936,4 @@ XOR b into a in place; both sequences must have equal length.
 | `b` | `dynamic` | — | Second input value. |
 
 
-Source: `std/bytes.ml:709`
+Source: `std/bytes.ml:1163`

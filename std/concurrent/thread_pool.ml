@@ -30,6 +30,38 @@ const SIGNAL_MAXIMUM = 0x7FFFFFFF
 /// Track the max portable timeout ms value used by this standard-library module.
 const MAX_PORTABLE_TIMEOUT_MS = 0x7FFFFFFF
 
+// Observer operations and disposal take the same outer guard before touching
+// the job's native mutex. The outer guards stay valid after any one job closes.
+const _WATCH_GUARD_COUNT = 32
+
+/// Allocate the fixed set of locks that guard observer registration and disposal.
+/// @internal
+function _newWatchGuards()
+  guards = array(_WATCH_GUARD_COUNT)
+  for i = 0 to _WATCH_GUARD_COUNT - 1
+    guards[i] = threading.Lock.new()
+  end for
+  return guards
+end function
+
+_watchGuards = _newWatchGuards()
+
+/// Map one job to the guard lock protecting its observer registrations.
+/// @internal
+function _watchGuard(job)
+  identity = nativeRawValue(job)
+  return _watchGuards[((identity >> 4) ^ (identity >> 12)) & (_WATCH_GUARD_COUNT - 1)]
+end function
+
+/// A stable registration in the job's circular list, protected by its guard.
+/// @internal
+struct _JobListener
+  job
+  event
+  previous
+  next
+end struct
+
 /// Handle for one submitted callback and its eventual result.
 struct ThreadPoolJob
   /// Guard associated with `ThreadPoolJob`.
@@ -46,7 +78,8 @@ struct ThreadPoolJob
   result
   /// Closed associated with `ThreadPoolJob`.
   closed
-  /// Completion events registered by concurrent whenAny callers.
+  /// First active completion registration, or void if there are none.
+  /// @internal
   listeners
 
   /// Create a queued job owned by the pool until it reaches a terminal state.
@@ -63,44 +96,93 @@ struct ThreadPoolJob
       JOB_QUEUED,
       void,
       false,
-      []
+      void
     )
   end function
 
-  /// Register a completion event and return its stable slot for removal.
+  /// Register a completion event and return its stable removal token.
   /// @internal
   function _watch(event)
-    if not this.guard.acquire() then return -2 end if
-    terminal = this.status == JOB_COMPLETED or this.status == JOB_FAILED or this.status == JOB_CANCELLED
-    if terminal or this.closed then
-      event.set()
+    synchronized(_watchGuard(this))
+      if this.closed then event.set(); return end if
+      if not this.guard.acquire() then return end if
+      terminal = this.status == JOB_COMPLETED or this.status == JOB_FAILED or this.status == JOB_CANCELLED
+      if terminal then
+        event.set()
+        this.guard.release()
+        return
+      end if
+      first = this.listeners
+      listener = _JobListener(this, event, void, void)
+      if first is _JobListener then
+        tail = first.previous
+        tail.next = listener
+        first.previous = listener
+        listener.previous = tail
+        listener.next = first
+      else
+        listener.previous = listener
+        listener.next = listener
+        this.listeners = listener
+      end if
       this.guard.release()
-      return -1
-    end if
-    slot = len(this.listeners)
-    this.listeners = this.listeners + [event]
-    this.guard.release()
-    return slot
+      return listener
+    end synchronized
   end function
 
   /// Remove one event before its owner closes the native handle.
   /// @internal
-  function _unwatch(slot)
-    if slot < 0 then return true end if
-    if not this.guard.acquire() then return false end if
-    if slot < len(this.listeners) then this.listeners[slot] = void end if
-    this.guard.release()
-    return true
+  function _unwatch(listener)
+    if listener is not _JobListener then return true end if
+    synchronized(_watchGuard(this))
+      if this.closed then return true end if
+      if not this.guard.acquire() then return false end if
+      if listener.job == this then
+        previous = listener.previous
+        next = listener.next
+        if next == listener then
+          this.listeners = void
+        else
+          previous.next = next
+          next.previous = previous
+          if this.listeners == listener then this.listeners = next end if
+        end if
+        listener.job = void
+        listener.event = void
+        listener.previous = void
+        listener.next = void
+      end if
+      this.guard.release()
+      return true
+    end synchronized
+  end function
+
+  /// Poll completion while keeping the native mutex alive for the observer.
+  /// @internal
+  function _watchReady()
+    synchronized(_watchGuard(this))
+      if this.closed then return true end if
+      return this.isDone()
+    end synchronized
   end function
 
   /// Publish completion to every currently registered observer under guard.
   /// @internal
   function _signalCompletionLocked()
     this.done.set()
-    for each event in this.listeners
-      if typeof(event) == "struct" then event.set() end if
-    end for
-    this.listeners = []
+    first = this.listeners
+    this.listeners = void
+    listener = first
+    while listener is _JobListener
+      listener.event.set()
+      next = listener.next
+      listener.job = void
+      listener.event = void
+      listener.previous = void
+      listener.next = void
+      if next == first then break end if
+      listener = next
+    end while
   end function
 
   /// Atomically claim a queued job for exactly one worker.
@@ -197,24 +279,22 @@ struct ThreadPoolJob
 
   /// Release synchronization handles after the job has finished.
   function close()
-    if not this.guard.acquire() then return false end if
-    // Inspect the terminal state while guard is already held. Avoiding a
-    // nested acquisition keeps disposal independent of recursive-lock details
-    // and gives every platform one straightforward lock/unlock pair.
-    terminal = this.status == JOB_COMPLETED or this.status == JOB_FAILED or this.status == JOB_CANCELLED
-    if this.closed or not terminal then
+    synchronized(_watchGuard(this))
+      if this.closed or not this.guard.acquire() then return false end if
+      terminal = this.status == JOB_COMPLETED or this.status == JOB_FAILED or this.status == JOB_CANCELLED
+      if not terminal then
+        this.guard.release()
+        return false
+      end if
+      this.closed = true
+      this.callback = void
+      this.data = void
+      this.result = void
       this.guard.release()
-      return false
-    end if
-    this.closed = true
-    this.callback = void
-    this.data = void
-    this.result = void
-    this.listeners = []
-    this.guard.release()
-    doneOk = this.done.close()
-    guardOk = this.guard.close()
-    return doneOk and guardOk
+      doneOk = this.done.close()
+      guardOk = this.guard.close()
+      return doneOk and guardOk
+    end synchronized
   end function
 
   /// PascalCase aliases mirror the native Thread API naming style.

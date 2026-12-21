@@ -217,3 +217,171 @@ function setCurrentDirectory(path)
 #endif
   return true
 end function
+
+// ---------------------------------------------------------------------------
+// Child processes with output capture.
+//
+// Commands are always executed through the platform shell: on Windows the
+// C runtime runs them via `cmd.exe /C`, on Linux/MinUX via `/bin/sh -c`.
+// The spawn path deliberately uses the simple portable popen/pclose family
+// instead of CreateProcess/fork+exec: it covers the common use cases
+// (run a shell command, capture its output, inspect the exit code) with a
+// small, well-understood surface. stdin of the child is inherited (popen
+// read mode), so interactive children still work.
+// ---------------------------------------------------------------------------
+
+/// Result of a spawned shell command with captured output.
+struct CaptureResult
+  /// Exit code reported by the child process.
+  exitCode as int
+  /// Captured output of the child process.
+  output as string
+end struct
+
+#if TARGET_OS == "windows"
+/// Returns popen.
+/// @internal
+extern function _popen(command as cstr, mode as cstr) from "ucrtbase.dll" symbol "_popen" returns ptr
+/// Returns pclose.
+/// @internal
+extern function _pclose(stream as ptr) from "ucrtbase.dll" symbol "_pclose" returns i32
+/// Returns fread.
+/// @internal
+extern function _freadData(buffer as bytes, size as u64, count as u64, stream as ptr) from "ucrtbase.dll" symbol "fread" returns u64
+/// Returns system.
+/// @internal
+extern function _system(command as cstr) from "ucrtbase.dll" symbol "system" returns i32
+#else
+/// Returns popen.
+/// @internal
+#if TARGET_OS == "minux"
+extern function _popen(command as cstr, mode as cstr) from "libc.so.1" symbol "popen" returns ptr
+/// Returns pclose.
+/// @internal
+extern function _pclose(stream as ptr) from "libc.so.1" symbol "pclose" returns i32
+/// Returns fread.
+/// @internal
+extern function _freadData(buffer as bytes, size as u64, count as u64, stream as ptr) from "libc.so.1" symbol "fread" returns u64
+/// Returns system.
+/// @internal
+extern function _system(command as cstr) from "libc.so.1" symbol "system" returns i32
+#elif TARGET_OS == "macos"
+extern function _popen(command as cstr, mode as cstr) from "/usr/lib/libSystem.B.dylib" symbol "popen" returns ptr
+extern function _pclose(stream as ptr) from "/usr/lib/libSystem.B.dylib" symbol "pclose" returns i32
+extern function _freadData(buffer as bytes, size as u64, count as u64, stream as ptr) from "/usr/lib/libSystem.B.dylib" symbol "fread" returns u64
+extern function _system(command as cstr) from "/usr/lib/libSystem.B.dylib" symbol "system" returns i32
+#else
+extern function _popen(command as cstr, mode as cstr) from "libc.so.6" symbol "popen" returns ptr
+/// Returns pclose.
+/// @internal
+extern function _pclose(stream as ptr) from "libc.so.6" symbol "pclose" returns i32
+/// Returns fread.
+/// @internal
+extern function _freadData(buffer as bytes, size as u64, count as u64, stream as ptr) from "libc.so.6" symbol "fread" returns u64
+/// Returns system.
+/// @internal
+extern function _system(command as cstr) from "libc.so.6" symbol "system" returns i32
+#endif
+#endif
+
+/// Read a popen stream to EOF, draining it while the child writes so large
+/// outputs cannot deadlock on a full pipe buffer.
+/// @internal
+function _drain(stream)
+  data = bytes(65536, 0)
+  size = 0
+  while true
+    chunk = bytes(65536, 0)
+    count = _freadData(chunk, 1, 65536, stream)
+    if count <= 0 then return decode(slice(data, 0, size)) end if
+    if size + count > len(data) then
+      grown = bytes((size + count) * 2, 0)
+      if size > 0 then copyBytes(grown, 0, data, 0, size) end if
+      data = grown
+    end if
+    copyBytes(data, size, chunk, 0, count)
+    size = size + count
+  end while
+end function
+
+/// Normalize a platform wait status to a plain exit code.
+/// @internal
+function _exitCode(status)
+#if TARGET_OS == "windows"
+  // The Windows CRT already reports the child exit code directly.
+  return status
+#else
+  // POSIX wait status: exit code lives in the high byte.
+  return (status >> 8) & 0xFF
+#endif
+end function
+
+/// Run a shell command through popen, drain its stdout pipe, and build the
+/// CaptureResult.  mergeStderr appends " 2>&1" so the shell folds stderr
+/// into the captured stdout stream.
+/// @internal
+function _spawnCapture(command, mergeStderr)
+  if typeof(command) != "string" or len(command) == 0 then return _error("command must be non-empty") end if
+  full = command
+  // Group the command so the merge redirect applies to the whole command
+  // line; appending " 2>&1" alone would be mis-evaluated when the command
+  // itself already contains redirections (shells apply them left to right).
+  if mergeStderr then full = "(" + command + ") 2>&1" end if
+  stream = _popen(full, "r")
+  if stream == 0 then return _error("cannot start command") end if
+  output = _drain(stream)
+  status = _pclose(stream)
+  if status < 0 then return _error("cannot wait for command") end if
+  return std.process.CaptureResult(_exitCode(status), output)
+end function
+
+/// Run a shell command with inherited stdio and return its exit code.
+/// The command runs via cmd.exe /C on Windows and /bin/sh -c elsewhere.
+/// @param command Shell command line to execute.
+function exec(command)
+  if typeof(command) != "string" or len(command) == 0 then return _error("command must be non-empty") end if
+  status = _system(command)
+  if status < 0 then return _error("cannot run command") end if
+  return _exitCode(status)
+end function
+
+/// Run a shell command and capture stdout and stderr combined into one
+/// output string.  Large outputs are drained while the child writes, so
+/// more than a pipe buffer (e.g. 1 MiB) does not deadlock.
+/// @param command Shell command line to execute.
+function capture(command)
+  return _spawnCapture(command, true)
+end function
+
+/// Run a shell command and capture only stdout; stderr stays inherited.
+/// Large outputs are drained while the child writes, so more than a pipe
+/// buffer (e.g. 1 MiB) does not deadlock.
+/// @param command Shell command line to execute.
+function captureOut(command)
+  return _spawnCapture(command, false)
+end function
+
+/// Return the resolved path of an executable found on the PATH, or void
+/// when no such executable exists.
+/// @param executable Name or path of the executable to resolve.
+function where(executable)
+  if typeof(executable) != "string" or len(executable) == 0 then return end if
+#if TARGET_OS == "windows"
+  result = _spawnCapture("where " + executable, false)
+#else
+  result = _spawnCapture("command -v -- " + executable, false)
+#endif
+  if typeof(result) == "error" then return end if
+  if result.exitCode != 0 then return end if
+  output = result.output
+  line = ""
+  index = 0
+  total = len(output)
+  while index < total and output[index] != "\n"
+    character = output[index]
+    if character != "\r" then line = line + character end if
+    index = index + 1
+  end while
+  if len(line) == 0 then return end if
+  return line
+end function

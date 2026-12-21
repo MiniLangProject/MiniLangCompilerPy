@@ -36,10 +36,10 @@ extern function VirtualAlloc(address as ptr, size as int, allocationType as u32,
 extern function VirtualFree(address as ptr, size as int, freeType as u32) from "kernel32.dll" returns bool
 /// Provide the move from bytes operation for this standard-library module.
 /// @internal
-extern function MoveFromBytes(destination as ptr, source as bytes, count as int) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function MoveFromBytes(destination as ptr, source as bytes, count as int) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 /// Provide the move pointers operation for this standard-library module.
 /// @internal
-extern function MovePointers(destination as ptr, source as ptr, count as int) from "kernel32.dll" symbol "RtlMoveMemory" returns ptr
+extern function MovePointers(destination as ptr, source as ptr, count as int) from "kernel32.dll" symbol "RtlMoveMemory" returns void
 #elif TARGET_OS == "minux"
 /// Allocate an unmanaged snapshot block using MinUX libc.
 /// @internal
