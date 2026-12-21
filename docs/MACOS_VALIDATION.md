@@ -9,7 +9,8 @@ programs whose hello-world output and exit status agree in the independent
 emulator. The main integration also regenerated the self-hosted Darwin common
 runtime from the current shared emitter: **818 operations** reproduce exactly.
 
-On Ubuntu x86_64 under WSL with Unicorn 2.1.4:
+Cross-builds ran on Windows; ARM64 execution checks ran on Ubuntu x86_64 under
+WSL with Unicorn 2.1.4:
 
 - The macOS suite ran **98 methods** with both compilers. 97 passed in the full
   run. The remaining assertion checked the Unix execute bit of an `.app`
@@ -27,11 +28,27 @@ On Ubuntu x86_64 under WSL with Unicorn 2.1.4:
   the portable Linux IPv6 regression still passed. The native-module AST
   schema and generated Darwin GC synchronization source pass their checks.
 - The Python 1.3.39 compiler cross-built the complete 1.3.39 self-hosted
-  compiler as a **470,180,608-byte** ARM64 Mach-O image. Its ad-hoc
+  compiler as a **470,197,120-byte** ARM64 Mach-O image. Its ad-hoc
   CodeDirectory hashes verified independently, and A64-emulated execution with
   `argv = ("mlc", "--version")` returned exactly `MiniLang Compiler 1.3.39\n`
   and exit code 0. SHA-256:
-  `4cc8361eeb63d0633f1d347b6348f72bf49258a03bf8db771cba5eda5a92d1c4`.
+  `7dd4012d63f5a21cc6cfe10dacbc5a31b8b3782ff89e3875f8e50db10c7f3df8`.
+- The self-hosted 1.3.39 Windows compiler built the same source with the
+  macOS object pipeline in one command: **507 objects**, followed by a
+  **470,263,168-byte** ARM64 Mach-O image. Its CodeDirectory hashes verified,
+  and A64-emulated `--version` returned the same output and exit code.
+  SHA-256: `8d5e5edcd40ef8a99bb4b92cb909b920495ef11710cb988120cf9088c358c73a`.
+  The compiler host used a 32 GiB virtual heap reserve and
+  `--compiler-gc-limit 28g`; peak committed process memory was about 30.6 GB.
+  The 256 MiB mark-stack reservation is committed on demand, starting at
+  64 KiB, and resolves the overflow observed with the previous 64 MiB limit.
+
+The self-hosted full build used these host and target settings on Windows:
+
+```powershell
+python ..\MiniLangCompilerPy\mlc_win64.py mlc_win64.ml build\mlc_host.exe --target windows-x64 -I . --no-object-pipeline --heap-reserve 32g --heap-commit 512m
+.\build\mlc_host.exe mlc_win64.ml build\mlc_macos_arm64 --target macos-arm64 -I . --object-pipeline --compiler-gc-limit 28g --heap-reserve 8g --heap-commit 512m --heap-shrink --heap-shrink-min 16m --gc-limit 1536m
+```
 
 These are cross-compilation and emulated execution results. Native Apple
 acceptance remains the gate described below.

@@ -282,10 +282,14 @@ python3 ../MiniLangCompilerPy/mlc_win64.py mlc_win64.ml build/mlc_macos_arm64 \
   --heap-shrink --heap-shrink-min 16m --gc-limit 1536m
 ```
 
-The complete updated compiler cross-build completed at **380,717,472 bytes**
-(about **363 MiB**), and its `--version` command executed successfully under
+The complete 1.3.39 compiler cross-build completed at **470,197,120 bytes**
+(about **448 MiB**), and its `--version` command executed successfully under
 ARM64 emulation. Every signed code page was independently verified; the exact
 hash and test scope are in [MACOS_VALIDATION.md](MACOS_VALIDATION.md).
+The self-hosted object pipeline also built the complete compiler from 507
+objects; that image is 470,263,168 bytes and passed the same signature and
+emulated version checks. The host settings for this large build are recorded
+in the validation report.
 Code-size and compilation-throughput tuning remain development work. Small
 MiniLang programs do not include the compiler implementation. The full image
 also exercises logical calls beyond the direct ARM64 branch range.

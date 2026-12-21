@@ -306,7 +306,7 @@ Python 3.11 or newer. A direct build can opt into native-function reuse with
 
 | Option | Use |
 | --- | --- |
-| `--target windows-x64\|linux-x64` | Select the output platform. |
+| `--target windows-x64\|linux-x64\|minux-x64\|macos-arm64` | Select the output platform. |
 | `-I DIR` | Add an import root; repeat as needed. |
 | `-DNAME[=VALUE]` | Set a typed conditional-compilation option. |
 | `--subsystem windows` | Build a Windows GUI application. |
