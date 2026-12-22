@@ -2678,6 +2678,13 @@ def _copy_source_pos(dst: Any, src: Any) -> Any:
     return dst
 
 
+def _generated_pos(node: Any, source: Any) -> Any:
+    """Keep a diagnostic offset without attributing compiler scaffolding to source."""
+    node._pos = getattr(source, "_pos", 0)
+    node._filename = "__ml_generated__"
+    return node
+
+
 _typed_binding_declarations_seen = False
 _typed_array_syntax_seen = False
 _TYPED_ARRAY_ELEMENTS = {'int': 1, 'float': 2, 'bool': 3, 'string': 4, 'bytes': 5}
@@ -2997,23 +3004,23 @@ class _LanguageLowerer:
             return _copy_source_pos(Num(value), fn)
 
         def call(name: str, args: List[Expr]) -> Call:
-            return _copy_source_pos(Call(_copy_source_pos(Var(name), fn), args), fn)
+            return _generated_pos(Call(v(name), args), fn)
 
         def append_yield(y: Yield) -> List[Stmt]:
             value: Expr = y.expr if y.expr is not None else _copy_source_pos(VoidLit(), y)
             if fn.return_type:
                 value = _copy_source_pos(TypeGuard(value, fn.return_type, fn.return_optional), y)
             grow_body: List[Stmt] = [
-                _copy_source_pos(Assign(grown, call("array", [Bin(call("len", [v(buf)]), "*", n(2)), VoidLit()])), y),
-                _copy_source_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
-                    _copy_source_pos(SetIndex(v(grown), v(copy_i), Index(v(buf), v(copy_i))), y)
+                _generated_pos(Assign(grown, call("array", [Bin(call("len", [v(buf)]), "*", n(2)), VoidLit()])), y),
+                _generated_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
+                    _generated_pos(SetIndex(v(grown), v(copy_i), Index(v(buf), v(copy_i))), y)
                 ]), y),
-                _copy_source_pos(Assign(buf, v(grown)), y),
+                _generated_pos(Assign(buf, v(grown)), y),
             ]
             return [
-                _copy_source_pos(If(Bin(v(count), "==", call("len", [v(buf)])), grow_body, [], []), y),
-                _copy_source_pos(SetIndex(v(buf), v(count), value), y),
-                _copy_source_pos(Assign(count, Bin(v(count), "+", n(1))), y),
+                _generated_pos(If(Bin(v(count), "==", call("len", [v(buf)])), grow_body, [], []), y),
+                _generated_pos(SetIndex(v(buf), v(count), value), y),
+                _generated_pos(Assign(count, Bin(v(count), "+", n(1))), y),
             ]
 
         def rewrite(body: List[Stmt]) -> List[Stmt]:
@@ -3044,15 +3051,15 @@ class _LanguageLowerer:
 
         original = rewrite(fn.body)
         init = [
-            _copy_source_pos(Assign(buf, call("array", [n(8), VoidLit()])), fn),
-            _copy_source_pos(Assign(count, n(0)), fn),
+            _generated_pos(Assign(buf, call("array", [n(8), VoidLit()])), fn),
+            _generated_pos(Assign(count, n(0)), fn),
         ]
         finish = [
-            _copy_source_pos(Assign(result, call("array", [v(count), VoidLit()])), fn),
-            _copy_source_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
-                _copy_source_pos(SetIndex(v(result), v(copy_i), Index(v(buf), v(copy_i))), fn)
+            _generated_pos(Assign(result, call("array", [v(count), VoidLit()])), fn),
+            _generated_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
+                _generated_pos(SetIndex(v(result), v(copy_i), Index(v(buf), v(copy_i))), fn)
             ]), fn),
-            _copy_source_pos(Return(v(result)), fn),
+            _generated_pos(Return(v(result)), fn),
         ]
         fn.body = init + original + finish
         fn.is_iterator = False
@@ -3078,7 +3085,7 @@ class _LanguageLowerer:
         globals_declared: set[str] = set()
 
         def tagged(node: Any, src: Any = fn) -> Any:
-            return _copy_source_pos(node, src)
+            return _generated_pos(node, src)
 
         def reserve() -> int:
             blocks.append([])
@@ -3138,7 +3145,7 @@ class _LanguageLowerer:
                     block = reserve()
                     value: Expr = st.expr if st.expr is not None else tagged(VoidLit(), st)
                     if fn.return_type:
-                        value = tagged(TypeGuard(value, fn.return_type, fn.return_optional), st)
+                        value = _copy_source_pos(TypeGuard(value, fn.return_type, fn.return_optional), st)
                     blocks[block] = [tagged(Assign(state_name, tagged(Num(current), st)), st),
                                      tagged(Return(value), st)]
                     current = block
@@ -3247,13 +3254,13 @@ class _LanguageLowerer:
             cases.append(case)
         dispatch = tagged(Switch(tagged(Var(state_name), fn), cases,
                                  [tagged(Return(tagged(VoidLit(), fn)), fn)]), fn)
-        next_fn = tagged(FunctionDef(next_name, [], [tagged(While(tagged(Bool(True), fn), [dispatch]), fn)]), fn)
+        next_fn = _copy_source_pos(FunctionDef(next_name, [], [tagged(While(tagged(Bool(True)), [dispatch]))]), fn)
 
         initializers: List[Stmt] = []
         for name in sorted(persistent - set(fn.params) - globals_declared - {state_name}):
-            initializers.append(tagged(Assign(name, tagged(VoidLit(), fn)), fn))
-        initializers.append(tagged(Assign(state_name, tagged(Num(entry), fn)), fn))
-        fn.body = initializers + [next_fn, tagged(Return(tagged(Var(next_name), fn)), fn)]
+            initializers.append(_copy_source_pos(Assign(name, _copy_source_pos(VoidLit(), fn)), fn))
+        initializers.append(_copy_source_pos(Assign(state_name, _copy_source_pos(Num(entry), fn)), fn))
+        fn.body = initializers + [next_fn, _copy_source_pos(Return(_copy_source_pos(Var(next_name), fn)), fn)]
         # The declared return type describes yielded elements, not the closure.
         fn.return_type = None
         fn.return_optional = False
@@ -3273,16 +3280,7 @@ class _LanguageLowerer:
                                             variadic_index=-1, return_type=fn.return_type,
                                             return_optional=fn.return_optional), fn)
         def generated(node: Any) -> Any:
-            """Scaffolding the front end creates for the async split.
-
-            The self-hosted front end marks these nodes as compiler-generated
-            (`__ml_generated__`), so neither backend emits callsite-line stores
-            for them. Keeping the position but not the file identity preserves
-            that behaviour here as well.
-            """
-            node._pos = getattr(fn, "_pos", 0)
-            node._filename = "__ml_generated__"
-            return node
+            return _generated_pos(node, fn)
 
         forwarded = [generated(Index(Var(arg_name), Num(i))) for i in range(len(fn.params))]
         entry_call = generated(Call(Var(impl_name), forwarded))
@@ -3924,7 +3922,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.39",
+    "MINILANG_VERSION": "1.3.40",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

@@ -4,6 +4,13 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.40 - 2026-12-22
+
+- Resolve executable byte differences caused by inconsistent source locations
+  in generated iterator code, explicit `super` calls, and safe member access
+  and calls.
+- Preserve source locations in type diagnostics for lazy `yield` expressions.
+
 ## 1.3.39 - 2026-12-20
 
 - Correct packed-array method dispatch in namespace-only files.
