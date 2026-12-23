@@ -4,6 +4,14 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.41 - 2026-12-24
+
+- Add overloaded class-named constructors in Classic and Modern, including
+  access modifiers, delegation, named arguments and dynamic dispatch.
+- Supply automatic defaults for primitive, optional and untyped fields in
+  class-named constructors and existing `init` methods.
+- Preserve constructor execution and access checks when optimizing field reads.
+
 ## 1.3.40 - 2026-12-22
 
 - Resolve executable byte differences caused by inconsistent source locations

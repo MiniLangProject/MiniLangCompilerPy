@@ -300,7 +300,7 @@ class Parser(c.Parser):
         return result
 
     def _function(self, pos, modifiers, rty, ropt, name,
-                  *, owner=None, interface=False):
+                  *, owner=None, interface=False, constructor=False):
         self.expect("LPAREN")
         params, types, optional, defaults, variadic = self.parse_parameters()
         is_abstract = "abstract" in modifiers
@@ -318,11 +318,24 @@ class Parser(c.Parser):
             raise ParseError("An abstract method cannot be final, override or static", pos)
         if "override" in modifiers and "static" in modifiers:
             raise ParseError("A static method cannot override an instance method", pos)
+        chain = None
+        if constructor:
+            if modifiers - {"public", "private", "protected"} or variadic >= 0:
+                raise ParseError("A constructor only accepts visibility modifiers and fixed parameters", pos)
+            if self.match("COLON"):
+                target = self.advance()
+                if target.value not in ("this", "super"):
+                    raise ParseError("Expected this(...) or super(...) after ':'", target.pos)
+                self.expect("LPAREN")
+                args, names = self.parse_call_arguments()
+                chain = c.ExprStmt(c.Call(c.Var(target.value), args, names))
         if interface or is_abstract:
             self._semi()
             body = []
         else:
             body = self._function_body()
+            if chain:
+                body.insert(0, chain)
         node = self._attach_pos(c.FunctionDef(
             name, params, body, is_static="static" in modifiers,
             is_inline="inline" in modifiers, is_synchronized="synchronized" in modifiers,
@@ -401,6 +414,15 @@ class Parser(c.Parser):
                 raise ParseError("Conflicting visibility modifiers", start)
             if not is_class and mods & {"public", "protected", "private", "override", "abstract", "final"}:
                 raise ParseError("Visibility/override/abstract/final modifiers require a class", start)
+            if is_class and self.peek().kind == "IDENT" and self.peek().value == name and self.peek2().kind == "LPAREN":
+                self.advance()
+                internal = c._constructor_name(name, next(iter(vis), "public"), len(methods))
+                method = self._function(start, mods, None, False, internal, owner=name, constructor=True)
+                method.visibility = "public"
+                method.attributes = attributes
+                methods.append(method)
+                self.skip_stmt_seps()
+                continue
             if self._word("event") and self.peek2().kind == "IDENT":
                 self.advance()
                 if not is_class or "binary" in modifiers or attributes or mods:

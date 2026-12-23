@@ -598,8 +598,7 @@ class CodegenExpr:
         if binding is not None and getattr(binding, 'kind', None) != 'global':
             return None
         fields = (getattr(self, 'struct_fields', {}) or {}).get(name)
-        if name in (getattr(self, 'class_names', set()) or set()) and (
-                (getattr(self, 'struct_methods', {}) or {}).get(name, {}).get('init')):
+        if name in (getattr(self, 'class_names', set()) or set()):
             return None
         args = list(call.args)
         if (name == 'error' or not fields or not 1 <= len(fields) <= 8
@@ -7484,7 +7483,7 @@ class CodegenExpr:
             # We use `void` (not a null pointer) so that if a `this` access slips through,
             # runtime errors are safer than a null dereference.
             call_args = list(getattr(e, 'args', []) or [])
-            raw_class_constructor = (list(getattr(e, 'arg_names', []) or [])[:1] == ['__ml_raw_ctor'])
+            raw_class_constructor = (list(getattr(e, 'arg_names', []) or [])[:1] == ['__ml_raw_ctor$'])
             if raw_class_constructor:
                 e.arg_names = [None] * len(call_args)
 
@@ -9521,6 +9520,19 @@ class CodegenExpr:
                 ctor_arity = (getattr(self, 'class_constructor_arities', {}) or {}).get(sname)
                 if ctor_arity is not None and not raw_class_constructor:
                     full_name = f'__ml_ctor${sname}${ctor_arity[1]}'
+                    if ctor_arity[2]:
+                        owner = (self.current_qname_prefix or "").rstrip(".").removesuffix(".__static__")
+                        scope = 2 if owner == sname else int(sname in self.class_ancestors.get(owner, []))
+                        target, message = ml.resolve_constructor(ctor_arity[2], e, scope)
+                        if message:
+                            raise self.error(f"{message} for {sname}", e)
+                        if target:
+                            full_name = f'__ml_ctor${sname}${target.name}'
+                        else:
+                            scope = max((ml._ctor_access(m) for m in ctor_arity[2]
+                                         if ml._ctor_access(m) <= scope), default=0)
+                            suffix = f"access{scope}$" if scope else ""
+                            full_name = f'__ml_ctor${sname}${suffix}{len(e.args)}'
                     full_fn = (getattr(self, 'user_functions', {}) or {}).get(full_name)
                     if full_fn is None:
                         raise self.error(f"Missing constructor for class '{sname}'", e)
@@ -9594,7 +9606,9 @@ class CodegenExpr:
                         self._emit_binary_field_store(str(binary_layout['types'][i]).lower(),
                                                       'r11', 8 + int(binary_layout['offsets'][i]), field_failure)
                         continue
-                    if i < len(field_contracts) and field_contracts[i][0]:
+                    if raw_class_constructor and isinstance(arg, ml.TypeGuard) and arg.binding_write == 4:
+                        a.mov_rax_imm64(enc_void())
+                    elif i < len(field_contracts) and field_contracts[i][0]:
                         field_ty, field_optional = field_contracts[i]
                         guarded_arg = ml.TypeGuard(arg, str(field_ty), bool(field_optional), 2)
                         for attr in ('_pos', '_filename'):

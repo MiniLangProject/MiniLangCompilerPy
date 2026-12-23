@@ -1,0 +1,77 @@
+class Person {
+    private string name;
+    int age;
+    bool enabled;
+    float weight;
+    string? note;
+    dynamic data;
+    int visits = 7;
+
+    public Person() : this("unknown", 18) {}
+    public Person(string name) { this.name = name; }
+    public Person(int age) { this.age = age; }
+    protected Person(string name, int age) {
+        this.name = name;
+        this.age = age;
+    }
+
+    string label() { return this.name + "/" + this.age; }
+}
+
+class Employee extends Person {
+    int id;
+    Employee(string name, int age, int id = 1) : super(name, age) {
+        this.id = id;
+    }
+}
+
+class Counter {
+    int value;
+    Counter(int seed) { this.value = seed + 1; }
+}
+
+class Holder {
+    private Person person;
+    private Holder(Person person) { this.person = person; }
+    public static dynamic make(Person person) { return new Holder(person); }
+    dynamic read() { return this.person.label(); }
+}
+
+class Legacy {
+    int value;
+    void init() {}
+}
+
+class Required {
+    Person owner;
+    Required() {}
+}
+
+class Point { int x; }
+class Offset extends Point {
+    Offset(int x) : super(x) {}
+}
+
+dynamic makePerson(dynamic arg) { return new Person(arg); }
+
+dynamic main(dynamic args) {
+    dynamic a = new Person();
+    if (a.label() != "unknown/18" || a.enabled || a.visits != 7) { return 1; }
+    if (typeof(a.weight) != "float" || a.weight != 0.0 || a.note != null || a.data != null) { return 2; }
+    if (new Person("Ada").label() != "Ada/0" || Person(42).label() != "/42") { return 3; }
+    if (makePerson("Bea").label() != "Bea/0" || makePerson(17).label() != "/17") { return 4; }
+    dynamic factory = Person;
+    if (factory(23).label() != "/23" || factory("Bob").label() != "Bob/0") { return 5; }
+    dynamic employee = new Employee(age: 29, name: "Cal");
+    if (employee.id != 1 || employee.label() != "Cal/29") { return 6; }
+    if (Holder.make(employee).read() != "Cal/29") { return 7; }
+    dynamic counter = new Counter(10);
+    if (counter.value != 11 || new Counter(12).value != 13) { return 8; }
+    if (typeof(try(factory(true))) != "error") { return 9; }
+    if (new Legacy().value != 0) { return 10; }
+    dynamic missing = try(new Required());
+    if (typeof(missing) != "error" || missing.code != 1308) { return 11; }
+    if (new Offset(9).x != 9) { return 12; }
+    print("[OK] overloaded class constructors");
+    return 0;
+}

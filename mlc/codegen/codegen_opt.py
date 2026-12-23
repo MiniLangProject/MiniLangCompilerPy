@@ -132,6 +132,9 @@ def scalar_candidates(cg, fn):
         if any(b.name == raw for b in bindings) or raw in fn.params:
             continue
         qname = cg._qualify_identifier(raw, call, kind='struct')
+        # A class constructor can perform arbitrary work before the first read.
+        if qname in cg.class_names:
+            continue
         if (getattr(cg, 'extern_structs', {}).get(qname) or {}).get('binary'):
             continue
         fields = cg.struct_fields.get(qname, [])

@@ -174,7 +174,7 @@ class CodegenCore:
         self.class_ancestors: Dict[str, List[str]] = {}
         self.class_names: set[str] = set()
         self.abstract_classes: set[str] = set()
-        self.class_constructor_arities: Dict[str, tuple[int, int]] = {}
+        self.class_constructor_arities: Dict[str, tuple[int, int, list]] = {}
         self.polymorphic_class_names: set[str] = set()
         self.interface_names: set[str] = set(getattr(self.ml, "LANGUAGE_INTERFACE_NAMES", set()))
         self.interface_implementers: Dict[str, List[str]] = {}

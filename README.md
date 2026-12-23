@@ -8,7 +8,7 @@ and reference compiler. The [self-hosted compiler](https://github.com/MiniLangPr
 is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
-[release notes](RELEASE_NOTES_1.3.40.md) and [changelog](CHANGELOG.md).
+[release notes](RELEASE_NOTES_1.3.41.md) and [changelog](CHANGELOG.md).
 
 The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`

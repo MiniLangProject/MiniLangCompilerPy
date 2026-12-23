@@ -88,6 +88,40 @@ def source_origin_check(command: list[str], flags: list[str], target: str,
             raise AssertionError(f"Runtime source-origin mismatch: {output!r}")
 
 
+def constructor_errors(command: list[str], flags: list[str], work: Path) -> None:
+    cases = [
+        ("duplicate.ml", "class C\n function C(x as int)\n end function\n"
+         " function C(y as integer)\n end function\nend class", "Duplicate constructor"),
+        ("mixed.ml2", "class C { C() {} void init() {} }", "Cannot combine init"),
+        ("return.ml2", "class C { C() { if (true) { return 7; } } }", "cannot return a value"),
+        ("late.ml", "class C\n function C()\n x = 1\n this(1)\n end function\nend class",
+         "delegation must be the first statement"),
+        ("private_base.ml2", "class B { private B() {} } class C extends B { void init() {} }",
+         "No accessible matching constructor"),
+        ("cycle.ml", "class C\n function C()\n this(1)\n end function\n"
+         " function C(x as int)\n this()\n end function\nend class", "Cyclic constructor"),
+        ("private.ml2", "class C { int x; private C(int i) {this.x=i;} } print(new C(4).x);",
+         "No accessible matching constructor"),
+        ("protected.ml", "class C\n protected function C()\n end function\nend class\nx=C()",
+         "No accessible matching constructor"),
+        ("base.ml2", "class B { B(int i) {} } class C extends B { C() {} }",
+         "No accessible matching constructor"),
+        ("absent.ml2", "class C { C(string text) {} } print(new C());",
+         "No accessible matching constructor"),
+        ("ambiguous.ml2", "class C { C(string? text) {} C(int? num) {} } print(new C(null));",
+         "Ambiguous constructor"),
+    ]
+    for name, source, expected in cases:
+        path = work / name
+        path.write_text(source + "\n", encoding="utf-8")
+        result = subprocess.run([*command, str(path), str(work / (name + ".exe")), *flags],
+                                capture_output=True, cwd=ROOT, timeout=180)
+        diagnostic = (result.stdout + result.stderr).decode(errors="replace")
+        if not result.returncode or expected not in diagnostic:
+            raise AssertionError(f"{name}: expected {expected!r}, received {diagnostic!r}")
+    print(f"[OK] {len(cases)} invalid constructor declarations and calls rejected", flush=True)
+
+
 def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
         object_pipeline: bool = False) -> int:
     command = command_for(compiler)
@@ -96,7 +130,11 @@ def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
         flags.append("--object-pipeline" if object_pipeline else "--no-object-pipeline")
     count = 0
     execution_available = True
+    if not baseline:
+        constructor_errors(command, flags, work)
     for classic in sorted(FIXTURES.glob("*.ml")):
+        if baseline and classic.stem == "constructors":
+            continue  # Pre-feature compilers cannot parse constructor declarations.
         expected = classic.with_suffix(".expected.txt").read_bytes()
         modern = classic.with_suffix(".ml2")
         if not modern.is_file():

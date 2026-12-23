@@ -927,9 +927,18 @@ recognizes descendants. Classes share the existing struct object representation,
 so `typeof(instance)` remains `"struct"`. `super` calls accept positional and
 named arguments, including inherited defaults.
 
-`function init(...)` defines the constructor parameters. Every class field must
-have a default when `init` is present; the constructor fills the fields, then
-calls the most-derived `init` method. An inherited `init` is used when no
+[Class-named constructors](OOP.md#class-named-constructors) support overloading.
+Write `function Person(name as string)` in Classic or `Person(string name)` in
+Modern. Omit the return type. These constructors may initialize only a subset
+of fields. Remaining primitive fields receive type defaults, and optional
+fields and dynamic fields default to `void`. Use `this(...)` or `super(...)` as
+the first statement to delegate on the same instance.
+
+For classes without class-named constructors, the existing rules apply.
+`function init(...)` defines the constructor parameters. Primitive, optional
+and untyped fields use the same automatic defaults. Other fields require an
+explicit initializer. The constructor fills the fields before calling the
+most-derived `init` method. An inherited `init` is used when no
 override exists, and an override can call `super.init(...)`. Initializers return
 `void`. Without `init`, the constructor accepts only public fields, in inherited
 field order followed by own fields. Nonpublic fields must have defaults. Direct

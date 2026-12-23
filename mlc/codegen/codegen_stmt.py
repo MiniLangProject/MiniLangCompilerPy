@@ -462,6 +462,10 @@ class CodegenStmt:
                         maximum = max(maximum, len(signature.get('params', []) or []))
                     ctor = (getattr(self, 'class_constructor_arities', {}) or {}).get(name)
                     if ctor is not None:
+                        for method in ctor[2]:
+                            factory = functions.get(f'__ml_ctor${name}${method.name}')
+                            if factory is not None:
+                                declarations[id(factory)] = factory
                         declaration = functions.get(f'__ml_ctor${name}${ctor[1]}')
                         if declaration is not None:
                             declarations[id(declaration)] = declaration
@@ -5933,6 +5937,7 @@ class CodegenStmt:
                             self.class_constructor_arities[qname] = (
                                 int(getattr(st, "_constructor_min", 0)),
                                 int(getattr(st, "_constructor_max", 0)),
+                                self.ml.named_constructors(st),
                             )
                         self.class_ancestors[qname] = list(getattr(st, "_class_ancestors", []) or [])
                     for iface in list(getattr(st, "interfaces", []) or []):
@@ -6493,7 +6498,7 @@ class CodegenStmt:
             flags = (1 if nm in self.abstract_classes else 0) | (2 if init_method else 0) | (4 if ctor_arity is not None else 0)
             ctor_bytes = b""
             if ctor_arity is not None:
-                minimum, maximum = ctor_arity
+                minimum, maximum = ctor_arity[:2]
                 ctor_bytes = (b"\x00" * 8 + minimum.to_bytes(4, "little") + maximum.to_bytes(4, "little")
                               + b"\x00" * (8 * (maximum + 1)))
             self.rdata.pad_align(8)
@@ -6508,7 +6513,7 @@ class CodegenStmt:
             if init_method:
                 self.rdata.add_abs64_patch(self.rdata.labels[obj_lbl][0] + 16, f"fn_user_{init_method}")
             if ctor_arity is not None:
-                minimum, maximum = ctor_arity
+                minimum, maximum = ctor_arity[:2]
                 for arity in range(minimum, maximum + 1):
                     self.rdata.add_abs64_patch(self.rdata.labels[obj_lbl][0] + 32 + arity * 8,
                                                f"fn_user___ml_ctor${nm}${arity}")

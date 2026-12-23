@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.40"
+    expected = "MiniLang Compiler 1.3.41"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -4460,7 +4460,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.40", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.41", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4677,6 +4677,10 @@ def main() -> int:
          "[OK] class initialization, visibility, abstract and final"),
         ("private static methods resolve from a qualified class body", language_class_qualified_static_ml,
          "[OK] qualified private static call"),
+        ("overloaded Classic class constructors", tests_root / "ml2" / "constructors.ml",
+         "[OK] overloaded class constructors"),
+        ("overloaded Modern class constructors", tests_root / "ml2" / "constructors.ml2",
+         "[OK] overloaded class constructors"),
         ("class constructors agree for direct and indirect calls", language_class_constructors_ml,
          "[OK] class constructor parity and private fields"),
         ("polymorphic class dispatch covers cache hits and misses", language_class_dispatch_ml,

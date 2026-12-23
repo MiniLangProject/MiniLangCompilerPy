@@ -294,6 +294,12 @@ is an optional constructor spelling; the existing resolver must identify a
 struct/class constructor. Ordinary functions, constructor variables and locally
 shadowed type names cannot be called using `new`.
 
+A [class-named constructor](OOP.md#class-named-constructors) omits its return
+type. Overloads can differ by parameter count or type. The Classic equivalent
+of `Person(string name) { ... }` is `function Person(name as string)` followed
+by its body and `end function`. Use `: this(...)` or `: super(...)` in Modern
+or a first-statement delegation call in either syntax.
+
 Operators keep their existing supported arity and type rules:
 
 ```csharp

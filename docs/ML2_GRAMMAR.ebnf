@@ -248,7 +248,12 @@ class_decl = [ "binary" ], [ "abstract" | "final" ], "class", identifier,
 class_member = empty_stmt
              | [ visibility ], field_decl
              | class_method_decl
+             | [ visibility ], constructor_decl
              | operator_decl ;
+
+(* The identifier must match the enclosing class. Parameters are fixed. *)
+constructor_decl = identifier, parameter_group,
+                   [ ":", ( "this" | "super" ), argument_group ], block ;
 
 implements_clause = "implements", qualified_name, { ",", qualified_name } ;
 visibility = "public" | "protected" | "private" ;
