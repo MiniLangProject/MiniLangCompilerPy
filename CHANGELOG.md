@@ -4,6 +4,11 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.42 - 2026-12-24
+
+- Add typed calls through native function addresses and typed callbacks for
+  Windows and Linux x64 in Classic and Modern.
+
 ## 1.3.41 - 2026-12-24
 
 - Add overloaded class-named constructors in Classic and Modern, including
