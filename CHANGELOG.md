@@ -4,6 +4,12 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.43 - 2026-12-24
+
+- Preserve large floating-point results in constant folding and at runtime.
+- Encode IEEE-754 constants directly, including subnormal values.
+- Accept decimal exponents in Classic and Modern source.
+
 ## 1.3.42 - 2026-12-24
 
 - Add typed calls through native function addresses and typed callbacks for

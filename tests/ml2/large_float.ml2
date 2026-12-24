@@ -1,0 +1,40 @@
+import std.bytes as bin;
+
+const SQUARE = 10000000000.0 * 10000000000.0;
+const FOURTH_POWER = SQUARE * SQUARE;
+const MAX_F32 = 340282346638528859811704183484516925440.0;
+const SUBNORMAL = 4.9406564584124654e-324;
+
+dynamic product(dynamic a, dynamic b) {
+    return a * b;
+}
+
+dynamic main(dynamic args) {
+    dynamic base = toFloat(10000000000);
+    dynamic square = product(base, base);
+    dynamic fourth = product(square, square);
+    if (SQUARE != 1.0e20 || square != SQUARE) { return 1; }
+    if (FOURTH_POWER != 1E+40 || fourth != FOURTH_POWER) { return 2; }
+    if (!(0 - fourth <= 0.125 && 0.125 <= fourth)) { return 3; }
+    if (0 - (10000000000.0 * 10000000000.0) != -1e20) { return 4; }
+    if (typeof(SQUARE) != "float" || typeof(square) != "float") { return 5; }
+
+    dynamic boundary = 1152921504606846976.0;
+    dynamic above = product(boundary, toFloat(1));
+    dynamic below = product(boundary, toFloat(-2));
+    dynamic minimum = product(boundary, toFloat(-1));
+    if (typeof(above) != "float" || above != boundary) { return 6; }
+    if (typeof(below) != "float" || below != -2305843009213693952.0) { return 7; }
+    if (typeof(minimum) != "int" || minimum != -1152921504606846976) { return 8; }
+
+    if (typeof(toNumber(boundary)) != "float" || toNumber(boundary) != boundary) { return 14; }
+
+    dynamic payload = bytes(8);;
+    if (!bin.writeF64LE(payload, 0, MAX_F32)) { return 9; }
+    if (payload != fromHex("000000e0ffffef47") || 0.5 > MAX_F32) { return 10; }
+    if (!bin.writeF64LE(payload, 0, SUBNORMAL)) { return 11; }
+    if (payload != fromHex("0100000000000000")) { return 12; }
+    if (1.0E-10 != 0.0000000001 || 0x1e != 30) { return 13; }
+    print("[OK] large floating-point values and decimal exponents");
+    return 0;
+}

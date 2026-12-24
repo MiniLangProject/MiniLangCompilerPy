@@ -15,7 +15,7 @@ from ..constants import (TAG_PTR, TAG_INT, TAG_BOOL, TAG_VOID, TAG_ENUM, TAG_FLO
                          ERR_CALL_NOT_CALLABLE, ERR_METHOD_NOT_FOUND, ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE, ERR_MEMBER_TARGET_TYPE, ERR_MEMBER_NOT_FOUND, ERR_ARRAY_INIT_SIZE, ERR_TYPE_GUARD, OBJ_STRUCTTYPE, OBJ_BUILTIN, WIDEBUF_SIZE, )
 from ..errors import CompileError
 from ..tools import (align_up, enc_int, enc_bool, enc_void, enc_enum,
-                     align_to_mod, try_enc_float_immediate, wrap_i61,
+                     align_to_mod, normalize_numeric_constant, try_enc_float_immediate, wrap_i61,
                      extern_library_label_token)
 
 _F64_POS_HALF_BITS = int.from_bytes(struct.pack('<d', 0.5), 'little')
@@ -397,10 +397,7 @@ class CodegenExpr:
                     return self._OPT_NO
                 if isinstance(rv, (int, float)):
                     r = -rv
-                    # NaN remains a float, matching native normalization.
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(r)
                 return self._OPT_NO
             if op == '~':
                 if isinstance(rv, int) and not isinstance(rv, bool):
@@ -452,26 +449,17 @@ class CodegenExpr:
             # arithmetic / concat
             if op == '+':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv + rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv + rv)
                 if isinstance(lv, str) and isinstance(rv, str):
                     return lv + rv
                 return self._OPT_NO
             if op == '-':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv - rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv - rv)
                 return self._OPT_NO
             if op == '*':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv * rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv * rv)
                 return self._OPT_NO
             if op == '/':
                 # Runtime division normalizes exact ints; but also returns void on div-by-0.
@@ -479,10 +467,7 @@ class CodegenExpr:
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
                     if float(rv) == 0.0 or float(rv) != float(rv):
                         return self._OPT_NO
-                    r = float(lv) / float(rv)
-                    if r.is_integer():
-                        return wrap_i61(int(r))
-                    return float(r)
+                    return normalize_numeric_constant(float(lv) / float(rv))
                 return self._OPT_NO
             if op == 'div':
                 if (isinstance(lv, int) and isinstance(rv, int)
@@ -527,8 +512,6 @@ class CodegenExpr:
         if isinstance(v, bool) or v is self._OPT_NO:
             return None
         if isinstance(v, int):
-            return int(v)
-        if isinstance(v, float) and v.is_integer():
             return int(v)
         return None
 
@@ -1528,9 +1511,8 @@ class CodegenExpr:
     def _opt_emit_float_tree_normalize(self, slow: str) -> None:
         """Keep only a result that the ordinary normalizer would keep float.
 
-        Exact integers run the complete original tree; NaN remains a float.
-        This retains integer/integer precision and signed61 wrapping without
-        placing an integer result in the raw-double representation.
+        Representable exact integers run the original tree or its integer
+        continuation. Large results and NaN remain in floating-point form.
         """
         a = self.asm
         lid = self.new_label_id()
@@ -1540,7 +1522,9 @@ class CodegenExpr:
         a.cvtsi2sd_xmm_r64('xmm1', 'rax')
         a.ucomisd_xmm_xmm('xmm0', 'xmm1')
         a.jcc('p', l_float)
-        a.jcc('e', slow)
+        a.jcc('ne', l_float)
+        self._emit_float_integer_range_guard(l_float)
+        a.jmp(slow)
         a.mark(l_float)
         # Both exact-f32 and boxed-f64 values unbox to the original double.
         # Retain both conversions for their floating-point status effects.

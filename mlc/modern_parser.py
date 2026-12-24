@@ -901,7 +901,7 @@ class Parser(c.Parser):
             return self._attach_pos(c.Return(value) if kind == "return" else c.Yield(value), pos)
         if self._take_word("break"):
             count = 1
-            if self.peek().kind == "NUMBER" and "." not in self.peek().value:
+            if self.peek().kind == "NUMBER" and not c._is_float_literal(self.peek().value):
                 raw = self.advance().value
                 count = max(1, int(raw, 0) if raw.lower().startswith(("0x", "0b")) else int(raw))
             self._semi()

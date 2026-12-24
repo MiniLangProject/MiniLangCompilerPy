@@ -338,7 +338,7 @@ function main(args)
   same(variableNumberRight(9007199254740993, -9007199254740992, 9007199254740993, false), 9007199254740994, "large cancellation and int RHS")
   same(variableNumberRight(1152921504606846975, 1, 1, false), -1152921504606846975, "int RHS after int61 wrap")
   same(variableNumberRight(1, 2, 3, true), 1, "number RHS takes actual float path")
-  same(variableFloatMulRight(toFloat(576460752303423488), 2.0, 0.5), -576460752303423488, "float child retains int61 intermediate wrap")
+  same(variableFloatMulRight(toFloat(576460752303423488), 2.0, 0.5), 576460752303423488, "out-of-range float child preserves magnitude")
   expectError(try(variableFloatRight(1, 0.2, 0.25)), 1308, "entry guard remains")
 
   for each n in [-3, -2, -1, 1, 2, 3, 7]

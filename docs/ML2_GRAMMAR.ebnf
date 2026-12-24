@@ -483,7 +483,8 @@ ESCAPED_IDENTIFIER = ? @ immediately followed by an ASCII name that is a
 INTEGER_LITERAL = ? 0[xX][0-9A-Fa-f]+ | 0[bB][01]+ | [0-9]+;
                     no sign, separators, suffix or exponent ? ;
 
-FLOAT_LITERAL = ? [0-9]+[.][0-9]+; no sign, separator, suffix or exponent ? ;
+FLOAT_LITERAL = ? [0-9]+[.][0-9]+([eE][+-]?[0-9]+)? | [0-9]+[eE][+-]?[0-9]+;
+                  no leading sign, separators or suffix ? ;
 
 STRING_LITERAL = ? double-quoted string with the exact existing MiniLang
                    escape decoder; quote/backslash escapes, Unicode text

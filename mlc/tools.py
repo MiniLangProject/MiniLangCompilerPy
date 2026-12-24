@@ -122,6 +122,15 @@ def enc_enum(enum_id: int, variant_id: int) -> int:
     return (payload << 3) | TAG_ENUM
 
 
+def normalize_numeric_constant(value: int | float) -> int | float:
+    """Match runtime normalization without wrapping an out-of-range float."""
+    if isinstance(value, int):
+        return wrap_i61(value)
+    if -(1 << 60) <= value < (1 << 60) and value.is_integer():
+        return int(value)
+    return value
+
+
 def try_enc_float_immediate(x: float) -> int | None:
     """Encode ``x`` as an exact immediate float32 when possible.
 

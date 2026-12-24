@@ -18,7 +18,7 @@ from ..constants import (TAG_PTR, TAG_INT, TAG_VOID, TAG_ENUM, TAG_FLOAT, OBJ_ST
                           ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE,
                           ERR_PRINT_UNSUPPORTED, ERR_METHOD_NOT_FOUND, ERR_TYPE_GUARD, )
 from ..context import BreakableCtx
-from ..tools import align_up, enc_int, enc_bool, enc_void, align_to_mod, try_enc_float_immediate, wrap_i61
+from ..tools import align_up, enc_int, enc_bool, enc_void, align_to_mod, normalize_numeric_constant, try_enc_float_immediate, wrap_i61
 
 # ============================================================
 # Constexpr / consteval helpers (Step 3)
@@ -184,39 +184,26 @@ def _eval_constexpr(ml: Any, expr: Any, env: Dict[str, Any]) -> Any:
             if op == '+':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a + b
-                    # normalize exact integral float to int (matches runtime normalize)
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a + b)
                 if isinstance(a, str) and isinstance(b, str):
                     return a + b
                 raise _ConstEvalError('+ expects both numbers or both strings')
             if op == '-':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a - b
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a - b)
                 raise _ConstEvalError('- expects numbers')
             if op == '*':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a * b
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a * b)
                 raise _ConstEvalError('* expects numbers')
             if op == '/':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
                     if b == 0:
                         raise _ConstEvalError('division by zero')
-                    r = float(a) / float(b)
-                    if r.is_integer():
-                        return wrap_i61(int(r))
-                    return r
+                    return normalize_numeric_constant(float(a) / float(b))
                 raise _ConstEvalError('/ expects numbers')
             if op == '%':
                 if isinstance(a, int) and not isinstance(a, bool) and isinstance(b, int) and not isinstance(b, bool):
@@ -2010,12 +1997,7 @@ class CodegenStmt:
 
         for canonical, resume in integer_rejoins:
             a.mark(canonical)
-            # RAX still holds CVTTSD2SI's result. Reproduce ordinary tagged-int
-            # signed61 wrapping, including its unordered/equal NaN branch, then
-            # supply the immediate double consumer. No raw state is committed.
-            a.shl_rax_imm8(3)
-            a.or_rax_imm8(TAG_INT)
-            a.sar_rax_imm8(3)
+            # RAX holds a representable exact integer from the range guard.
             a.cvtsi2sd_xmm_r64('xmm0', 'rax')
             a.jmp(resume)
 

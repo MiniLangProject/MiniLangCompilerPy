@@ -107,8 +107,25 @@ KEYWORDS = {"print", "if", "then", "else", "end", "while", "loop", "true", "fals
             "out", "static", "inline", "synchronized", "void", "is", "defer", "interface", "implements",
             "iterator", "yield", "async", "await", "operator", "div",}
 
+# Match decimal exponents as part of the number in both source dialects.
+NUMBER_PATTERN = r"0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
+
+
+def _is_decimal_number(raw: str) -> bool:
+    return not raw[:2].lower() in ("0x", "0b")
+
+
+def _is_float_literal(raw: str) -> bool:
+    return _is_decimal_number(raw) and any(ch in raw for ch in ".eE")
+
+
+def _check_numeric_token(code: str, raw: str, end: int) -> None:
+    if _is_decimal_number(raw) and end < len(code) and code[end] in "eE":
+        raise ParseError("Invalid numeric exponent", end)
+
+
 TOKEN_SPEC = [("COMMENTBLOCK", r"/\*[\s\S]*?\*/"), ("COMMENTDOC", r"///.*"), ("COMMENTLINE", r"//.*"),
-              ("NUMBER", r"0[xX][0-9A-Fa-f]+|0[bB][01]+|\d+\.\d+|\d+"), ("STRING", r'"([^"\\]|\\.)*"'),
+              ("NUMBER", NUMBER_PATTERN), ("STRING", r'"([^"\\]|\\.)*"'),
               ("IDENT", r"[A-Za-z_][A-Za-z0-9_]*"), ("ELLIPSIS", r"\.\.\."), ("SAFEDOT", r"\?\."),
               ("OP", r"<<=|>>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|=>|\?\?|==|!=|>=|<=|<<|>>|[+\-*/%=<>&|^~>@]"),
               ("QMARK", r"\?"), ("DOT", r"\."), ("LPAREN", r"\("), ("RPAREN", r"\)"),
@@ -140,6 +157,9 @@ def tokenize(code: str) -> List[Token]:
 
         kind = m.lastgroup
         text = m.group()
+
+        if kind == "NUMBER":
+            _check_numeric_token(code, text, m.end())
 
         # Declaration comments are deliberately not part of the executable AST.
         # MiniDoc reads them from the original source while compilation treats
@@ -1320,7 +1340,7 @@ class Parser:
             return token.value == "true"
         negative = token.value == "-"
         number = self.advance() if negative else token
-        if number.kind != "NUMBER" or "." in number.value:
+        if number.kind != "NUMBER" or _is_float_literal(number.value):
             raise ParseError("Function attribute arguments must be string, integer or boolean literals", token.pos)
         radix = {"0x": 16, "0b": 2}.get(number.value[:2].lower(), 10)
         value = int(number.value, radix)
@@ -1455,7 +1475,7 @@ class Parser:
         # break [n]
         if t.kind == "KW" and t.value == "break":
             self.advance()
-            if self.peek().kind == "NUMBER" and "." not in self.peek().value:
+            if self.peek().kind == "NUMBER" and not _is_float_literal(self.peek().value):
                 raw_n = self.advance().value
                 # allow decimal, hex (0x..), binary (0b..)
                 if re.match(r"-?0[xX]", raw_n) or re.match(r"-?0[bB]", raw_n):
@@ -2573,7 +2593,7 @@ class Parser:
         if t.kind == "NUMBER":
             start_pos = t.pos
             self.advance()
-            if "." in t.value:
+            if _is_float_literal(t.value):
                 return self._attach_pos(Num(float(t.value)), start_pos)
             # allow hex (0x..), binary (0b..); keep plain int() for decimal with leading zeros
             if re.match(r"0[xX]", t.value) or re.match(r"0[bB]", t.value):
@@ -4191,7 +4211,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.42",
+    "MINILANG_VERSION": "1.3.43",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

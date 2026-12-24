@@ -122,6 +122,18 @@ def constructor_errors(command: list[str], flags: list[str], work: Path) -> None
     print(f"[OK] {len(cases)} invalid constructor declarations and calls rejected", flush=True)
 
 
+def exponent_errors(command: list[str], flags: list[str], work: Path) -> None:
+    for extension, template in [("ml", "print {}\n"), ("ml2", "print({});\n")]:
+        for literal in ["1e", "1.0e+", "1.0E-", "1e2e3"]:
+            source = work / f"invalid_exponent.{extension}"
+            source.write_text(template.format(literal), encoding="ascii")
+            result = subprocess.run([*command, str(source), str(work / "invalid.exe"), *flags],
+                                    capture_output=True, cwd=ROOT, timeout=30)
+            output = result.stdout + result.stderr
+            if result.returncode == 0 or b"Invalid numeric exponent" not in output:
+                raise AssertionError(f"{extension} {literal}: {output!r}")
+
+
 def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
         object_pipeline: bool = False) -> int:
     command = command_for(compiler)
@@ -132,9 +144,10 @@ def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
     execution_available = True
     if not baseline:
         constructor_errors(command, flags, work)
+        exponent_errors(command, flags, work)
     for classic in sorted(FIXTURES.glob("*.ml")):
-        if baseline and classic.stem == "constructors":
-            continue  # Pre-feature compilers cannot parse constructor declarations.
+        if baseline and classic.stem in {"constructors", "large_float"}:
+            continue  # Pre-feature compilers cannot parse these fixtures.
         expected = classic.with_suffix(".expected.txt").read_bytes()
         modern = classic.with_suffix(".ml2")
         if not modern.is_file():

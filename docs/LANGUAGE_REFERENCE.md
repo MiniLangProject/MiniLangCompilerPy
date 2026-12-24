@@ -133,6 +133,15 @@ print add(1, 2, 3,)
 MiniLang values:
 
 ### Numbers
+
+Decimal floats can use an exponent with `e` or `E` followed by an optional
+sign and decimal digits. Examples include `1.0e40`, `1.0e-10` and `2E+12`.
+Both Classic and Modern accept this notation.
+
+Arithmetic results that are exact integers can use the integer representation
+when they fit in the signed 61-bit range. Larger float results keep their
+floating-point value.
+
 - Int: `1`, `-42`
 - Hex int: `0xabc`, `-0x10`
 - Binary int: `0b10101`, `-0b10`
