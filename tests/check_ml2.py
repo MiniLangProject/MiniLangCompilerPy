@@ -146,8 +146,8 @@ def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
         constructor_errors(command, flags, work)
         exponent_errors(command, flags, work)
     for classic in sorted(FIXTURES.glob("*.ml")):
-        if baseline and classic.stem in {"constructors", "large_float"}:
-            continue  # Pre-feature compilers cannot parse these fixtures.
+        if baseline and classic.stem in {"constructors", "float_print", "large_float"}:
+            continue  # These fixtures require newer syntax or runtime behavior.
         expected = classic.with_suffix(".expected.txt").read_bytes()
         modern = classic.with_suffix(".ml2")
         if not modern.is_file():

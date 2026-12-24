@@ -3787,7 +3787,7 @@ class CodegenStmt:
                 self.emit_writefile(lbl, ln)
                 return
 
-            # Otherwise evaluate expression into RAX and print int/bool
+            # Otherwise evaluate the expression into RAX and dispatch by tag.
             self.emit_expr(s.expr)
 
             # Determine tag: r10 = rax & 7
@@ -3796,9 +3796,8 @@ class CodegenStmt:
 
             lbl_int = f"print_int_{a.pos}"
             lbl_bool = f"print_bool_{a.pos}"
-            lbl_enum = f"print_enum_{a.pos}"
+            lbl_convert = f"print_convert_{a.pos}"
             lbl_ptr = f"print_ptr_{a.pos}"
-            lbl_float = f"print_float_{a.pos}"
             lbl_void = f"print_void_{a.pos}"
             lbl_uns = f"print_uns_{a.pos}"
             lbl_end = f"print_end_{a.pos}"
@@ -3815,10 +3814,10 @@ class CodegenStmt:
             a.jcc('e', lbl_bool)
             # tag == ENUM?
             a.cmp_r64_imm("r10", TAG_ENUM)
-            a.jcc('e', lbl_enum)
+            a.jcc('e', lbl_convert)
             # tag == FLOAT?
             a.cmp_r64_imm("r10", TAG_FLOAT)
-            a.jcc('e', lbl_float)
+            a.jcc('e', lbl_convert)
             # tag == PTR?
             a.cmp_r64_imm("r10", 0)
             a.jcc('e', lbl_ptr)
@@ -3836,27 +3835,12 @@ class CodegenStmt:
             self._emit_auto_errprop()
             a.jmp(lbl_end)
 
-            # ---- enum print (convert to string) ----
-            a.mark(lbl_enum)
-            # rcx = enum value; call fn_value_to_string -> rax=OBJ_STRING*
-            a.mov_r64_r64("rcx", "rax")
-            a.call('fn_value_to_string')
-            # print as string (no need to check type)
-            # r8d = [rax+4] (len)
-            a.mov_r32_membase_disp("r8d", "rax", 4)
-            # rdx = rax+8 (ptr to bytes)
-            a.lea_r64_membase_disp("rdx", "rax", 8)
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
             # ---- ptr print (boxed string / array) ----
             a.mark(lbl_ptr)
             # edx = [rax] (obj type)
             a.movzx_r32_membase_disp("edx", "rax", 0)
             lbl_ptr_str = f"print_ptr_str_{a.pos}"
             lbl_ptr_arr = f"print_ptr_arr_{a.pos}"
-            lbl_ptr_flt = f"print_ptr_flt_{a.pos}"
             lbl_ptr_bytes = f"print_ptr_bytes_{a.pos}"
             lbl_ptr_stt = f"print_ptr_stt_{a.pos}"
 
@@ -3872,7 +3856,7 @@ class CodegenStmt:
 
             # if type == OBJ_FLOAT
             a.cmp_r32_imm("edx", OBJ_FLOAT)
-            a.jcc('e', lbl_ptr_flt)
+            a.jcc('e', lbl_convert)
 
             # if type == OBJ_BYTES -> print "<bytes>"
             a.cmp_r32_imm("edx", OBJ_BYTES)
@@ -3890,54 +3874,17 @@ class CodegenStmt:
             a.lea_rax_rip('obj_type_struct')
             a.jmp(lbl_ptr_str)
 
+            # Enums and floats use the same conversion as str().
+            a.mark(lbl_convert)
+            a.mov_r64_r64("rcx", "rax")
+            a.call('fn_value_to_string')
+
             # ---- ptr string print ----
             a.mark(lbl_ptr_str)
             # r8d = [rax+4] (len)
             a.mov_r32_membase_disp("r8d", "rax", 4)
             # rdx = rax+8 (ptr to bytes)
             a.lea_r64_membase_disp("rdx", "rax", 8)
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
-            # ---- ptr float print ----
-            a.mark(lbl_ptr_flt)
-            self.emit_to_double_xmm(0, lbl_uns)
-            # edx = digits
-            a.mov_r32_imm32("edx", 15)  # mov edx,15
-            # r8 = &floatbuf
-            a.lea_rax_rip('floatbuf')
-            a.mov_r64_r64("r8", "rax")  # mov r8,rax
-            # call _gcvt(double, digits, buf)
-            a.mov_rax_rip_qword('iat__gcvt')
-            a.call_rax()
-            # rax = c-string pointer
-            a.mov_r11_rax()
-            a.mov_r64_r64("rcx", "rax")  # mov rcx,rax
-            a.call('fn_strlen')  # edx=len
-            a.mov_r8d_edx()
-            a.mov_r64_r64("rdx", "r11")  # mov rdx,r11
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
-            # ---- immediate float print ----
-            a.mark(lbl_float)
-            self.emit_to_double_xmm(0, lbl_uns)
-            # edx = digits
-            a.mov_r32_imm32("edx", 15)  # mov edx,15
-            # r8 = &floatbuf
-            a.lea_rax_rip('floatbuf')
-            a.mov_r64_r64("r8", "rax")  # mov r8,rax
-            # call _gcvt(double, digits, buf)
-            a.mov_rax_rip_qword('iat__gcvt')
-            a.call_rax()
-            # rax = c-string pointer
-            a.mov_r11_rax()
-            a.mov_r64_r64("rcx", "rax")  # mov rcx,rax
-            a.call('fn_strlen')  # edx=len
-            a.mov_r8d_edx()
-            a.mov_r64_r64("rdx", "r11")  # mov rdx,r11
             self.emit_writefile_ptr_len()
             self.emit_writefile('nl', 1)
             a.jmp(lbl_end)

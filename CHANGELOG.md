@@ -4,6 +4,11 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.44 - 2026-12-24
+
+- Fix direct floating-point output from `print` on Windows and Linux.
+  Immediate and boxed floats use the same formatting as `str()`.
+
 ## 1.3.43 - 2026-12-24
 
 - Preserve large floating-point results in constant folding and at runtime.
