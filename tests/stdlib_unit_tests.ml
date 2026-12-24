@@ -205,6 +205,17 @@ function test_string_hex_bytes()
   chk(a.assertEq(s.toUpperAscii("HeLLo"), "HELLO", "string: toUpperAscii"))
   chk(a.assertTrue(s.equalsIgnoreCaseAscii("AbC", "aBc"), "string: equalsIgnoreCaseAscii"))
 
+  for each ch in ["0", "9"]
+    chk(a.assertTrue(s.isDigitAscii(ch) and s.isAlnumAscii(ch) and not s.isAlphaAscii(ch), "string: ASCII digit " + ch))
+  end for
+  for each ch in ["A", "Z", "a", "z"]
+    chk(a.assertTrue(s.isAlphaAscii(ch) and s.isAlnumAscii(ch) and not s.isDigitAscii(ch), "string: ASCII letter " + ch))
+  end for
+  for each ch in ["/", ":", "@", "[", "`", "{", "_", "", "12", "Az", "A9", "é", "９", "😀"]
+    chk(a.assertFalse(s.isDigitAscii(ch) or s.isAlphaAscii(ch) or s.isAlnumAscii(ch), "string: outside ASCII classes [" + ch + "]"))
+  end for
+  chk(a.assertFalse(s.isDigitAscii(9) or s.isAlphaAscii(9) or s.isAlnumAscii(9), "string: ASCII helpers require a string"))
+
   bb = fromHex("00 11 aa ff")
   chk(a.assertEq(hx.encode(bb), "0011aaff", "hex: encode"))
   chk(a.assertEq(hx.encodeUpper(bb), "0011AAFF", "hex: encodeUpper"))

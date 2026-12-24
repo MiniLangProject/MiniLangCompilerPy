@@ -41,6 +41,11 @@ def check(compiler, work, platform):
         run([*compile_with, FIXTURES / "native.ml", exe, "-I", ROOT, "--target", platform,
              pipeline, *extra])
         assert "[OK] typed native calls and callbacks" in run(smoke_args)
+    if windows:
+        for pipeline in ["--no-object-pipeline", "--object-pipeline"]:
+            run([*compile_with, FIXTURES / "wide.ml", exe, "-I", ROOT, "--target",
+                 platform, pipeline, "--gc-concurrent"])
+            assert "[OK] Windows wide arguments" in run([exe])
     run([*compile_with, FIXTURES / "modern.ml2", exe, "-I", ROOT, "--target", platform])
     assert "[OK] Modern native syntax" in run(smoke_args)
     libdir = work / "modules"

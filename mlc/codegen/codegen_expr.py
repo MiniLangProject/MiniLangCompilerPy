@@ -12,7 +12,7 @@ from typing import Any, List, Optional
 
 from ..constants import (TAG_PTR, TAG_INT, TAG_BOOL, TAG_VOID, TAG_ENUM, TAG_FLOAT, OBJ_STRING, OBJ_ARRAY, OBJ_ARRAY_IMM, OBJ_BYTES, OBJ_FUNCTION, OBJ_THREAD,
                          OBJ_FLOAT, OBJ_STRUCT, OBJ_CLOSURE, ERROR_STRUCT_ID, ERR_EXTERN_CONVERSION, ERR_EXTERN_RET_WSTR_CONVERSION,
-                         ERR_CALL_NOT_CALLABLE, ERR_METHOD_NOT_FOUND, ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE, ERR_MEMBER_TARGET_TYPE, ERR_MEMBER_NOT_FOUND, ERR_ARRAY_INIT_SIZE, ERR_TYPE_GUARD, OBJ_STRUCTTYPE, OBJ_BUILTIN, WIDEBUF_SIZE, )
+                         ERR_CALL_NOT_CALLABLE, ERR_METHOD_NOT_FOUND, ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE, ERR_MEMBER_TARGET_TYPE, ERR_MEMBER_NOT_FOUND, ERR_ARRAY_INIT_SIZE, ERR_TYPE_GUARD, OBJ_STRUCTTYPE, OBJ_BUILTIN, )
 from ..errors import CompileError
 from ..tools import (align_up, enc_int, enc_bool, enc_void, enc_enum,
                      align_to_mod, normalize_numeric_constant, try_enc_float_immediate, wrap_i61,
@@ -2701,7 +2701,7 @@ class CodegenExpr:
         return str(abi_ty)
 
     def _emit_extern_arg_to_native(self, abi_ty: Any, fail_label: str, pos: Any, *,
-                                   wbuf_label: Optional[str] = None) -> None:
+                                   wstr_roots: Optional[tuple[int, int]] = None) -> None:
         """Convert MiniLang value in RAX to native Win64-ABI representation in RAX.
 
         On type mismatch, jumps to `fail_label`.
@@ -2830,6 +2830,8 @@ class CodegenExpr:
 
         # --- wstr: TAG_PTR OBJ_STRING -> native wchar_t* (UTF-16 in temp buffer); void->NULL ---
         if t in ("wstr", "wstring"):
+            assert wstr_roots is not None
+            source_off, buffer_off = wstr_roots
             lid = self.new_label_id()
             lbl_ptr = f"L_extarg_wstr_ptr_{lid}"
             lbl_void = f"L_extarg_wstr_void_{lid}"
@@ -2850,19 +2852,36 @@ class CodegenExpr:
             a.cmp_r32_imm("edx", OBJ_STRING)
             a.jne(fail_label)
 
-            # MultiByteToWideChar(CP_UTF8,0, src,-1, wbuf, WIDEBUF_SIZE/2)
+            # UTF-16 needs at most one unit per UTF-8 byte, plus the NUL.
+            # Leave space for the managed bytes header in the 32-bit size.
+            a.mov_r32_membase_disp("ecx", "rax", 4)
+            a.cmp_r32_imm("ecx", 0x7FFFFFFA)
+            a.jcc("a", fail_label)
+            a.inc_r32("ecx")
+            a.shl_r64_imm8("rcx", 1)
+            a.xor_r32_r32("edx", "edx")
+            a.call("fn_bytes_alloc")
+            a.mov_membase_disp_r64("rsp", buffer_off, "rax")
+
+            # The input and destination remain rooted through the native call.
+            a.lea_r64_membase_disp("r10", "rax", 8)
+            a.mov_r32_membase_disp("r11d", "rax", 4)
+            a.shr_r64_imm8("r11", 1)
             a.mov_rcx_imm32(65001)
             a.xor_r32_r32("edx", "edx")
-            a.lea_r64_membase_disp("r8", "rax", 8)  # src bytes
-            a.mov_r32_imm32("r9d", 0xFFFFFFFF)  # -1 (NUL-terminated)
-            a.lea_r11_rip(wbuf_label or "widebuf")  # dst buffer
-            a.mov_membase_disp_r64("rsp", 0x20, "r11")  # arg5: dst
-            a.mov_membase_disp_imm32("rsp", 0x28, (WIDEBUF_SIZE // 2), qword=True)  # arg6: cchWideChar
+            a.mov_r64_membase_disp("r8", "rsp", source_off)
+            a.add_r64_imm("r8", 8)
+            a.mov_r32_imm32("r9d", 0xFFFFFFFF)
+            # Reserve shadow space and both stack arguments independently.
+            a.sub_rsp_imm8(0x30)
+            a.mov_membase_disp_r64("rsp", 0x20, "r10")
+            a.mov_membase_disp_r64("rsp", 0x28, "r11")
             a.call_rip_qword("iat_MultiByteToWideChar")
-
-            # return wchar_t* = wbuf
-            a.lea_rax_rip(wbuf_label or "widebuf")
-            a.jmp(lbl_ok)
+            a.add_rsp_imm8(0x30)
+            a.test_r32_r32("eax", "eax")
+            a.je(fail_label)
+            a.mov_r64_membase_disp("rax", "rsp", buffer_off)
+            a.add_rax_imm8(8)
 
             a.mark(lbl_ok)
             return
@@ -3189,9 +3208,17 @@ class CodegenExpr:
         cleanup_label = f"L_extern_cleanup_{self.new_label_id()}"
         done_label = f"L_extern_done_{self.new_label_id()}"
 
-        # Root-stash original MiniLang arg values so later arg evaluation can't GC-free them.
-        roots_size = max(0, given * 8)
-        roots_off = self.alloc_expr_temps(roots_size) if roots_size else 0
+        wide_args = {
+            i for i, param in enumerate(params[:given])
+            if not (isinstance(param, dict) and param.get("out"))
+            and self._abi_ty_to_str(param).strip().lower() in ("wstr", "wstring")
+        }
+        # Keep the original values and UTF-16 allocations live. Reserve private
+        # native slots for wide calls so nested argument evaluation cannot reuse them.
+        local_size = (given + len(wide_args) + (len(params) if wide_args else 0)) * 8
+        roots_off = self.alloc_expr_temps(local_size) if local_size else 0
+        wide_off = roots_off + given * 8
+        native_off = wide_off + len(wide_args) * 8 if wide_args else self.call_temp_base
 
         out_offsets: dict[int, int] = {}
         out_sizes: dict[int, int] = {}
@@ -3210,34 +3237,32 @@ class CodegenExpr:
             for zoff in range(0, out_bytes, 8):
                 a.mov_membase_disp_imm32('rsp', out_base + zoff, 0, qword=True)
 
-        # Pick stable temp wide buffers for wstr args.
-        wpool = getattr(self, "ext_widebuf_labels", None) or ["widebuf"]
-
         for i, (arg_expr, abi_ty) in enumerate(zip(e.args, params)):
             self.emit_expr(arg_expr)  # -> RAX tagged
-            if roots_size:
-                a.mov_membase_disp_r64("rsp", roots_off + i * 8, "rax")
+            source_off = roots_off + i * 8
+            a.mov_membase_disp_r64("rsp", source_off, "rax")
 
-            wbuf = None
+            wstr_roots = None
+            if i in wide_args:
+                wstr_roots = (source_off, wide_off)
+                wide_off += 8
             is_out = isinstance(abi_ty, dict) and bool(abi_ty.get('out', False))
             abi_name = self._abi_ty_to_str(abi_ty).strip().lower()
-            if abi_name in ("wstr", "wstring"):
-                wbuf = wpool[i % len(wpool)]
 
             if is_out:
                 # Explicit out arguments are already tagged native addresses;
                 # omitted calls below synthesize the same representation.
-                a.mov_membase_disp_r64("rsp", self.call_temp_base + i * 8, "rax")
+                a.mov_membase_disp_r64("rsp", native_off + i * 8, "rax")
             elif abi_name == "double":
                 self.emit_to_double_xmm(0, fail_label)
-                a.movsd_membase_disp_xmm("rsp", self.call_temp_base + i * 8, "xmm0")
+                a.movsd_membase_disp_xmm("rsp", native_off + i * 8, "xmm0")
             else:
-                self._emit_extern_arg_to_native(abi_ty, fail_label, e.pos, wbuf_label=wbuf)  # RAX = native
+                self._emit_extern_arg_to_native(abi_ty, fail_label, e.pos, wstr_roots=wstr_roots)  # RAX = native
 
                 # Store native args GC-safe as TAG_INT on stack.
                 a.shl_rax_imm8(3)
                 a.or_rax_imm8(TAG_INT)
-                a.mov_membase_disp_r64("rsp", self.call_temp_base + i * 8, "rax")
+                a.mov_membase_disp_r64("rsp", native_off + i * 8, "rax")
 
         # Omitted trailing out parameters receive pointers to zeroed, thread-local
         # native storage in the current MiniLang stack frame.
@@ -3245,7 +3270,7 @@ class CodegenExpr:
             a.lea_r64_membase_disp('rax', 'rsp', out_base + out_offsets[i])
             a.shl_rax_imm8(3)
             a.or_rax_imm8(TAG_INT)
-            a.mov_membase_disp_r64('rsp', self.call_temp_base + i * 8, 'rax')
+            a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
 
         # Native code may block indefinitely. Publish a stable stack-root chain
         # before entering it so stop-the-world GC need not wait for the OS call.
@@ -3262,16 +3287,16 @@ class CodegenExpr:
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
             if abi_name == "double" and not is_out:
-                a.movsd_xmm_membase_disp(xregs[i], "rsp", self.call_temp_base + i * 8)
+                a.movsd_xmm_membase_disp(xregs[i], "rsp", native_off + i * 8)
             else:
-                a.mov_r64_membase_disp(regs[i], "rsp", self.call_temp_base + i * 8)
+                a.mov_r64_membase_disp(regs[i], "rsp", native_off + i * 8)
                 a.sar_r64_imm8(regs[i], 3)
 
         for i in range(4, len(params)):
             param = params[i]
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
-            a.mov_r64_membase_disp("rax", "rsp", self.call_temp_base + i * 8)
+            a.mov_r64_membase_disp("rax", "rsp", native_off + i * 8)
             if abi_name != "double" or is_out:
                 a.sar_r64_imm8("rax", 3)
             a.mov_membase_disp_r64("rsp", 0x20 + (i - 4) * 8, "rax")
@@ -3335,8 +3360,8 @@ class CodegenExpr:
         a.mark(cleanup_label)
         if out_bytes:
             self.free_expr_temps(out_bytes)
-        if roots_size:
-            self.free_expr_temps(roots_size)
+        if local_size:
+            self.free_expr_temps(local_size)
 
         a.mark(done_label)
 
@@ -3361,7 +3386,6 @@ class CodegenExpr:
         if not externs:
             return
 
-        wpool = getattr(self, 'ext_widebuf_labels', None) or ['widebuf']
         stub_labels = getattr(self, 'extern_stub_labels', {}) or {}
 
         for qn, sig in externs.items():
@@ -3389,9 +3413,16 @@ class CodegenExpr:
             # Local layout:
             # - [rsp+0x20..] is reserved for outgoing stack args (and WinAPI helper arg slots)
             # - We store tagged args and converted native args above that.
+            wide_args = {
+                i for i, param in enumerate(params)
+                if not (isinstance(param, dict) and param.get("out"))
+                and self._abi_ty_to_str(param).strip().lower() in ("wstr", "wstring")
+            }
             tag_off = align_up(0x40 + out_args * 8, 16)
-            native_off = tag_off + nargs * 8
-            required = native_off + nargs * 8
+            wide_off = tag_off + nargs * 8
+            native_off = wide_off + len(wide_args) * 8
+            root_rec_off = native_off + nargs * 8
+            required = root_rec_off + (24 if wide_args else 0)
             # Ensure we have room for WinAPI helper arg slots up to [rsp+0x38].
             required = max(required, 0x40)
             # Ensure we have room for outgoing args (if many args).
@@ -3426,14 +3457,20 @@ class CodegenExpr:
                 a.mov_r64_membase_disp('rax', 'rsp', src_disp)
                 a.mov_membase_disp_r64('rsp', tag_off + i * 8, 'rax')
 
+            if wide_args:
+                self.emit_gc_clear_root_slots(wide_off, native_off)
+                self.emit_gc_push_root_frame(root_rec_off, tag_off, native_off)
+
             # Convert tagged args -> native (stored untagged in locals).
             for i, abi_ty in enumerate(params):
-                a.mov_r64_membase_disp('rax', 'rsp', tag_off + i * 8)
-                wbuf = None
+                source_off = tag_off + i * 8
+                a.mov_r64_membase_disp('rax', 'rsp', source_off)
+                wstr_roots = None
+                if i in wide_args:
+                    wstr_roots = (source_off, wide_off)
+                    wide_off += 8
                 is_out = isinstance(abi_ty, dict) and bool(abi_ty.get('out', False))
                 abi_name = self._abi_ty_to_str(abi_ty).strip().lower()
-                if abi_name in ('wstr', 'wstring'):
-                    wbuf = wpool[i % len(wpool)]
                 if is_out:
                     a.sar_rax_imm8(3)
                     a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
@@ -3441,7 +3478,7 @@ class CodegenExpr:
                     self.emit_to_double_xmm(0, l_fail)
                     a.movsd_membase_disp_xmm('rsp', native_off + i * 8, 'xmm0')
                 else:
-                    self._emit_extern_arg_to_native(abi_ty, l_fail, pos, wbuf_label=wbuf)
+                    self._emit_extern_arg_to_native(abi_ty, l_fail, pos, wstr_roots=wstr_roots)
                     a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
 
             if threaded_native:
@@ -3500,6 +3537,8 @@ class CodegenExpr:
                                         f"Extern call failed: {qn} (argument type mismatch or conversion failure)", )
 
             a.mark(l_done)
+            if wide_args:
+                self.emit_gc_pop_root_frame(root_rec_off)
             if frame <= 0x7F:
                 a.add_rsp_imm8(frame)
             else:

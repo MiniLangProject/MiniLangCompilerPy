@@ -4,6 +4,12 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.45 - 2026-12-24
+
+- Keep Windows FFI UTF-16 argument buffers private to each call.
+- Fix ASCII digit, letter and alphanumeric checks in `std.string`.
+
+
 ## 1.3.44 - 2026-12-24
 
 - Fix direct floating-point output from `print` on Windows and Linux.

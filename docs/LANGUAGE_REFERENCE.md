@@ -2761,7 +2761,7 @@ Notes:
 - Declarations that name the same physical library/symbol with incompatible
   integer/floating-point ABI classes are a compile error; compatible aliases are allowed.
 - Type mismatches at runtime currently return `void` (no exceptions yet).
-- `wstr` arguments use a fixed temporary UTF-16 buffer. Very long strings may fail and return `void`.
+- Each `wstr` argument has its own temporary UTF-16 buffer. The pointer is valid during the native call. A failed conversion raises an extern call error.
 - Windows imports are resolved by the PE loader, so a missing DLL or symbol
   normally prevents startup. Linux preserves the exact `from` spelling,
   resolves it through `dlopen`/`dlsym`, and returns a catchable MiniLang error

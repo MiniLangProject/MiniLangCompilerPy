@@ -30,3 +30,30 @@ int32_t during_call(unsigned char *bytes, int32_t (*cb)(void *, void *, void *))
 static int32_t (*saved_callback)(void *, void *, void *);
 void register3(int32_t (*cb)(void *, void *, void *)) { saved_callback = cb; }
 int32_t fire3(void) { return saved_callback ? invoke3(saved_callback) : 0; }
+
+#ifdef _WIN32
+#include <windows.h>
+#include <wchar.h>
+
+int32_t wide_many(const wchar_t *first, const wchar_t *second, const wchar_t *third,
+                  const wchar_t *fourth, const wchar_t *fifth, const wchar_t *sixth,
+                  const wchar_t *seventh, const wchar_t *eighth, const wchar_t *ninth) {
+    return first && second && third && fourth && fifth && sixth && seventh && eighth && ninth &&
+           wcscmp(first, L"alpha") == 0 && wcscmp(second, L"bravo") == 0 &&
+           wcscmp(third, L"6") == 0 && wcscmp(fourth, L"delta") == 0 &&
+           wcscmp(fifth, L"\u00e9cho") == 0 && wcscmp(sixth, L"fox") == 0 &&
+           wcscmp(seventh, L"golf") == 0 && wcscmp(eighth, L"hotel") == 0 &&
+           wcscmp(ninth, L"india") == 0;
+}
+
+int32_t wide_callback(const wchar_t *left, int32_t (*callback)(int32_t),
+                      const wchar_t *right) {
+    if (!left || !right || callback(73) != 73) return 0;
+    return wcscmp(left, L"keep-left") == 0 && wcscmp(right, L"keep-right") == 0;
+}
+
+int32_t wide_length(const wchar_t *value) {
+    SwitchToThread();
+    return value ? (int32_t)wcslen(value) : -1;
+}
+#endif
