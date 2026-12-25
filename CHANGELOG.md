@@ -4,6 +4,12 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.46 - 2026-12-25
+
+- Restore the executable runtime context for Windows callbacks from DLLs.
+  Allocations and thread registration stay in the owning managed heap.
+
+
 ## 1.3.45 - 2026-12-24
 
 - Keep Windows FFI UTF-16 argument buffers private to each call.

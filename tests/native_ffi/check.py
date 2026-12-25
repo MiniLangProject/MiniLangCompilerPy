@@ -46,6 +46,11 @@ def check(compiler, work, platform):
             run([*compile_with, FIXTURES / "wide.ml", exe, "-I", ROOT, "--target",
                  platform, pipeline, "--gc-concurrent"])
             assert "[OK] Windows wide arguments" in run([exe])
+            run([*compile_with, FIXTURES / "callback_runtime_bridge.ml", work / "bridge.dll",
+                 "-I", ROOT, "--target", "win-lib", "--gc-limit", "256m"])
+            run([*compile_with, FIXTURES / "callback_runtime_app.ml", exe,
+                 "-I", ROOT, "--target", platform, pipeline, "--gc-limit", "256m"])
+            assert "[OK] callback runtime ownership" in run([exe])
     run([*compile_with, FIXTURES / "modern.ml2", exe, "-I", ROOT, "--target", platform])
     assert "[OK] Modern native syntax" in run(smoke_args)
     libdir = work / "modules"

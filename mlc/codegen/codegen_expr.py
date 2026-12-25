@@ -2183,6 +2183,8 @@ class CodegenExpr:
             a.call("ml_library_enter")
             a.test_r64_r64("rax", "rax")
             a.jcc("ne", failed)
+        elif self._uses_win_host_tls():
+            self.emit_win_host_callback_enter(112, failed, running)
         elif threaded:
             self.used_helpers.update({"fn_gc_native_enter", "fn_gc_native_leave"})
             from .codegen_threads import THREAD_GC_STATE, GC_THREAD_NATIVE
@@ -2223,6 +2225,8 @@ class CodegenExpr:
         if library:
             a.lea_r64_membase_disp("rcx", "rsp", 112)
             a.call("ml_library_leave")
+        elif self._uses_win_host_tls():
+            self.emit_win_host_callback_leave(112, entry + "_resume")
         elif threaded:
             a.mov_membase_disp_r64("rsp", 104, "rax")
             a.mov_r32_membase_disp("eax", "rsp", 96)
@@ -2275,16 +2279,20 @@ class CodegenExpr:
         a.push_reg("r14")
         a.push_reg("r15")
         library_callback = bool(self.heap_config.get('library_mode'))
-        if library_callback:
+        host_callback = self._uses_win_host_tls()
+        if library_callback or host_callback:
             a.sub_rsp_imm32(296)
             for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
                 a.mov_membase_disp_r64('rsp', 32 + index * 8, register)
             for register in range(6, 16):
                 a.movdqu_membase_disp_xmm('rsp', 128 + (register - 6) * 16, f'xmm{register}')
-            a.lea_r64_membase_disp('rcx', 'rsp', 64)
-            a.call('ml_library_enter')
-            a.test_r64_r64('rax', 'rax')
-            a.jcc('ne', ret_zero_lbl + '_boundary_failed')
+            if library_callback:
+                a.lea_r64_membase_disp('rcx', 'rsp', 64)
+                a.call('ml_library_enter')
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('ne', ret_zero_lbl + '_boundary_failed')
+            else:
+                self.emit_win_host_callback_enter(64, ret_zero_lbl + '_boundary_failed', cb_lbl + '_running')
             for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
                 a.mov_r64_membase_disp(register, 'rsp', 32 + index * 8)
         else:
@@ -2305,9 +2313,12 @@ class CodegenExpr:
         self._emit_native_callback_ret_lresult(ret_zero_lbl, ret_done_lbl)
 
         a.mark(ret_done_lbl)
-        if library_callback:
-            a.lea_r64_membase_disp('rcx', 'rsp', 64)
-            a.call('ml_library_leave')
+        if library_callback or host_callback:
+            if library_callback:
+                a.lea_r64_membase_disp('rcx', 'rsp', 64)
+                a.call('ml_library_leave')
+            else:
+                self.emit_win_host_callback_leave(64, cb_lbl + '_resume')
             a.jmp(ret_zero_lbl + '_boundary_restore')
             a.mark(ret_zero_lbl + '_boundary_failed')
             a.xor_r32_r32('eax', 'eax')

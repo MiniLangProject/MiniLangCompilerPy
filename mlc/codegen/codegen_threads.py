@@ -136,11 +136,59 @@ class CodegenThreads:
             a.mov_r64_r64('rcx', 'rax')
             a.mov_rax_rip_qword('iat_InitializeCriticalSection')
             a.call_rax()
+        if self._uses_win_host_tls():
+            self.data.pad_align(8)
+            self.data.add_u64('host_callback_tls_index', 0xFFFFFFFF)
+            imports = self.imports.setdefault('kernel32.dll', [])
+            for symbol in ('TlsAlloc', 'TlsSetValue', 'TlsGetValue'):
+                if symbol not in imports:
+                    imports.append(symbol)
+            a.call_rip_qword('iat_TlsAlloc')
+            a.mov_rip_qword_rax('host_callback_tls_index')
+            a.mov_rax_rip_qword('host_callback_tls_index')
+            a.mov_r32_r32('ecx', 'eax')
+            a.lea_r64_rip('rdx', 'main_thread_context')
+            a.call_rip_qword('iat_TlsSetValue')
         if self.heap_config.get('gc_lock_profile'):
             self.ensure_gc_data()
             a.lea_r64_rip('rcx', 'gc_lock_profile_frequency')
             a.mov_rax_rip_qword('iat_QueryPerformanceFrequency')
             a.call_rax()
+
+    def _uses_win_host_tls(self) -> bool:
+        return (self.target == 'windows-x64' and self.native_threads_possible
+                and not self.heap_config.get('library_mode'))
+
+    def emit_win_host_callback_enter(self, frame, failed, running) -> None:
+        """Find this runtime's context even while a DLL owns the GS slot."""
+        self.used_helpers.update({'fn_gc_native_enter', 'fn_gc_native_leave'})
+        a = self.asm
+        a.mov_rax_gs_qword_28()
+        a.mov_membase_disp_r64('rsp', frame, 'rax')
+        a.mov_rax_rip_qword('host_callback_tls_index')
+        a.mov_r32_r32('ecx', 'eax')
+        a.call_rip_qword('iat_TlsGetValue')
+        a.test_r64_r64('rax', 'rax')
+        a.jcc('e', failed)
+        a.mov_gs_qword_28_rax()
+        a.mov_r32_membase_disp('r11d', 'rax', THREAD_GC_STATE)
+        a.mov_membase_disp_r32('rsp', frame + 8, 'r11d')
+        a.cmp_r32_imm('r11d', GC_THREAD_NATIVE)
+        a.jcc('ne', running)
+        a.call('fn_gc_native_leave')
+        a.mark(running)
+
+    def emit_win_host_callback_leave(self, frame, restored) -> None:
+        a = self.asm
+        a.mov_membase_disp_r64('rsp', frame + 16, 'rax')
+        a.mov_r32_membase_disp('eax', 'rsp', frame + 8)
+        a.cmp_r32_imm('eax', GC_THREAD_NATIVE)
+        a.jcc('ne', restored)
+        a.call('fn_gc_native_enter')
+        a.mark(restored)
+        a.mov_r64_membase_disp('rax', 'rsp', frame)
+        a.mov_gs_qword_28_rax()
+        a.mov_r64_membase_disp('rax', 'rsp', frame + 16)
 
     def emit_gc_safepoint_poll(self) -> None:
         """Emit a cheap conditional call to the cooperative GC slow path."""
@@ -1163,6 +1211,11 @@ class CodegenThreads:
         a.mov_r64_r64('r12', 'rcx')
         a.mov_r64_r64('rax', 'rcx')
         a.mov_gs_qword_28_rax()
+        if self._uses_win_host_tls():
+            a.mov_rax_rip_qword('host_callback_tls_index')
+            a.mov_r32_r32('ecx', 'eax')
+            a.mov_r64_r64('rdx', 'r12')
+            a.call_rip_qword('iat_TlsSetValue')
         lid = self.new_label_id()
         l_finish = f'thentry_finish_{lid}'
         l_finalize = f'thentry_finalize_{lid}'
