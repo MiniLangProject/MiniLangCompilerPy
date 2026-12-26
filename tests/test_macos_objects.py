@@ -192,7 +192,7 @@ class ObjectExecutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mlc_managed_mlo_') as temporary:
             directory = Path(temporary)
             source = directory / 'probe.ml'
-            source.write_text(PROGRAM)
+            source.write_text(PROGRAM, encoding='utf-8')
             config = {'reserve_bytes':32 * 1024 * 1024, 'commit_bytes':1024 * 1024,
                       'gc_bytes_limit':1024 * 1024, 'gc_concurrent':concurrent}
             outputs = []
@@ -242,7 +242,7 @@ class ObjectExecutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mlc_large_mlo_') as temporary:
             directory = Path(temporary)
             source = directory / 'probe.ml'
-            source.write_text(PROBE_SOURCE)
+            source.write_text(PROBE_SOURCE, encoding='utf-8')
             config = {'reserve_bytes':32 * 1024 * 1024, 'commit_bytes':65536,
                       'grow_min_bytes':16384, 'gc_bytes_limit':131072}
             outputs = []
@@ -295,7 +295,7 @@ class ObjectExecutionTests(unittest.TestCase):
             with self.subTest(compiler=name), tempfile.TemporaryDirectory(prefix='mlc_mlo_fail_') as temporary:
                 directory = Path(temporary)
                 source, output = directory / 'probe.ml', directory / 'program.macho'
-                source.write_text('print "emit only"\n')
+                source.write_text('print "emit only"\n', encoding='utf-8')
                 output.write_bytes(b'old executable')
                 self.invoke([*compiler, str(source), str(output), '--target', 'macos-arm64', '--object-emit-only'])
                 self.assertEqual(output.read_bytes(), b'old executable')

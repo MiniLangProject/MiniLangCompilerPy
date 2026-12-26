@@ -179,7 +179,7 @@ class CodegenCore:
         self.class_ancestors: Dict[str, List[str]] = {}
         self.class_names: set[str] = set()
         self.abstract_classes: set[str] = set()
-        self.class_constructor_arities: Dict[str, tuple[int, int]] = {}
+        self.class_constructor_arities: Dict[str, tuple[int, int, list]] = {}
         self.polymorphic_class_names: set[str] = set()
         self.interface_names: set[str] = set(getattr(self.ml, "LANGUAGE_INTERFACE_NAMES", set()))
         self.interface_implementers: Dict[str, List[str]] = {}
@@ -1206,6 +1206,15 @@ class CodegenCore:
         self.asm.mov_r8d_imm32(length)
         self.emit_writefile_ptr_len_stderr()
 
+    def _emit_float_integer_range_guard(self, fallback: str) -> None:
+        # Keep the original integer in RAX while checking its signed-61 round trip.
+        a = self.asm
+        a.mov_r64_r64('r11', 'rax')
+        a.shl_r64_imm8('r11', 3)
+        a.sar_r64_imm8('r11', 3)
+        a.cmp_r64_r64('r11', 'rax')
+        a.jcc('ne', fallback)
+
     def emit_normalize_xmm0_to_value(self) -> None:
         """Normalize XMM0 numeric result: int when exact, else immediate float32 when exact, else boxed double."""
         a = self.asm
@@ -1226,6 +1235,7 @@ class CodegenCore:
         a.jmp(l_try_immf)
         # exact integer -> tagged int
         a.mark(l_int)
+        self._emit_float_integer_range_guard(l_try_immf)
         a.shl_rax_imm8(3)
         a.or_rax_imm8(TAG_INT)
         a.jmp(l_end)
@@ -1247,10 +1257,9 @@ class CodegenCore:
     def emit_normalize_xmm0_for_double_consumer(self) -> None:
         """Keep normalize(XMM0) unboxed for an immediate numeric consumer.
 
-        This is not ordinary double arithmetic: exact integer results are first
-        retagged to reproduce signed-61 wrap, then converted back to double. Keep
-        the normalizer's ordered-integer branch and float32 probe unchanged;
-        only the intermediate representation and allocation are unnecessary.
+        Keep the normalizer's ordered-integer branch and float32 probe.
+        Convert a representable exact integer back to double to retain the
+        normalization of signed zero.
         The caller must not keep this raw XMM0 across a call or a safepoint.
         """
         a = self.asm
@@ -1265,9 +1274,7 @@ class CodegenCore:
         a.jcc('e', l_int)
         a.jmp(l_float)
         a.mark(l_int)
-        a.shl_rax_imm8(3)
-        a.or_rax_imm8(TAG_INT)
-        a.sar_rax_imm8(3)
+        self._emit_float_integer_range_guard(l_float)
         a.cvtsi2sd_xmm_r64('xmm0', 'rax')
         a.jmp(l_done)
         a.mark(l_float)

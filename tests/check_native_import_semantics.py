@@ -32,6 +32,9 @@ class Secret
   function step(value as int) returns int
     return this.add(value)
   end function
+  function step(value as string) returns int
+    return len(value)
+  end function
   function publish(value)
     global methodOnly
     methodOnly = value
@@ -146,6 +149,7 @@ end class
 function main(args)
   secret = lib.makeSecret()
   if secret.step(40) != 42 then return 1 end if
+  if secret.step("word") != 4 then return 21 end if
   if lib.use(secret, 1) != 43 then return 2 end if
   if not lib.isSecret(secret) then return 3 end if
   record = lib.createAny(HostRecord, 39, 2)

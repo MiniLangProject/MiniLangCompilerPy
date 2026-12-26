@@ -1,0 +1,58 @@
+interface Labels {
+    string label(int x);
+}
+
+class Base implements Labels {
+    string label(int x) { return "int:" + x; }
+    string label(string x) { return "text:" + x; }
+    string label(string x, string suffix = "?") { return "pair:" + x + suffix; }
+    final string label(bool x, string suffix = "!") { return "bool" + suffix; }
+    string pick(int x, dynamic y) { return "left"; }
+    string pick(dynamic x, int y) { return "right"; }
+}
+
+class Child extends Base {
+    override string label(int x) { return super.label(x: x) + "!"; }
+    string label(bytes x) { return "bytes"; }
+    string label(int x, int y) { return this.label(x) + "/" + y; }
+}
+
+class Format {
+    // Source parameter names must survive the generated dispatcher.
+    static string show(int __ml_method_choice) { return "number:" + __ml_method_choice; }
+    static string show(string __ml_method_choice) { return "word:" + __ml_method_choice; }
+}
+
+abstract class AbstractRenderer {
+    abstract string render(int x);
+    string render(string x) { return x; }
+}
+
+class Renderer extends AbstractRenderer {
+    override string render(int x) { return super.render("value:") + x; }
+}
+
+dynamic throughBase(Base value, dynamic arg) { return value.label(arg); }
+string throughInterface(Labels value) { return value.label(5); }
+
+dynamic main(dynamic args) {
+    dynamic child = new Child();
+    if (child.label(2) != "int:2!") { return 1; }
+    if (child.label("two") != "text:two") { return 2; }
+    if (child.label(2, 3) != "int:2!/3") { return 3; }
+    if (throughBase(child, 4) != "int:4!") { return 4; }
+    if (throughBase(child, "four") != "text:four") { return 5; }
+    if (typeof(try(child.label([]))) != "error") { return 6; }
+    if (child.label("a", "b") != "pair:ab") { return 7; }
+    if (Format.show(2) != "number:2" || Format.show(__ml_method_choice: "x") != "word:x") { return 8; }
+    if (child.label(bytes(1)) != "bytes") { return 9; }
+    if (typeof(try(throughBase(child, bytes(1)))) != "error") { return 10; }
+    if (typeof(try(child.pick(1, 2))) != "error") { return 11; }
+    if (child.pick(1, "x") != "left" || child.pick("x", 1) != "right") { return 12; }
+    if (throughInterface(child) != "int:5!") { return 13; }
+    if (child.label(true) != "bool!") { return 14; }
+    dynamic renderer = new Renderer();
+    if (renderer.render(7) != "value:7") { return 15; }
+    print("[OK] method overloads");
+    return 0;
+}

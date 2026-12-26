@@ -8,6 +8,10 @@ Package: [`std.process`](Package-std-process-639159081.md)
 
 Reachable from entry: **no**
 
+## Imports
+
+- `std/process/_child.ml` as `child` → [std/process/_child.ml](File-std-process-child-ml-418936907.md)
+
 ## Declarations
 
 <a id="function-function-std-process-capture-function-capture-command-std-process-ml-214803535"></a>
@@ -24,7 +28,7 @@ Run a shell command and capture stdout and stderr combined into one output strin
 | `command` | `dynamic` | — | Shell command line to execute. |
 
 
-Source: `std/process.ml:303`
+Source: `std/process.ml:326`
 
 <a id="function-function-std-process-captureout-function-captureout-command-std-process-ml-1860266727"></a>
 ### captureOut
@@ -40,7 +44,7 @@ Run a shell command and capture only stdout; stderr stays inherited. Large outpu
 | `command` | `dynamic` | — | Shell command line to execute. |
 
 
-Source: `std/process.ml:311`
+Source: `std/process.ml:334`
 
 - [std.process.CaptureResult](Type-std-process-captureresult-2136360496.md) — struct
 <a id="function-function-std-process-currentdirectory-function-currentdirectory-std-process-ml-1016102948"></a>
@@ -53,7 +57,7 @@ function currentDirectory()
 Provide the current directory operation for this standard-library module.
 
 
-Source: `std/process.ml:151`
+Source: `std/process.ml:174`
 
 <a id="function-function-std-process-environment-function-environment-name-std-process-ml-1459757785"></a>
 ### environment
@@ -69,7 +73,7 @@ Return an environment value, or void when the variable is absent.
 | `name` | `dynamic` | — | Name of the requested item. |
 
 
-Source: `std/process.ml:129`
+Source: `std/process.ml:152`
 
 <a id="function-function-std-process-exec-function-exec-command-std-process-ml-1396450935"></a>
 ### exec
@@ -85,7 +89,7 @@ Run a shell command with inherited stdio and return its exit code. The command r
 | `command` | `dynamic` | — | Shell command line to execute. |
 
 
-Source: `std/process.ml:292`
+Source: `std/process.ml:315`
 
 <a id="function-function-std-process-executablepath-function-executablepath-std-process-ml-649110652"></a>
 ### executablePath
@@ -97,7 +101,7 @@ function executablePath()
 Return the absolute path of the currently running native image.
 
 
-Source: `std/process.ml:108`
+Source: `std/process.ml:131`
 
 <a id="function-function-std-process-id-function-id-std-process-ml-156871044"></a>
 ### id
@@ -109,7 +113,7 @@ function id()
 Provide the id operation for this standard-library module.
 
 
-Source: `std/process.ml:96`
+Source: `std/process.ml:119`
 
 <a id="constant-constant-std-process-max-environment-bytes-const-max-environment-bytes-1048576-std-process-ml-229265976"></a>
 ### MAX_ENVIRONMENT_BYTES
@@ -121,7 +125,7 @@ const MAX_ENVIRONMENT_BYTES = 1048576
 Track the max environment bytes value used by this standard-library module.
 
 
-Source: `std/process.ml:17`
+Source: `std/process.ml:40`
 
 <a id="constant-constant-std-process-max-path-bytes-const-max-path-bytes-32768-std-process-ml-1282008749"></a>
 ### MAX_PATH_BYTES
@@ -133,7 +137,7 @@ const MAX_PATH_BYTES = 32768
 Track the max path bytes value used by this standard-library module.
 
 
-Source: `std/process.ml:19`
+Source: `std/process.ml:42`
 
 <a id="constant-constant-std-process-process-err-const-process-err-261-std-process-ml-699786150"></a>
 ### PROCESS_ERR
@@ -145,7 +149,7 @@ const PROCESS_ERR = 261
 Track the process err value used by this standard-library module.
 
 
-Source: `std/process.ml:15`
+Source: `std/process.ml:38`
 
 <a id="function-function-std-process-setcurrentdirectory-function-setcurrentdirectory-path-std-process-ml-2023618091"></a>
 ### setCurrentDirectory
@@ -161,7 +165,25 @@ Updates set current directory.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/process.ml:167`
+Source: `std/process.ml:190`
+
+<a id="function-function-std-process-spawn-function-spawn-executable-args-workingdirectory-void-std-process-ml-427673514"></a>
+### spawn
+
+```ml
+function spawn(executable, args, workingDirectory = void)
+```
+
+Start an executable directly with separately captured stdout and stderr. The child inherits the environment and receives EOF on stdin.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `executable` | `dynamic` | — | Program path or executable name. |
+| `args` | `dynamic` | — | String arguments excluding argv[0]. |
+| `workingDirectory` | `dynamic` | <code>void</code> | Directory to start in, or void for the current directory. |
+
+
+Source: `std/process.ml:20`
 
 <a id="function-function-std-process-where-function-where-executable-std-process-ml-2018803326"></a>
 ### where
@@ -177,4 +199,4 @@ Return the resolved path of an executable found on the PATH, or void when no suc
 | `executable` | `dynamic` | — | Name or path of the executable to resolve. |
 
 
-Source: `std/process.ml:318`
+Source: `std/process.ml:341`

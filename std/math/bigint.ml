@@ -481,6 +481,10 @@ function prepareModulus(modulus as BigInt)
   width = len(limbs)
   if modulus.negative or width == 0 then return error(BIGINT_ERROR, "Expected a positive modulus") end if
   if width == 1 or (limbs[0] & 1) == 0 then return Modulus(limbs, void, 0, void) end if
+#if TARGET_ARCH != "x64"
+  // The portable division path supports odd moduli without packed x64 limbs.
+  return Modulus(limbs, void, 0, void)
+#else
 
   // Newton iteration doubles the number of correct inverse bits each round.
   inverse = 1
@@ -492,6 +496,7 @@ function prepareModulus(modulus as BigInt)
   radixSquared[width * 2] = 1
   squareRadix = _pack(_divide(radixSquared, limbs)[1], width)
   return Modulus(limbs, _pack(limbs, width), inverse, squareRadix)
+#endif
 end function
 
 /// Multiply modulo a prepared positive modulus. The result is canonical.
@@ -549,9 +554,16 @@ function _windowSize(exponent, count)
   ones = 0
   for i = 0 to len(exponent) - 1
     limb = exponent[i]
+#if TARGET_ARCH == "x64"
     ones = ones + (asm x64(in limb as int) returns int
       popcnt result, limb
     end asm)
+#else
+    while limb != 0
+      ones = ones + (limb & 1)
+      limb = limb >> 1
+    end while
+#endif
   end for
   // Sparse exponents seldom reuse an odd power. Dense inputs can amortize
   // a larger table as their bit length grows.

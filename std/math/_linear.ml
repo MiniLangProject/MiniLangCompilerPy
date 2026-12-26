@@ -5,6 +5,12 @@ package std.math._linear
 
 import std.math.bigint as big
 
+#if TARGET_ARCH == "arm64"
+/// Keep integral floating results in the float domain on Darwin.
+/// @internal
+extern function _fma(left as double, right as double, addend as double) from "/usr/lib/libSystem.B.dylib" symbol "fma" returns double
+#endif
+
 const LINEAR_ERROR = 1754
 const MAX_INT = 1152921504606846975
 const MIN_INT = -MAX_INT - 1
@@ -46,10 +52,14 @@ end function
 function _addFloat(left, right)
   a = _asFloat(left)
   b = _asFloat(right)
+#if TARGET_ARCH == "arm64"
+  return _fma(a, 1.0, b)
+#else
   return asm x64(in a as float, in b as float) returns float
     movsd result, a
     addsd result, b
   end asm
+#endif
 end function
 
 /// Subtract two scalars as doubles without narrowing the result.
@@ -58,10 +68,14 @@ end function
 function _subtractFloat(left, right)
   a = _asFloat(left)
   b = _asFloat(right)
+#if TARGET_ARCH == "arm64"
+  return _fma(b, -1.0, a)
+#else
   return asm x64(in a as float, in b as float) returns float
     movsd result, a
     subsd result, b
   end asm
+#endif
 end function
 
 /// Multiply two scalars as doubles without narrowing the result.
@@ -70,20 +84,28 @@ end function
 function _multiplyFloat(left, right)
   a = _asFloat(left)
   b = _asFloat(right)
+#if TARGET_ARCH == "arm64"
+  return _fma(a, b, 0.0)
+#else
   return asm x64(in a as float, in b as float) returns float
     movsd result, a
     mulsd result, b
   end asm
+#endif
 end function
 
 /// Divide two scalars as doubles.
 /// @param a Dividend.
 /// @param b Divisor.
 function _divideFloat(a, b)
+#if TARGET_ARCH == "arm64"
+  return toFloat(a / b)
+#else
   return asm x64(in a as float, in b as float) returns float
     movsd result, a
     divsd result, b
   end asm
+#endif
 end function
 
 /// Compute value minus the product of factor and coefficient.
@@ -91,12 +113,16 @@ end function
 /// @param factor First product operand.
 /// @param coefficient Second product operand.
 function _subtractProductFloat(value, factor, coefficient)
+#if TARGET_ARCH == "arm64"
+  return _subtractFloat(value, _multiplyFloat(factor, coefficient))
+#else
   return asm x64(in value as float, in factor as float, in coefficient as float, scratch product as float) returns float
     movsd product, factor
     mulsd product, coefficient
     movsd result, value
     subsd result, product
   end asm
+#endif
 end function
 
 /// Absolute value of a double that keeps NaN as NaN.
@@ -233,12 +259,16 @@ function _dot(left, leftStart, right, rightStart, count, floating, rightStride =
       b = right[j]
       if typeof(a) == "int" then a = toFloat(a) end if
       if typeof(b) == "int" then b = toFloat(b) end if
+#if TARGET_ARCH == "arm64"
+      sum = _addFloat(sum, _multiplyFloat(a, b))
+#else
       sum = asm x64(in sum as float, in a as float, in b as float, scratch product as float) returns float
         movsd product, a
         mulsd product, b
         movsd result, sum
         addsd result, product
       end asm
+#endif
       i = i + 1
       j = j + rightStride
     end while

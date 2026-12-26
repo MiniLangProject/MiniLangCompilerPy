@@ -125,6 +125,16 @@ def normalize_code_for_tokenizer(code: str) -> str:
             j -= 1
         return out_list[j] if j >= 0 else ""
 
+    def is_exponent_sign(pos: int) -> bool:
+        if pos < 2 or code[pos - 1] not in "eE":
+            return False
+        j = pos - 2
+        if not code[j].isdigit():
+            return False
+        while j >= 0 and (code[j].isdigit() or code[j] == "."):
+            j -= 1
+        return j < 0 or not (code[j].isalnum() or code[j] == "_")
+
     while i < n:
         c = code[i]
 
@@ -164,7 +174,7 @@ def normalize_code_for_tokenizer(code: str) -> str:
             continue
 
         # Rewrite: "-" followed by digit, where the previous non-space char can end an expr.
-        if c == "-" and i + 1 < n and code[i + 1].isdigit():
+        if c == "-" and i + 1 < n and code[i + 1].isdigit() and not is_exponent_sign(i):
             p = prev_nonspace_char(out)
             # Expression-ending chars: identifier/number (alnum/_), ')' or ']'
             if p.isalnum() or p == "_" or p in (")", "]"):

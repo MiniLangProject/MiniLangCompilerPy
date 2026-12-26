@@ -1,5 +1,44 @@
 # macOS ARM64 validation record
 
+## Integration with MiniLang 1.3.49 (2026-12-26)
+
+Both `feature/macos-arm64` branches now integrate their respective 1.3.49
+`main` histories. The Windows-hosted self-hosted compiler was rebuilt from the
+merged source and reports `MiniLang Compiler 1.3.49`. The Darwin callback and
+foreign-call lowering incorporates the newer managed-string FFI conversions
+while preserving full-width ARM64 tagged pointers and indirect native calls.
+
+The 1.3.49 standard-library integration adds Darwin file metadata, timed TCP
+connect and portable ARM64 paths for BigInt modular arithmetic and linear
+algebra. The direct `ChildProcess` API introduced on `main` remains unavailable
+on macOS; the existing shell-based process operations are available.
+
+Cross-build and emulation results from Windows and WSL/Unicorn 2.1.4:
+
+- The Python compiler built the complete 1.3.49 self-hosted compiler as a
+  **509,413,600-byte** ARM64 Mach-O image. Its ad-hoc CodeDirectory hashes
+  verified independently. A64-emulated execution with
+  `argv = ("mlc", "--version")` returned exactly
+  `MiniLang Compiler 1.3.49\n` and exit code 0. SHA-256:
+  `9592109bdae5839e74e5389c8827f1a91e3a79b0422928fe13fc5fb9f4cca400`.
+- The WSL Python-compiler macOS suite completed **100 tests**, all passing.
+  The Darwin ABI suite completed **31 tests** with both compilers, with one
+  optional skip. The Mach-O suite completed **8 tests** with one optional skip.
+  The generated Darwin common runtime still reproduces all **818 operations**
+  from the shared emitter, and the native-module AST generator check passes.
+- The Windows dual-compiler macOS suite ran **98 tests** (38 platform-dependent
+  skips). Its two failures came from a test fixture written in the Windows
+  default code page. After writing that fixture as UTF-8, both affected
+  managed-object tests passed on rerun. No compiler or emulation failure
+  remained in that run.
+- Both compilers generated and emulated the 1.3.49 application-stdlib and
+  portable BigInt fixtures. The Python compiler also generated and emulated
+  the linear-algebra fixture. The self-hosted object-pipeline build generated
+  **520 canonical ARM64 object files** before linking.
+
+These are cross-compilation and emulated execution results. No native Apple
+acceptance or macOS-hosted self-rebuild has been recorded.
+
 ## Integration with MiniLang 1.3.39 (2026-12-21)
 
 Both `feature/macos-arm64` branches now contain their respective 1.3.39 `main`

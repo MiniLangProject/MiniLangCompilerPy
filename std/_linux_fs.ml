@@ -263,6 +263,26 @@ function _statBuffer(path)
   return buffer
 end function
 
+/// Return directory status, size, and last modification time from one stat.
+/// @internal
+function _metadata(path)
+  buffer = _statBuffer(path)
+  if typeof(buffer) != "bytes" then return _err("metadata: stat failed") end if
+  directory = (_u32le(buffer, STAT_MODE_OFFSET) & S_IFMT) == S_IFDIR
+  size = 0
+  if not directory then
+    if buffer[STAT_FILE_SIZE_OFFSET + 7] >= 16 then return _err("metadata: size exceeds the MiniLang integer range") end if
+    size = _i64le(buffer, STAT_FILE_SIZE_OFFSET)
+  end if
+  modified = void
+#if TARGET_OS == "linux"
+  // st_mtim.tv_sec and tv_nsec in the Linux x86-64 glibc ABI.
+  nanoseconds = _i64le(buffer, 96)
+  modified = _i64le(buffer, 88) * 1000 + (nanoseconds - nanoseconds % 1000000) / 1000000
+#endif
+  return [directory, size, modified]
+end function
+
 /// Provide the exists operation for this standard-library module.
 /// @internal
 function exists(path)

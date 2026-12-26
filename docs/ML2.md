@@ -12,8 +12,7 @@ produce the existing AST, then use the same language lowering, name resolution,
 type checks, optimizer and native code generation. Its C/Java-style spelling
 does not introduce Java, C# or C runtime semantics. Classic remains supported.
 
-Modern is included in the **1.3.21 release**. Use an updated compiler;
-existing 1.3.20 executables do not gain it merely by renaming a file.
+Modern was introduced in 1.3.21. Both compilers support [method overloading](#method-overloads) starting with 1.3.47.
 
 ## First program
 
@@ -293,6 +292,38 @@ AST metadata and validators. `Type(...)` remains a valid call. `new Type(...)`
 is an optional constructor spelling; the existing resolver must identify a
 struct/class constructor. Ordinary functions, constructor variables and locally
 shadowed type names cannot be called using `new`.
+
+A [class-named constructor](OOP.md#class-named-constructors) omits its return
+type. Overloads can differ by parameter count or type. The Classic equivalent
+of `Person(string name) { ... }` is `function Person(name as string)` followed
+by its body and `end function`. Use `: this(...)` or `: super(...)` in Modern
+or a first-statement delegation call in either syntax.
+
+### Method overloads
+
+Public methods with fixed parameter lists can share a name when their
+parameter signatures differ. This example overrides the integer overload and
+inherits the string overload.
+
+```csharp
+class Formatter {
+    string show(int value) { return "number: " + value; }
+    string show(string value) { return "text: " + value; }
+}
+
+class LabelledFormatter extends Formatter {
+    override string show(int value) { return super.show(value) + "!"; }
+}
+
+dynamic formatter = new LabelledFormatter();
+print(formatter.show(42));       // number: 42!
+print(formatter.show("Ada"));    // text: Ada
+```
+
+See the [OOP guide](OOP.md#method-overloads) for Classic syntax, static
+overloads, default arguments and ambiguity rules.
+
+### Operators and native interop
 
 Operators keep their existing supported arity and type rules:
 

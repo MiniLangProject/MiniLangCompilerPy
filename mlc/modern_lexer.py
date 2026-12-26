@@ -14,7 +14,7 @@ ParseError = classic.ParseError
 
 MODERN_KEYWORDS = {"do", "foreach", "dynamic", "checked", "null", "new"}
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_NUMBER = re.compile(r"0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9]+\.[0-9]+|[0-9]+")
+_NUMBER = re.compile(classic.NUMBER_PATTERN)
 _OPERATORS = (
     "<<=", ">>=", "..=", "...", "?.", "??", "=>", "&&", "||",
     "++", "--",
@@ -89,6 +89,7 @@ def tokenize(code: str) -> list[Token]:
             continue
         match = _NUMBER.match(code, i)
         if match:
+            classic._check_numeric_token(code, match.group(), match.end())
             result.append(_token("NUMBER", match.group(), i, match.end()))
             i = match.end()
             continue

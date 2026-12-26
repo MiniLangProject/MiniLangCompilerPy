@@ -12,7 +12,7 @@ enum Access
 Win32 generic access masks accepted by File.open().
 
 
-Source: `std/fs.ml:110`
+Source: `std/fs.ml:128`
 
 ## Members
 
@@ -26,7 +26,7 @@ GENERIC_READ = 2147483648
 Selects the generic read value.
 
 
-Source: `std/fs.ml:112`
+Source: `std/fs.ml:130`
 
 <a id="enum_variant-enum-variant-std-fs-access-generic-write-generic-write-1073741824-std-fs-ml-1816498690"></a>
 ### GENERIC_WRITE
@@ -38,4 +38,4 @@ GENERIC_WRITE = 1073741824
 Selects the generic write value.
 
 
-Source: `std/fs.ml:114`
+Source: `std/fs.ml:132`

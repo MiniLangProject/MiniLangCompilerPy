@@ -107,8 +107,25 @@ KEYWORDS = {"print", "if", "then", "else", "end", "while", "loop", "true", "fals
             "out", "static", "inline", "synchronized", "void", "is", "defer", "interface", "implements",
             "iterator", "yield", "async", "await", "operator", "div",}
 
+# Match decimal exponents as part of the number in both source dialects.
+NUMBER_PATTERN = r"0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
+
+
+def _is_decimal_number(raw: str) -> bool:
+    return not raw[:2].lower() in ("0x", "0b")
+
+
+def _is_float_literal(raw: str) -> bool:
+    return _is_decimal_number(raw) and any(ch in raw for ch in ".eE")
+
+
+def _check_numeric_token(code: str, raw: str, end: int) -> None:
+    if _is_decimal_number(raw) and end < len(code) and code[end] in "eE":
+        raise ParseError("Invalid numeric exponent", end)
+
+
 TOKEN_SPEC = [("COMMENTBLOCK", r"/\*[\s\S]*?\*/"), ("COMMENTDOC", r"///.*"), ("COMMENTLINE", r"//.*"),
-              ("NUMBER", r"0[xX][0-9A-Fa-f]+|0[bB][01]+|\d+\.\d+|\d+"), ("STRING", r'"([^"\\]|\\.)*"'),
+              ("NUMBER", NUMBER_PATTERN), ("STRING", r'"([^"\\]|\\.)*"'),
               ("IDENT", r"[A-Za-z_][A-Za-z0-9_]*"), ("ELLIPSIS", r"\.\.\."), ("SAFEDOT", r"\?\."),
               ("OP", r"<<=|>>=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|=>|\?\?|==|!=|>=|<=|<<|>>|[+\-*/%=<>&|^~>@]"),
               ("QMARK", r"\?"), ("DOT", r"\."), ("LPAREN", r"\("), ("RPAREN", r"\)"),
@@ -140,6 +157,9 @@ def tokenize(code: str) -> List[Token]:
 
         kind = m.lastgroup
         text = m.group()
+
+        if kind == "NUMBER":
+            _check_numeric_token(code, text, m.end())
 
         # Declaration comments are deliberately not part of the executable AST.
         # MiniDoc reads them from the original source while compilation treats
@@ -254,7 +274,8 @@ class TypeGuard(Expr):
     expr: Expr
     type_name: str
     optional: bool = False
-    # 1 is a fixed declaration, 2 a checked write, 3 a typed-array copy.
+    # 1 is a fixed declaration, 2 a checked write, 3 a typed-array copy,
+    # 4 a temporary empty reference slot inside a class factory.
     binding_write: int = 0
 
 
@@ -909,6 +930,10 @@ class Parser:
             return
         for st in body:
             if isinstance(st, Return):
+                if ty == "__ml_ctor$":
+                    if st.expr is not None:
+                        raise ParseError("A constructor cannot return a value", getattr(st, "_pos", 0))
+                    continue
                 value = st.expr if st.expr is not None else self._attach_pos(VoidLit(), getattr(st, "_pos", 0))
                 st.expr = self._guard_expr(value, ty, optional, getattr(st, "_pos", 0))
             elif isinstance(st, If):
@@ -936,7 +961,8 @@ class Parser:
                 guards.append(self._attach_pos(Assign(name, guarded, ty, optional), getattr(fn, "_pos", 0)))
         if guards:
             fn.body = guards + fn.body
-        self._guard_returns(fn.body, fn.return_type, fn.return_optional)
+        result = "__ml_ctor$" if fn.name.startswith("__ml_new$") else fn.return_type
+        self._guard_returns(fn.body, result, fn.return_optional)
         return fn
 
     def skip_stmt_seps(self) -> None:
@@ -1316,7 +1342,7 @@ class Parser:
             return token.value == "true"
         negative = token.value == "-"
         number = self.advance() if negative else token
-        if number.kind != "NUMBER" or "." in number.value:
+        if number.kind != "NUMBER" or _is_float_literal(number.value):
             raise ParseError("Function attribute arguments must be string, integer or boolean literals", token.pos)
         radix = {"0x": 16, "0b": 2}.get(number.value[:2].lower(), 10)
         value = int(number.value, radix)
@@ -1451,7 +1477,7 @@ class Parser:
         # break [n]
         if t.kind == "KW" and t.value == "break":
             self.advance()
-            if self.peek().kind == "NUMBER" and "." not in self.peek().value:
+            if self.peek().kind == "NUMBER" and not _is_float_literal(self.peek().value):
                 raw_n = self.advance().value
                 # allow decimal, hex (0x..), binary (0b..)
                 if re.match(r"-?0[xX]", raw_n) or re.match(r"-?0[bB]", raw_n):
@@ -1917,6 +1943,11 @@ class Parser:
                     setattr(method, "is_override", is_override)
                     setattr(method, "is_abstract", is_abstract_method)
                     setattr(method, "is_final", is_final_method)
+                    if is_class and method.name == name and m_return_type is None:
+                        if is_static or is_inline or is_synchronized or is_override or is_abstract_method or is_final_method or m_variadic >= 0:
+                            raise ParseError("A constructor only accepts visibility modifiers and fixed parameters", m_start)
+                        method.name = _constructor_name(name, visibility, len(methods))
+                        visibility = "public"  # Internal name, access is checked during overload resolution.
                     setattr(method, "visibility", visibility)
                     methods.append(self._apply_function_contracts(method))
                     continue
@@ -2574,7 +2605,7 @@ class Parser:
         if t.kind == "NUMBER":
             start_pos = t.pos
             self.advance()
-            if "." in t.value:
+            if _is_float_literal(t.value):
                 return self._attach_pos(Num(float(t.value)), start_pos)
             # allow hex (0x..), binary (0b..); keep plain int() for decimal with leading zeros
             if re.match(r"0[xX]", t.value) or re.match(r"0[bB]", t.value):
@@ -2688,6 +2719,13 @@ def _copy_source_pos(dst: Any, src: Any) -> Any:
         if hasattr(src, attr):
             setattr(dst, attr, getattr(src, attr))
     return dst
+
+
+def _generated_pos(node: Any, source: Any) -> Any:
+    """Keep a diagnostic offset without attributing compiler scaffolding to source."""
+    node._pos = getattr(source, "_pos", 0)
+    node._filename = "__ml_generated__"
+    return node
 
 
 _typed_binding_declarations_seen = False
@@ -3009,23 +3047,23 @@ class _LanguageLowerer:
             return _copy_source_pos(Num(value), fn)
 
         def call(name: str, args: List[Expr]) -> Call:
-            return _copy_source_pos(Call(_copy_source_pos(Var(name), fn), args), fn)
+            return _generated_pos(Call(v(name), args), fn)
 
         def append_yield(y: Yield) -> List[Stmt]:
             value: Expr = y.expr if y.expr is not None else _copy_source_pos(VoidLit(), y)
             if fn.return_type:
                 value = _copy_source_pos(TypeGuard(value, fn.return_type, fn.return_optional), y)
             grow_body: List[Stmt] = [
-                _copy_source_pos(Assign(grown, call("array", [Bin(call("len", [v(buf)]), "*", n(2)), VoidLit()])), y),
-                _copy_source_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
-                    _copy_source_pos(SetIndex(v(grown), v(copy_i), Index(v(buf), v(copy_i))), y)
+                _generated_pos(Assign(grown, call("array", [Bin(call("len", [v(buf)]), "*", n(2)), VoidLit()])), y),
+                _generated_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
+                    _generated_pos(SetIndex(v(grown), v(copy_i), Index(v(buf), v(copy_i))), y)
                 ]), y),
-                _copy_source_pos(Assign(buf, v(grown)), y),
+                _generated_pos(Assign(buf, v(grown)), y),
             ]
             return [
-                _copy_source_pos(If(Bin(v(count), "==", call("len", [v(buf)])), grow_body, [], []), y),
-                _copy_source_pos(SetIndex(v(buf), v(count), value), y),
-                _copy_source_pos(Assign(count, Bin(v(count), "+", n(1))), y),
+                _generated_pos(If(Bin(v(count), "==", call("len", [v(buf)])), grow_body, [], []), y),
+                _generated_pos(SetIndex(v(buf), v(count), value), y),
+                _generated_pos(Assign(count, Bin(v(count), "+", n(1))), y),
             ]
 
         def rewrite(body: List[Stmt]) -> List[Stmt]:
@@ -3056,15 +3094,15 @@ class _LanguageLowerer:
 
         original = rewrite(fn.body)
         init = [
-            _copy_source_pos(Assign(buf, call("array", [n(8), VoidLit()])), fn),
-            _copy_source_pos(Assign(count, n(0)), fn),
+            _generated_pos(Assign(buf, call("array", [n(8), VoidLit()])), fn),
+            _generated_pos(Assign(count, n(0)), fn),
         ]
         finish = [
-            _copy_source_pos(Assign(result, call("array", [v(count), VoidLit()])), fn),
-            _copy_source_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
-                _copy_source_pos(SetIndex(v(result), v(copy_i), Index(v(buf), v(copy_i))), fn)
+            _generated_pos(Assign(result, call("array", [v(count), VoidLit()])), fn),
+            _generated_pos(For(copy_i, n(0), Bin(v(count), "-", n(1)), [
+                _generated_pos(SetIndex(v(result), v(copy_i), Index(v(buf), v(copy_i))), fn)
             ]), fn),
-            _copy_source_pos(Return(v(result)), fn),
+            _generated_pos(Return(v(result)), fn),
         ]
         fn.body = init + original + finish
         fn.is_iterator = False
@@ -3090,7 +3128,7 @@ class _LanguageLowerer:
         globals_declared: set[str] = set()
 
         def tagged(node: Any, src: Any = fn) -> Any:
-            return _copy_source_pos(node, src)
+            return _generated_pos(node, src)
 
         def reserve() -> int:
             blocks.append([])
@@ -3150,7 +3188,7 @@ class _LanguageLowerer:
                     block = reserve()
                     value: Expr = st.expr if st.expr is not None else tagged(VoidLit(), st)
                     if fn.return_type:
-                        value = tagged(TypeGuard(value, fn.return_type, fn.return_optional), st)
+                        value = _copy_source_pos(TypeGuard(value, fn.return_type, fn.return_optional), st)
                     blocks[block] = [tagged(Assign(state_name, tagged(Num(current), st)), st),
                                      tagged(Return(value), st)]
                     current = block
@@ -3259,13 +3297,13 @@ class _LanguageLowerer:
             cases.append(case)
         dispatch = tagged(Switch(tagged(Var(state_name), fn), cases,
                                  [tagged(Return(tagged(VoidLit(), fn)), fn)]), fn)
-        next_fn = tagged(FunctionDef(next_name, [], [tagged(While(tagged(Bool(True), fn), [dispatch]), fn)]), fn)
+        next_fn = _copy_source_pos(FunctionDef(next_name, [], [tagged(While(tagged(Bool(True)), [dispatch]))]), fn)
 
         initializers: List[Stmt] = []
         for name in sorted(persistent - set(fn.params) - globals_declared - {state_name}):
-            initializers.append(tagged(Assign(name, tagged(VoidLit(), fn)), fn))
-        initializers.append(tagged(Assign(state_name, tagged(Num(entry), fn)), fn))
-        fn.body = initializers + [next_fn, tagged(Return(tagged(Var(next_name), fn)), fn)]
+            initializers.append(_copy_source_pos(Assign(name, _copy_source_pos(VoidLit(), fn)), fn))
+        initializers.append(_copy_source_pos(Assign(state_name, _copy_source_pos(Num(entry), fn)), fn))
+        fn.body = initializers + [next_fn, _copy_source_pos(Return(_copy_source_pos(Var(next_name), fn)), fn)]
         # The declared return type describes yielded elements, not the closure.
         fn.return_type = None
         fn.return_optional = False
@@ -3285,16 +3323,7 @@ class _LanguageLowerer:
                                             variadic_index=-1, return_type=fn.return_type,
                                             return_optional=fn.return_optional), fn)
         def generated(node: Any) -> Any:
-            """Scaffolding the front end creates for the async split.
-
-            The self-hosted front end marks these nodes as compiler-generated
-            (`__ml_generated__`), so neither backend emits callsite-line stores
-            for them. Keeping the position but not the file identity preserves
-            that behaviour here as well.
-            """
-            node._pos = getattr(fn, "_pos", 0)
-            node._filename = "__ml_generated__"
-            return node
+            return _generated_pos(node, fn)
 
         forwarded = [generated(Index(Var(arg_name), Num(i))) for i in range(len(fn.params))]
         entry_call = generated(Call(Var(impl_name), forwarded))
@@ -3402,6 +3431,291 @@ def _language_resolve_alias(name: str, import_aliases: Optional[dict] = None,
     return name
 
 
+def _constructor_name(owner: str, visibility: str, index: int) -> str:
+    """Keep overloaded constructor bodies distinct in the shared method AST."""
+    return f"__ml_new${visibility}${owner}${index}"
+
+
+def named_constructors(st: StructDef) -> List[FunctionDef]:
+    """Collect constructor bodies declared by this class, excluding inherited methods."""
+    return [m for m in st.methods if m.name.startswith("__ml_new$")]
+
+
+def _ctor_access(method: FunctionDef) -> int:
+    return ("public", "protected", "private").index(method.name.split("$")[1])
+
+
+def _ctor_literal_type(expr: Expr, context: Optional[FunctionDef] = None) -> Optional[str]:
+    if isinstance(expr, Num):
+        return "float" if isinstance(expr.value, float) else "int"
+    if isinstance(expr, Unary) and expr.op in ("+", "-"):
+        return _ctor_literal_type(expr.right, context)
+    if isinstance(expr, Var) and context and expr.name in context.params:
+        return context.param_types[context.params.index(expr.name)]
+    return {Str: "string", Bool: "bool", VoidLit: "void", ArrayLit: "array"}.get(type(expr))
+
+
+def _ctor_rank(method: FunctionDef, indices) -> int:
+    # Typed parameters beat dynamic ones. Prefer fewer omitted defaults on a tie.
+    return sum(2 - int(method.param_optional[i]) for i in indices
+               if method.param_types[i]) * 65536 - len(method.params)
+
+
+def resolve_constructor(methods, call, access, context=None):
+    """Match without evaluating arguments. Unknown values use a fixed-arity dispatcher."""
+    matches = []
+    unknown = False
+    names = call.arg_names or []
+    for method in methods:
+        if _ctor_access(method) > access or len(call.args) > len(method.params):
+            continue
+        indices = []
+        for i, arg in enumerate(call.args):
+            name = names[i] if i < len(names) else None
+            if name is not None and name not in method.params:
+                break
+            j = method.params.index(name) if name is not None else i
+            if j in indices:
+                break
+            indices.append(j)
+            ty = _binding_type_key(method.param_types[j] or "")
+            actual = _ctor_literal_type(arg, context)
+            if actual is None:
+                unknown = True
+            elif ty and _binding_type_key(actual) != ty and not (
+                    actual == "void" and method.param_optional[j] or
+                    actual == "array" and ty.startswith("array<")):
+                break
+        else:
+            if all(i in indices or d is not None for i, d in enumerate(method.param_defaults)):
+                matches.append((_ctor_rank(method, indices), method))
+    if not matches:
+        return None, "No accessible matching constructor"
+    if len(matches) > 1:
+        if unknown and context is None:
+            return None, ""
+        best = max(rank for rank, _ in matches)
+        matches = [pair for pair in matches if pair[0] == best]
+        if len(matches) > 1:
+            return None, "Ambiguous constructor"
+    return matches[0][1], ""
+
+
+def _prepare_constructor_chains(st, qname, base, normalize):
+    methods = named_constructors(st)
+    parents = named_constructors(base) if base else []
+    legacy = next((m for m in st.methods if m.name == "init"), None)
+    if methods and legacy:
+        raise ParseError("Cannot combine init and class-named constructors", getattr(st, "_pos", 0))
+    if parents and legacy:
+        # Legacy initializers must also respect the base constructor's access.
+        methods = [legacy]
+    if not methods and parents:
+        # A subclass never inherits the parent's overload set.
+        implicit = FunctionDef(_constructor_name(st.name, "public", len(st.methods)), [], [])
+        st.methods.append(_copy_source_pos(implicit, st))
+        methods = [implicit]
+    if not methods:
+        return
+    signatures, edges = set(), {}
+    for method in methods:
+        pos = getattr(method, "_pos", 0)
+        sig = tuple((_binding_type_key(ty or ""), opt)
+                    for ty, opt in zip(method.param_types, method.param_optional))
+        if sig in signatures:
+            raise ParseError(f"Duplicate constructor signature for {qname}", pos)
+        signatures.add(sig)
+        # Python inserts typed parameter guards during parsing.
+        start = 0
+        for stmt in method.body:
+            if not (isinstance(stmt, Assign) and isinstance(stmt.expr, TypeGuard)
+                    and stmt.name in method.params and getattr(stmt, "_pos", None) == pos):
+                break
+            start += 1
+        chain = None
+        for index, stmt in enumerate(method.body):
+            if (isinstance(stmt, ExprStmt) and isinstance(stmt.expr, Call)
+                    and isinstance(stmt.expr.callee, Var) and stmt.expr.callee.name in ("this", "super")):
+                if index != start:
+                    raise ParseError("Constructor delegation must be the first statement", pos)
+                chain = stmt.expr
+        if not chain:
+            if not base:
+                continue
+            chain = Call(Var("super"), [])
+        else:
+            method.body.pop(start)
+        same = chain.callee.name == "this"
+        owner = qname if same else st.base
+        if not owner:
+            raise ParseError("super(...) requires a base class", pos)
+        candidates = methods if same else parents
+        if not candidates:
+            legacy = base._effective_methods.get("init")
+            if not legacy:
+                # The base uses its implicit public-field constructor. Defaults
+                # were evaluated by the raw allocation, so assign supplied fields only.
+                if chain.args:
+                    fields = [name for name, vis in zip(base.fields, base.field_visibility) if vis == "public"]
+                    signature = FunctionDef(owner, fields, [], param_defaults=[Var("__ml_skip$") for _ in fields])
+                    args = normalize(chain, signature)
+                    method.body[start:start] = [
+                        SetMember(Var("this"), field, value) for field, value in zip(fields, args)
+                        if not (isinstance(value, Var) and value.name == "__ml_skip$")]
+                continue
+            owner = base._effective_method_owners["init"]
+            target = legacy
+        else:
+            target, message = resolve_constructor(candidates, chain, 2 if same else 1, method)
+            if not target:
+                raise ParseError(f"{message} for {owner}", pos)
+        if same:
+            edges[method.name] = target.name
+        args = normalize(chain, target)
+        invocation = Call(Member(Var(owner), target.name), [Var("this")] + args)
+        method.body.insert(start, ExprStmt(invocation))
+    for name in edges:
+        seen = set()
+        while name in edges:
+            if name in seen:
+                raise ParseError(f"Cyclic constructor delegation in {qname}", getattr(st, "_pos", 0))
+            seen.add(name)
+            name = edges[name]
+
+
+def _overload_signature(method):
+    return tuple((_binding_type_key(ty or ""), optional)
+                 for ty, optional in zip(method.param_types, method.param_optional))
+
+
+def _method_dispatch(name, methods, arity, direct, inherited, static):
+    eligible = [(owner, method) for owner, method in methods
+                if len(method.params) >= arity and all(d is not None for d in method.param_defaults[arity:])
+                and not (direct and method.is_abstract)]
+    params = [eligible[0][1].params[i] if eligible and all(m.params[i] == eligible[0][1].params[i] for _, m in eligible)
+              else f"__ml_arg${i}" for i in range(arity)]
+    args = [Var(p) for p in params]
+    choice, score = "__ml_method$choice", "__ml_method$score"
+    body = [Assign(choice, Num(-1)), Assign(score, Num(-65536))]
+    cases = []
+    for i, (owner, method) in enumerate(eligible):
+        cond = Bool(True)
+        for j, arg in enumerate(args):
+            ty = _binding_type_key(method.param_types[j] or "")
+            if not ty:
+                continue
+            if ty in ("int", "float", "string", "bool", "array", "bytes", "function",
+                      "struct", "enum", "error", "thread", "void", "unknown"):
+                test = Bin(Call(Var("typeof"), [arg]), "==", Str(ty))
+            else:
+                test = IsType(arg, ty)
+            if method.param_optional[j]:
+                test = Bin(test, "or", Bin(arg, "==", VoidLit()))
+            cond = Bin(cond, "and", test)
+        rank = Num(_ctor_rank(method, range(arity)))
+        better = If(Bin(rank, ">", Var(score)), [Assign(score, rank), Assign(choice, Num(i))],
+                    [(Bin(rank, "==", Var(score)), [Assign(choice, Num(-2))])], [])
+        body.append(If(cond, [better], [], []))
+        values = args + copy.deepcopy(method.param_defaults[arity:])
+        if direct or static:
+            target = Member(Var(owner), method.name)
+            if not static:
+                values = [Var("this")] + values
+        else:
+            target = Member(Var("this"), method.name)
+        cases.append(If(Bin(Var(choice), "==", Num(i)), [Return(Call(target, values))], [], []))
+    body.extend(cases)
+    body.append(If(Bin(Var(choice), "==", Num(-2)),
+                   [_ctor_error("Ambiguous method overload for " + name)], [], []))
+    body.append(_ctor_error("No matching method overload for " + name))
+    prefix = "__ml_super$" if direct else "__ml_overload$"
+    fn = FunctionDef(prefix + name + "$" + str(arity), params, body,
+                     param_types=[None] * arity, param_optional=[False] * arity)
+    fn.is_static = static
+    fn.is_override = inherited and not static
+    return fn
+
+
+def _lower_method_overloads(declarations, import_aliases):
+    classes = {name: st for name, st in declarations.items() if st.is_class}
+
+    def parent(name, st):
+        if not st.base:
+            return None
+        raw = _language_resolve_alias(st.base, import_aliases, getattr(st, "_filename", None))
+        prefix = name.rsplit(".", 1)[0] + "." if "." in name else ""
+        for candidate in (prefix + raw, raw):
+            if candidate in classes:
+                return candidate
+        matches = [key for key in classes if key.endswith("." + raw)]
+        return matches[0] if len(matches) == 1 else None
+
+    parents = {name: parent(name, st) for name, st in classes.items()}
+    roots = {}
+    for name in classes:
+        chain = []
+        current = name
+        while current is not None and current not in roots:
+            if current in chain:
+                return  # The inheritance validator diagnoses cycles.
+            chain.append(current)
+            previous, current = current, parents[current]
+        root = roots[current] if current is not None else previous
+        roots.update(dict.fromkeys(chain, root))
+
+    groups = {}
+    for owner, st in classes.items():
+        for method in st.methods:
+            if method.name == "init" or method.name.startswith(("__ml_", "__operator_")):
+                continue
+            groups.setdefault((roots[owner], method.name), []).append((owner, method))
+    for (root, raw), group in groups.items():
+        signatures = list(dict.fromkeys(_overload_signature(m) for _, m in group))
+        local_duplicate = len({c for c, _ in group}) < len(group)
+        introduced = [m for _, m in group if not m.is_override]
+        if not local_duplicate and len({_overload_signature(m) for m in introduced}) <= 1:
+            continue
+        static = group[0][1].is_static
+        if any(m.is_static != static or m.variadic_index >= 0 or m.visibility != "public" for _, m in group):
+            raise ParseError(f"Overloaded method '{raw}' requires public, fixed parameters and one method kind",
+                             getattr(group[0][1], "_pos", 0))
+        own = {}
+        for owner, method in group:
+            slot = signatures.index(_overload_signature(method))
+            unique = f"__ml_method${raw}${slot}"
+            methods = own.setdefault(owner, {})
+            if slot in methods:
+                raise ParseError(f"Duplicate overload of method '{raw}'", getattr(method, "_pos", 0))
+            methods[slot] = method
+            method.name = unique
+        effective = {}
+        generated = {}
+
+        def build(owner):
+            if owner in effective:
+                return
+            base = parents[owner]
+            if base is not None:
+                build(base)
+            methods = dict(effective.get(base, {}))
+            methods.update({i: (owner, m) for i, m in own.get(owner, {}).items()})
+            effective[owner] = methods
+            arities = set()
+            for _, method in methods.values():
+                minimum = sum(d is None for d in method.param_defaults)
+                arities.update(range(minimum, len(method.params) + 1))
+            for arity in sorted(arities):
+                for direct in ((False,) if static else (False, True)):
+                    dispatcher = _method_dispatch(raw, list(methods.values()), arity, direct,
+                                                  arity in generated.get(base, ()), static)
+                    classes[owner].methods.append(_copy_source_pos(dispatcher, classes[owner]))
+            generated[owner] = arities
+
+        for owner in classes:
+            if roots[owner] == root:
+                build(owner)
+
+
 def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
     """Resolve single inheritance before ordinary struct lowering and codegen."""
     declarations: dict[str, StructDef] = {}
@@ -3409,6 +3723,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
     for qname, st in _language_type_declarations(program):
         if isinstance(st, StructDef):
             declarations[qname] = st
+    _lower_method_overloads(declarations, import_aliases)
     visiting: set[str] = set()
     finished: set[str] = set()
 
@@ -3455,6 +3770,9 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
 
     def rewrite_super(node: Any, parent_owners: dict[str, str], parent_methods: dict[str, FunctionDef]) -> Any:
         if isinstance(node, Call) and isinstance(node.callee, Member) and isinstance(node.callee.target, Var) and node.callee.target.name == "super":
+            alias = f"__ml_super${node.callee.name}${len(node.args)}"
+            if alias in parent_methods:
+                node.callee.name = alias
             owner = parent_owners.get(node.callee.name)
             if owner is None:
                 raise ParseError(f"No inherited method '{node.callee.name}' for 'super'", getattr(node, "_pos", 0))
@@ -3522,6 +3840,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                 raise ParseError(f"Cannot extend final class '{base_name}'", getattr(st, "_pos", 0))
             expand(base_name)
             st.base = base_name
+            _prepare_constructor_chains(st, qname, base, normalize_super_args)
             st._class_ancestors = [base_name] + list(getattr(base, "_class_ancestors", []))
             own_fields = list(st.fields)
             for name in own_fields:
@@ -3539,6 +3858,9 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
             own_methods = {method.name: method for method in st.methods}
             for method in st.methods:
                 inherited = parent_methods.get(method.name)
+                if inherited is not None and inherited.is_static and method.is_static and method.name.startswith(("__ml_method$", "__ml_overload$")):
+                    method._hidden_name = method.name
+                    continue
                 if inherited is not None:
                     if getattr(inherited, "visibility", "public") == "private":
                         raise ParseError(f"Cannot override private method '{method.name}'", getattr(method, "_pos", 0))
@@ -3558,6 +3880,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
             st._effective_methods = {**parent_methods, **own_methods}
             st._effective_method_owners = {**parent_owners, **{name: qname for name in own_methods}}
         else:
+            _prepare_constructor_chains(st, qname, None, normalize_super_args)
             st._class_ancestors = []
             st._field_owners = [qname] * len(st.fields)
             st._effective_methods = {method.name: method for method in st.methods}
@@ -3596,10 +3919,10 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
             return prefix + "." + node.name if prefix is not None else None
         return None
 
-    def resolve_class_type(raw: Optional[str], current: str) -> Optional[str]:
+    def resolve_class_type(raw: Optional[str], current: str, filename=None) -> Optional[str]:
         if not raw:
             return None
-        raw = _language_resolve_alias(raw, import_aliases, getattr(declarations.get(current), "_filename", None))
+        raw = _language_resolve_alias(raw, import_aliases, filename or getattr(declarations.get(current), "_filename", None))
         prefix = current.rsplit(".", 1)[0] + "." if "." in current else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations and declarations[candidate].is_class:
@@ -3630,11 +3953,12 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
         return None
 
     def receiver_types(method: FunctionDef, current: str) -> dict[str, str]:
-        known: dict[str, str] = {"this": current}
+        known: dict[str, str] = {"this": current} if current in declarations else {}
         writes: dict[str, List[Expr]] = {}
         write_types: dict[str, Optional[str]] = {}
+        filename = getattr(method, "_filename", None)
         for param, declared in zip(method.params, method.param_types):
-            resolved = resolve_class_type(declared, current)
+            resolved = resolve_class_type(declared, current, filename)
             if resolved is not None:
                 known[param] = resolved
 
@@ -3664,11 +3988,11 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                 if name in known or len(values) != 1:
                     continue
                 value = values[0]
-                inferred = resolve_class_type(write_types.get(name), current)
+                inferred = resolve_class_type(write_types.get(name), current, filename)
                 if inferred is None and isinstance(value, Var):
                     inferred = known.get(value.name)
                 if inferred is None and isinstance(value, Call):
-                    inferred = resolve_class_type(member_qname(value.callee), current)
+                    inferred = resolve_class_type(member_qname(value.callee), current, filename)
                 if inferred is not None:
                     known[name] = inferred
                     changed = True
@@ -3678,7 +4002,24 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                        known: dict[str, str]) -> Any:
         if isinstance(node, Call) and getattr(node, "_is_super", False):
             node.callee.name = method_map.get(node.callee.target.name + "." + node.callee.name, node.callee.name)
-        if isinstance(node, (Member, SafeMember)):
+        if isinstance(node, Call) and isinstance(node.callee, Member) and isinstance(node.callee.target, Var):
+            receiver = known.get(node.callee.target.name)
+            if receiver is not None:
+                target = declarations[receiver]
+                prefix = f"__ml_overload${node.callee.name}$"
+                alias = prefix + str(len(node.args))
+                method = target._effective_methods.get(alias)
+                if method is not None and not method.is_static:
+                    value = node.callee.target
+                    owner = target._effective_method_owners[alias]
+                    node.callee = Member(Var(owner), alias)
+                    node.args.insert(0, value)
+                    if node.arg_names:
+                        node.arg_names.insert(0, None)
+                elif any(name.startswith(prefix) and not candidate.is_static
+                         for name, candidate in target._effective_methods.items()):
+                    raise ParseError(f"No matching method overload for {node.callee.name}", getattr(node, "_pos", 0))
+        if class_name in declarations and isinstance(node, (Member, SafeMember)):
             receiver = known.get(node.target.name) if isinstance(node.target, Var) else None
             if receiver is not None:
                 node.name = physical_member(receiver, node.name, class_name, getattr(node, "_pos", 0)) or node.name
@@ -3688,7 +4029,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                     method = getattr(declarations[static_target], "_effective_methods", {}).get(node.name)
                     if method is not None and method.is_static:
                         node.name = physical_member(static_target, node.name, class_name, getattr(node, "_pos", 0)) or node.name
-        if isinstance(node, SetMember) and isinstance(node.obj, Var):
+        if class_name in declarations and isinstance(node, SetMember) and isinstance(node.obj, Var):
             receiver = known.get(node.obj.name)
             if receiver is not None:
                 node.field = physical_member(receiver, node.field, class_name, getattr(node, "_pos", 0)) or node.field
@@ -3716,6 +4057,19 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                      for raw, vis, owner in zip(st.fields, st.field_visibility, st._field_owners)]
         for method in st.methods:
             method.name = getattr(method, "_hidden_name", method.name)
+
+    def rewrite_functions(statements, prefix=""):
+        for stmt in statements:
+            if isinstance(stmt, NamespaceDef):
+                rewrite_functions(stmt.body, prefix + stmt.name + ".")
+            elif isinstance(stmt, FunctionDef):
+                current = prefix + stmt.name
+                known = receiver_types(stmt, current)
+                if known:
+                    stmt.body = rewrite_access(stmt.body, super_names, current, known)
+
+    if any(method.name.startswith("__ml_overload$") for st in declarations.values() for method in st.methods):
+        rewrite_functions(program)
 
 
 def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
@@ -3810,10 +4164,113 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict] = N
             for requirement in interfaces[iface_name].methods:
                 actual = methods.get(requirement.name)
                 if actual is None:
+                    overload_prefix = f"__ml_method${requirement.name}$"
+                    overloads = [method for name, method in methods.items() if name.startswith(overload_prefix)]
+                    actual = next((method for method in overloads if signature_matches(requirement, method)),
+                                  overloads[0] if overloads else None)
+                if actual is None:
                     raise ParseError(f"Struct {struct_qname} does not implement {raw_name}.{requirement.name}", getattr(struct, "_pos", 0))
                 if not signature_matches(requirement, actual):
-                    raise ParseError(f"Method {struct_qname}.{actual.name} has an incompatible interface signature", getattr(actual, "_pos", 0))
+                    raise ParseError(f"Method {struct_qname}.{requirement.name} has an incompatible interface signature", getattr(actual, "_pos", 0))
         struct.interfaces = list(dict.fromkeys(resolved_interfaces))
+
+
+def _ctor_default(ty, optional):
+    if not ty or optional:
+        return VoidLit()
+    ty = _binding_type_key(ty)
+    if ty in ("int", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
+        return Num(0)
+    if ty in ("float", "f32", "f64"):
+        return Num(0.0)
+    if ty == "bool":
+        return Bool(False)
+    if ty == "string":
+        return Str("")
+    return None
+
+
+def _ctor_error(message):
+    return Return(Call(Var("error"), [Num(1308), Str(message)]))
+
+
+def _ctor_dispatch(qname, methods, arity, access):
+    """Class values and dynamic calls evaluate arguments once before type selection."""
+    prefix = f"__ml_ctor${qname}$"
+    # Retain shared parameter names so the direct-call normalizer can also
+    # reorder named arguments before dynamic dispatch.
+    eligible = [m for m in methods if _ctor_access(m) <= access and len(m.params) >= arity
+                and all(d is not None for d in m.param_defaults[arity:])]
+    params = [eligible[0].params[i] if eligible and all(m.params[i] == eligible[0].params[i] for m in eligible)
+              else f"__ml_arg${i}" for i in range(arity)]
+    args = [Var(p) for p in params]
+    body = [Assign("__ml_choice", Num(-1)), Assign("__ml_score", Num(-65536))]
+    cases = []
+    for i, method in enumerate(eligible):
+        cond = Bool(True)
+        for j, arg in enumerate(args):
+            ty = _binding_type_key(method.param_types[j] or "")
+            if not ty:
+                continue
+            if ty in ("int", "float", "string", "bool", "array", "bytes", "function",
+                      "struct", "enum", "error", "thread", "void", "unknown"):
+                test = Bin(Call(Var("typeof"), [arg]), "==", Str(ty))
+            else:
+                test = IsType(arg, ty)
+            if method.param_optional[j]:
+                test = Bin(test, "or", Bin(arg, "==", VoidLit()))
+            cond = Bin(cond, "and", test)
+        score = Num(_ctor_rank(method, range(arity)))
+        better = If(Bin(score, ">", Var("__ml_score")),
+                    [Assign("__ml_score", score), Assign("__ml_choice", Num(i))],
+                    [(Bin(score, "==", Var("__ml_score")), [Assign("__ml_choice", Num(-2))])], [])
+        body.append(If(cond, [better], [], []))
+        values = args + copy.deepcopy(method.param_defaults[arity:])
+        invoke = Return(Call(Var(prefix + method.name), values))
+        cases.append(If(Bin(Var("__ml_choice"), "==", Num(i)), [invoke], [], []))
+    body.extend(cases)
+    body.append(If(Bin(Var("__ml_choice"), "==", Num(-2)),
+                   [_ctor_error("Ambiguous constructor for " + qname)], [], []))
+    body.append(_ctor_error("No accessible matching constructor for " + qname))
+    name = prefix + (f"access{access}$" if access else "") + str(arity)
+    return FunctionDef(name, params, body, param_types=[None] * arity, param_optional=[False] * arity)
+
+
+def _named_factories(qname, st, methods):
+    generated = []
+    maximum = max(len(m.params) for m in methods)
+    public = [m for m in methods if _ctor_access(m) == 0]
+    if not public:
+        maximum = max(1, maximum)
+    minimum = min((sum(d is None for d in m.param_defaults) for m in public), default=maximum)
+    st._constructor_min, st._constructor_max = minimum, maximum
+    for method in methods:
+        fields, checks = [], []
+        instance = Var("__ml_instance$")
+        for i, field_name in enumerate(st.fields):
+            default = st.field_defaults[i]
+            if default is None:
+                default = _ctor_default(st.field_types[i], st.field_optional[i])
+            if default is None:
+                # A nonnullable reference may be assigned by the constructor.
+                # Only this internal placeholder bypasses the initial field guard.
+                default = TypeGuard(VoidLit(), "void", False, 4)
+                missing = Bin(Member(instance, field_name), "==", VoidLit())
+                checks.append(If(missing, [_ctor_error("Uninitialized field " + field_name)], [], []))
+            fields.append(copy.deepcopy(default))
+        raw = Call(Var(qname), fields, ["__ml_raw_ctor$"])
+        invoke = Call(Member(Var(qname), method.name), [instance] + [Var(p) for p in method.params])
+        body = [Assign(instance.name, raw), ExprStmt(invoke)] + checks + [Return(instance)]
+        fn = FunctionDef(f"__ml_ctor${qname}${method.name}", method.params, body,
+                         param_types=method.param_types, param_optional=method.param_optional,
+                         param_defaults=method.param_defaults)
+        generated.append(_copy_source_pos(fn, method))
+    for access in range(3):
+        if access and not any(_ctor_access(m) == access for m in methods):
+            continue
+        for arity in range(0 if access else minimum, maximum + 1):
+            generated.append(_copy_source_pos(_ctor_dispatch(qname, methods, arity, access), st))
+    return generated
 
 
 def _make_class_factories(program: List[Stmt]) -> None:
@@ -3823,6 +4280,10 @@ def _make_class_factories(program: List[Stmt]) -> None:
     generated: List[Stmt] = []
     for qname, st in classes:
         if st.is_abstract:
+            continue
+        methods = named_constructors(st)
+        if methods:
+            generated.extend(_named_factories(qname, st, methods))
             continue
         initializer = getattr(st, "_effective_methods", {}).get("init")
         if initializer is not None:
@@ -3853,12 +4314,14 @@ def _make_class_factories(program: List[Stmt]) -> None:
                 field_values.append(Var(field_name))
             else:
                 default = st.field_defaults[i] if i < len(st.field_defaults) else None
+                if default is None and initializer is not None:
+                    default = _ctor_default(st.field_types[i], st.field_optional[i])
                 if default is None:
                     raise ParseError(f"Field '{field_name}' needs a default for class construction", getattr(st, "_pos", 0))
                 field_values.append(copy.deepcopy(default))
 
         full_name = f"__ml_ctor${qname}${maximum}"
-        raw_call = Call(Var(qname), field_values, ["__ml_raw_ctor"])
+        raw_call = Call(Var(qname), field_values, ["__ml_raw_ctor$"])
         full_body: List[Stmt] = [Assign("__ml_instance", raw_call)]
         if initializer is not None:
             owner = getattr(st, "_effective_method_owners", {}).get("init", qname)
@@ -3936,7 +4399,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.39",
+    "MINILANG_VERSION": "1.3.49",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

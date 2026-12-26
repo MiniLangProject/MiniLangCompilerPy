@@ -48,13 +48,90 @@ methods without bodies. A concrete descendant must implement every inherited
 abstract method. `final class` cannot be extended. Class inheritance is single:
 one class may name at most one base class.
 
-## Constructors and initializers
+## Class-named constructors
+
+Declare a constructor with the class name and no return type. Classic uses
+`function` and `end function`. Modern omits both. The following two classes
+have the same behavior.
+
+```ml
+class Person
+  private name as string
+  age as int
+
+  public function Person()
+    this("unknown")
+  end function
+
+  public function Person(name as string)
+    this.name = name
+  end function
+
+  public function Person(age as int)
+    this.age = age
+  end function
+end class
+
+ada = Person("Ada")
+other = Person(28)
+```
+
+```csharp
+class Person {
+    private string name;
+    int age;
+
+    public Person() : this("unknown") {}
+    public Person(string name) { this.name = name; }
+    public Person(int age) { this.age = age; }
+}
+
+dynamic ada = new Person("Ada");
+dynamic other = new Person(28);
+```
+
+A class can declare multiple constructors with different parameter counts
+or types. Parameter names and defaults do not distinguish duplicate signatures.
+Declaring a constructor replaces the automatic field constructor. A zero-argument
+call then needs an accessible overload accepting zero arguments. Constructors
+can be public (the default), protected or private. They are never overridden.
+A class value used as a factory exposes only public overloads.
+
+Field initializers run once per object before the constructor body. In classes
+with class-named constructors, a field without an explicit initializer starts
+at `0` for integers, `0.0` for floats, `false` for booleans and `""` for strings.
+Untyped and optional fields start at `void` (`null` in Modern). A non-optional
+object reference needs an initializer or an assignment during construction.
+Returning an object with such a field still unset raises error 1308.
+
+Use `this(...)` to delegate to another constructor and `super(...)` for the
+base class. In Classic, put the call first in the body. Modern also accepts
+`: this(...)` or `: super(...)` between the parameter list and the body.
+All constructors in a chain work on the same instance. Delegation cycles
+are rejected. A derived constructor without explicit delegation calls the
+accessible zero-argument base constructor. A subclass of a class with named
+constructors gets its own implicit zero-argument constructor if it declares
+none.
+
+Direct calls support named arguments and trailing parameter defaults. For
+positional calls with dynamic arguments, the constructor is selected at
+runtime using the argument types. Typed parameters take precedence over
+untyped ones. Equally specific matches prefer fewer omitted defaults.
+An ambiguous or missing match is a compile error when known statically
+and raises error 1308 during dynamic dispatch.
+
+## Existing initializers and field constructors
+
+Existing classes can keep using `init`. Declaring both `init` and class-named
+constructors in one class is an error.
 
 An optional `init(...)` method defines the class constructor's parameter list.
 The constructor creates the object with its field defaults, then calls the
-most-derived initializer. Every field must have a default when `init` exists.
+most-derived initializer. Primitive, untyped and optional fields receive the
+same automatic defaults as in class-named constructors. With `init`, a
+non-optional object reference still needs a field initializer.
 An inherited `init` is used unless it is overridden. An overriding initializer
-can call `super.init(...)`; that call is explicit.
+can call `super.init(...)` explicitly.
 
 ```ml
 class Person
@@ -74,7 +151,7 @@ third = factory("Cal")
 ```
 
 `init` must be public, nonvariadic, nonabstract, and return `void`. Without
-`init`, the constructor accepts only public fields, with inherited fields
+either kind of constructor, the automatic constructor accepts only public fields, with inherited fields
 first. Nonpublic fields need defaults and cannot be supplied by callers.
 Direct calls accept named arguments and field or parameter defaults. Calls
 through a class value accept positional arguments within the supported arity
@@ -157,6 +234,49 @@ covariant returns, and static methods do not participate in virtual dispatch.
 The compiler currently infers nonpublic access through stable aliases and
 declared parameter types; a value whose class is only known at runtime cannot
 receive compile-time member-access validation.
+
+## Method overloads
+
+Public class methods with fixed parameters can share a name when their
+parameter signatures differ. Parameter names, default values, and return
+types alone cannot distinguish overloads. A family consists of either
+instance methods or static methods.
+
+Classic:
+
+```ml
+class Formatter
+  function show(value as int) returns string
+    return "number: " + value
+  end function
+  function show(value as string) returns string
+    return "text: " + value
+  end function
+end class
+```
+
+Modern:
+
+```ml
+class Formatter {
+  string show(int value) { return "number: " + value; }
+  string show(string value) { return "text: " + value; }
+}
+```
+
+MiniLang matches the argument count and runtime types using the same
+ranking as constructor overloads. Typed parameters take precedence over
+dynamic parameters, and a matching overload that uses fewer defaults
+takes precedence when the type ranks are equal. A call with no matching
+overload or an unresolved tie produces a method error. When the method
+receiver is known to the compiler, named arguments can use parameter names
+shared by the overloads for the supplied arity.
+
+A derived class can add a signature or use `override` to replace an
+inherited instance signature. An instance receiver with a known base type
+selects from the base class's overloads, and the selected signature
+dispatches virtually. `super.show(...)` selects from the base class's
+overloads and calls the inherited implementation directly.
 
 ## Method dispatch and generated code
 

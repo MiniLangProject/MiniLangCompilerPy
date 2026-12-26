@@ -12,7 +12,7 @@ struct CaptureResult
 Result of a spawned shell command with captured output.
 
 
-Source: `std/process.ml:190`
+Source: `std/process.ml:213`
 
 ## Members
 
@@ -26,7 +26,7 @@ exitCode as int
 Exit code reported by the child process.
 
 
-Source: `std/process.ml:192`
+Source: `std/process.ml:215`
 
 <a id="field-field-std-process-captureresult-output-output-as-string-std-process-ml-977684735"></a>
 ### output
@@ -38,4 +38,4 @@ output as string
 Captured output of the child process.
 
 
-Source: `std/process.ml:194`
+Source: `std/process.ml:217`

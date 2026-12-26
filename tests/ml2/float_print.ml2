@@ -1,0 +1,13 @@
+dynamic quotient(dynamic numerator, dynamic denominator) {
+    return numerator / denominator;
+}
+
+dynamic main(dynamic args) {
+    print(1.25);
+    print(-1.25);
+    print(str(1.25));
+    dynamic folded = 3.0 / 7.0;
+    print(folded);
+    print(quotient(3.0, 7.0));
+    return 0;
+}

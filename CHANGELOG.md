@@ -4,6 +4,70 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.49 - 2026-12-26
+
+- Reserve the Windows executable callback TLS slot in the same code-generation
+  phase in both compilers. This aligns its placement relative to module
+  initialization guards and restores byte parity for the language-extensions
+  regression.
+
+## 1.3.48 - 2026-12-26
+
+- Add portable directory creation, file metadata, temporary files, and
+  buffered sequential readers.
+- Add direct child processes with separate output streams, timed TCP
+  connections, URL helpers, and an HTTP/HTTPS client.
+- Add UTF-8 scalar operations, DEFLATE, zlib, gzip, and ZIP reading.
+- Add CLI option parsing, CSV, TOML, RFC 3339 timestamps, and logging.
+
+## 1.3.47 - 2026-12-26
+
+- Support public method overloads in Classic and Modern syntax, including
+  inheritance, `override`, `super`, and native library calls.
+
+## 1.3.46 - 2026-12-25
+
+- Restore the executable runtime context for Windows callbacks from DLLs.
+  Allocations and thread registration stay in the owning managed heap.
+
+
+## 1.3.45 - 2026-12-24
+
+- Keep Windows FFI UTF-16 argument buffers private to each call.
+- Fix ASCII digit, letter and alphanumeric checks in `std.string`.
+
+
+## 1.3.44 - 2026-12-24
+
+- Fix direct floating-point output from `print` on Windows and Linux.
+  Immediate and boxed floats use the same formatting as `str()`.
+
+## 1.3.43 - 2026-12-24
+
+- Preserve large floating-point results in constant folding and at runtime.
+- Encode IEEE-754 constants directly, including subnormal values.
+- Accept decimal exponents in Classic and Modern source.
+
+## 1.3.42 - 2026-12-24
+
+- Add typed calls through native function addresses and typed callbacks for
+  Windows and Linux x64 in Classic and Modern.
+
+## 1.3.41 - 2026-12-24
+
+- Add overloaded class-named constructors in Classic and Modern, including
+  access modifiers, delegation, named arguments and dynamic dispatch.
+- Supply automatic defaults for primitive, optional and untyped fields in
+  class-named constructors and existing `init` methods.
+- Preserve constructor execution and access checks when optimizing field reads.
+
+## 1.3.40 - 2026-12-22
+
+- Resolve executable byte differences caused by inconsistent source locations
+  in generated iterator code, explicit `super` calls, and safe member access
+  and calls.
+- Preserve source locations in type diagnostics for lazy `yield` expressions.
+
 ## 1.3.39 - 2026-12-20
 
 - Correct packed-array method dispatch in namespace-only files.

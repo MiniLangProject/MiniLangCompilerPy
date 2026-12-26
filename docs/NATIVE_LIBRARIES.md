@@ -176,6 +176,69 @@ error. Native libraries created by another language still use explicit
 their per-library handles remain available; a C handle is not an ordinary
 MiniLang import value and must not be passed as one.
 
+## Typed native calls and callbacks
+
+On Windows x64 and Linux x64, `nativeCall` calls a C function through an
+address obtained at runtime. Its second argument is a string literal with the
+return type and the comma-separated ABI parameter types. Pass one MiniLang
+argument per native parameter. This covers COM and other function tables,
+where the receiver pointer is an explicit argument.
+
+```ml
+import std.reflect._native_image as native
+
+function processId(address, processHandle)
+  return nativeCall(address, "u32(ptr)", processHandle)
+end function
+
+// kernelPath is the absolute DLL path and processHandle is a Win32 HANDLE.
+function query(kernelPath, processHandle)
+  image = native.NativeImage(kernelPath)
+  defer image.close()
+  return image.withSymbol("GetProcessId", function(address) => processId(address, processHandle))
+end function
+```
+
+Signatures support `ptr`, `i32`, `u32`, `i64`, `u64`, and `size_t`.
+Calls also accept `bytes` for a writable buffer and `cstr` for a UTF-8 string.
+Use `void` as the return type for a native procedure. Calls support up to
+32 parameters. Use fixed signatures with integer and pointer arguments.
+
+A `ptr` argument is an integer address or `void` for NULL. For wide strings,
+pass a pointer to a NUL-terminated UTF-16 buffer on Windows. The direct
+`bytes` and `cstr` conversions keep their MiniLang owners reachable for the
+duration of the call. When passing an address extracted from a buffer, pass
+the buffer itself as `bytes` where possible or keep its owner live on the
+managed side. Native code that retains a pointer beyond the call requires
+a separate lifetime arrangement.
+
+`nativeCall` returns a catchable extern-conversion error for NULL function
+addresses, invalid argument values and results outside MiniLang's integer
+range. The caller supplies a trusted, mapped address with the declared
+signature. `NativeImage.withSymbol` pins the library while its handler runs.
+Keep the same image pinned when reading and calling a function from one of
+its tables. Unregister callbacks before closing the module containing them.
+
+```csharp
+int onDraw(int widget, int context, int data) {
+    return 0;
+}
+
+dynamic drawCallback() {
+    return nativeCallback(onDraw, "i32(ptr,ptr,ptr)");
+}
+```
+
+Use the address with the system registration function, along with any user
+data the native API accepts. Typed callbacks accept up to six integer or
+pointer parameters. MiniLang receives those values as integers and converts
+the result according to the signature. A `void` callback discards the result.
+An error result or unrepresentable value returns zero across the native
+boundary. Use top-level functions of the matching fixed arity. Callbacks
+are intended for synchronous use on the owning managed thread or the
+module's GUI thread. The existing `nativeCallback(fn, "wndproc")` spelling
+continues to work.
+
 ## Compile a library
 
 Save `sample.ml2`:

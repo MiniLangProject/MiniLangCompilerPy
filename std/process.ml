@@ -10,6 +10,29 @@ you may not use this file except in compliance with the License.
 //! Provides the std process package.
 
 package std.process
+import std.process._child as child
+
+/// Start an executable directly with separately captured stdout and stderr.
+/// The child inherits the environment and receives EOF on stdin.
+/// @param executable Program path or executable name.
+/// @param args String arguments excluding argv[0].
+/// @param workingDirectory Directory to start in, or void for the current directory.
+function spawn(executable, args, workingDirectory = void)
+  nul = decode(bytes([0]))
+  if typeof(executable) != "string" or executable == "" or stringIndexOf(executable, nul, 0) >= 0 then
+    return error(child.CHILD_ERR, "invalid executable")
+  end if
+  if typeof(args) != "array" then return error(child.CHILD_ERR, "expected an argument array") end if
+  for each argument in args
+    if typeof(argument) != "string" or stringIndexOf(argument, nul, 0) >= 0 then return error(child.CHILD_ERR, "invalid process argument") end if
+  end for
+  if typeof(workingDirectory) != "void" then
+    if typeof(workingDirectory) != "string" or workingDirectory == "" or stringIndexOf(workingDirectory, nul, 0) >= 0 then
+      return error(child.CHILD_ERR, "invalid process working directory")
+    end if
+  end if
+  return child.start(executable, args, workingDirectory)
+end function
 
 /// Track the process err value used by this standard-library module.
 const PROCESS_ERR = 261

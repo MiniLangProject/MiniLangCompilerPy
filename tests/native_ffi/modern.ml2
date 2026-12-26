@@ -1,0 +1,12 @@
+int sum(int a, int b, int c, int d) { return a + b + c + d; }
+
+dynamic main(dynamic args) {
+    dynamic address = nativeCallback(sum, "i32(i32,i32,i32,i32)");
+    if (nativeCall(address, "i32(i32,i32,i32,i32)", -4, 2, 8, 10) != 16) { return 1; }
+#if TARGET_OS == "windows"
+    dynamic legacy = nativeCallback(sum, "wndproc");
+    if (nativeCall(legacy, "i64(ptr,u32,ptr,ptr)", 2, 4, 8, 16) != 30) { return 2; }
+#endif
+    print("[OK] Modern native syntax");
+    return 0;
+}

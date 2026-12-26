@@ -18,7 +18,7 @@ from ..constants import (TAG_PTR, TAG_INT, TAG_VOID, TAG_ENUM, TAG_FLOAT, OBJ_ST
                           ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE,
                           ERR_PRINT_UNSUPPORTED, ERR_METHOD_NOT_FOUND, ERR_TYPE_GUARD, )
 from ..context import BreakableCtx
-from ..tools import align_up, enc_int, enc_bool, enc_void, align_to_mod, try_enc_float_immediate, wrap_i61
+from ..tools import align_up, enc_int, enc_bool, enc_void, align_to_mod, normalize_numeric_constant, try_enc_float_immediate, wrap_i61
 
 # ============================================================
 # Constexpr / consteval helpers (Step 3)
@@ -184,39 +184,26 @@ def _eval_constexpr(ml: Any, expr: Any, env: Dict[str, Any]) -> Any:
             if op == '+':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a + b
-                    # normalize exact integral float to int (matches runtime normalize)
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a + b)
                 if isinstance(a, str) and isinstance(b, str):
                     return a + b
                 raise _ConstEvalError('+ expects both numbers or both strings')
             if op == '-':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a - b
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a - b)
                 raise _ConstEvalError('- expects numbers')
             if op == '*':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
-                    r = a * b
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(a * b)
                 raise _ConstEvalError('* expects numbers')
             if op == '/':
                 if (isinstance(a, (int, float)) and not isinstance(a, bool)
                         and isinstance(b, (int, float)) and not isinstance(b, bool)):
                     if b == 0:
                         raise _ConstEvalError('division by zero')
-                    r = float(a) / float(b)
-                    if r.is_integer():
-                        return wrap_i61(int(r))
-                    return r
+                    return normalize_numeric_constant(float(a) / float(b))
                 raise _ConstEvalError('/ expects numbers')
             if op == '%':
                 if isinstance(a, int) and not isinstance(a, bool) and isinstance(b, int) and not isinstance(b, bool):
@@ -462,6 +449,10 @@ class CodegenStmt:
                         maximum = max(maximum, len(signature.get('params', []) or []))
                     ctor = (getattr(self, 'class_constructor_arities', {}) or {}).get(name)
                     if ctor is not None:
+                        for method in ctor[2]:
+                            factory = functions.get(f'__ml_ctor${name}${method.name}')
+                            if factory is not None:
+                                declarations[id(factory)] = factory
                         declaration = functions.get(f'__ml_ctor${name}${ctor[1]}')
                         if declaration is not None:
                             declarations[id(declaration)] = declaration
@@ -2006,12 +1997,7 @@ class CodegenStmt:
 
         for canonical, resume in integer_rejoins:
             a.mark(canonical)
-            # RAX still holds CVTTSD2SI's result. Reproduce ordinary tagged-int
-            # signed61 wrapping, including its unordered/equal NaN branch, then
-            # supply the immediate double consumer. No raw state is committed.
-            a.shl_rax_imm8(3)
-            a.or_rax_imm8(TAG_INT)
-            a.sar_rax_imm8(3)
+            # RAX holds a representable exact integer from the range guard.
             a.cvtsi2sd_xmm_r64('xmm0', 'rax')
             a.jmp(resume)
 
@@ -3801,7 +3787,7 @@ class CodegenStmt:
                 self.emit_writefile(lbl, ln)
                 return
 
-            # Otherwise evaluate expression into RAX and print int/bool
+            # Otherwise evaluate the expression into RAX and dispatch by tag.
             self.emit_expr(s.expr)
 
             # Determine tag: r10 = rax & 7
@@ -3810,9 +3796,8 @@ class CodegenStmt:
 
             lbl_int = f"print_int_{a.pos}"
             lbl_bool = f"print_bool_{a.pos}"
-            lbl_enum = f"print_enum_{a.pos}"
+            lbl_convert = f"print_convert_{a.pos}"
             lbl_ptr = f"print_ptr_{a.pos}"
-            lbl_float = f"print_float_{a.pos}"
             lbl_void = f"print_void_{a.pos}"
             lbl_uns = f"print_uns_{a.pos}"
             lbl_end = f"print_end_{a.pos}"
@@ -3829,10 +3814,10 @@ class CodegenStmt:
             a.jcc('e', lbl_bool)
             # tag == ENUM?
             a.cmp_r64_imm("r10", TAG_ENUM)
-            a.jcc('e', lbl_enum)
+            a.jcc('e', lbl_convert)
             # tag == FLOAT?
             a.cmp_r64_imm("r10", TAG_FLOAT)
-            a.jcc('e', lbl_float)
+            a.jcc('e', lbl_convert)
             # tag == PTR?
             a.cmp_r64_imm("r10", 0)
             a.jcc('e', lbl_ptr)
@@ -3850,27 +3835,12 @@ class CodegenStmt:
             self._emit_auto_errprop()
             a.jmp(lbl_end)
 
-            # ---- enum print (convert to string) ----
-            a.mark(lbl_enum)
-            # rcx = enum value; call fn_value_to_string -> rax=OBJ_STRING*
-            a.mov_r64_r64("rcx", "rax")
-            a.call('fn_value_to_string')
-            # print as string (no need to check type)
-            # r8d = [rax+4] (len)
-            a.mov_r32_membase_disp("r8d", "rax", 4)
-            # rdx = rax+8 (ptr to bytes)
-            a.lea_r64_membase_disp("rdx", "rax", 8)
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
             # ---- ptr print (boxed string / array) ----
             a.mark(lbl_ptr)
             # edx = [rax] (obj type)
             a.movzx_r32_membase_disp("edx", "rax", 0)
             lbl_ptr_str = f"print_ptr_str_{a.pos}"
             lbl_ptr_arr = f"print_ptr_arr_{a.pos}"
-            lbl_ptr_flt = f"print_ptr_flt_{a.pos}"
             lbl_ptr_bytes = f"print_ptr_bytes_{a.pos}"
             lbl_ptr_stt = f"print_ptr_stt_{a.pos}"
 
@@ -3886,7 +3856,7 @@ class CodegenStmt:
 
             # if type == OBJ_FLOAT
             a.cmp_r32_imm("edx", OBJ_FLOAT)
-            a.jcc('e', lbl_ptr_flt)
+            a.jcc('e', lbl_convert)
 
             # if type == OBJ_BYTES -> print "<bytes>"
             a.cmp_r32_imm("edx", OBJ_BYTES)
@@ -3904,54 +3874,17 @@ class CodegenStmt:
             a.lea_rax_rip('obj_type_struct')
             a.jmp(lbl_ptr_str)
 
+            # Enums and floats use the same conversion as str().
+            a.mark(lbl_convert)
+            a.mov_r64_r64("rcx", "rax")
+            a.call('fn_value_to_string')
+
             # ---- ptr string print ----
             a.mark(lbl_ptr_str)
             # r8d = [rax+4] (len)
             a.mov_r32_membase_disp("r8d", "rax", 4)
             # rdx = rax+8 (ptr to bytes)
             a.lea_r64_membase_disp("rdx", "rax", 8)
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
-            # ---- ptr float print ----
-            a.mark(lbl_ptr_flt)
-            self.emit_to_double_xmm(0, lbl_uns)
-            # edx = digits
-            a.mov_r32_imm32("edx", 15)  # mov edx,15
-            # r8 = &floatbuf
-            a.lea_rax_rip('floatbuf')
-            a.mov_r64_r64("r8", "rax")  # mov r8,rax
-            # call _gcvt(double, digits, buf)
-            a.mov_rax_rip_qword('iat__gcvt')
-            a.call_rax()
-            # rax = c-string pointer
-            a.mov_r11_rax()
-            a.mov_r64_r64("rcx", "rax")  # mov rcx,rax
-            a.call('fn_strlen')  # edx=len
-            a.mov_r8d_edx()
-            a.mov_r64_r64("rdx", "r11")  # mov rdx,r11
-            self.emit_writefile_ptr_len()
-            self.emit_writefile('nl', 1)
-            a.jmp(lbl_end)
-
-            # ---- immediate float print ----
-            a.mark(lbl_float)
-            self.emit_to_double_xmm(0, lbl_uns)
-            # edx = digits
-            a.mov_r32_imm32("edx", 15)  # mov edx,15
-            # r8 = &floatbuf
-            a.lea_rax_rip('floatbuf')
-            a.mov_r64_r64("r8", "rax")  # mov r8,rax
-            # call _gcvt(double, digits, buf)
-            a.mov_rax_rip_qword('iat__gcvt')
-            a.call_rax()
-            # rax = c-string pointer
-            a.mov_r11_rax()
-            a.mov_r64_r64("rcx", "rax")  # mov rcx,rax
-            a.call('fn_strlen')  # edx=len
-            a.mov_r8d_edx()
-            a.mov_r64_r64("rdx", "r11")  # mov rdx,r11
             self.emit_writefile_ptr_len()
             self.emit_writefile('nl', 1)
             a.jmp(lbl_end)
@@ -5761,6 +5694,10 @@ class CodegenStmt:
                                         self._program_uses_native_threads(program) or
                                         bool(self.heap_config.get('gc_concurrent')) or
                                         self.heap_config['darwin_callbacks'])
+        # Reserve the Windows callback slot during planning, before module guards.
+        if self._uses_win_host_tls():
+            self.data.pad_align(8)
+            self.data.add_u64('host_callback_tls_index', 0xFFFFFFFF)
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')
@@ -5939,6 +5876,7 @@ class CodegenStmt:
                             self.class_constructor_arities[qname] = (
                                 int(getattr(st, "_constructor_min", 0)),
                                 int(getattr(st, "_constructor_max", 0)),
+                                self.ml.named_constructors(st),
                             )
                         self.class_ancestors[qname] = list(getattr(st, "_class_ancestors", []) or [])
                     for iface in list(getattr(st, "interfaces", []) or []):
@@ -6151,7 +6089,9 @@ class CodegenStmt:
             for method_name, function_name in methods.items():
                 function = self.user_functions.get(function_name)
                 if function is not None:
-                    key = (method_name, len(function.params))
+                    source_name = (method_name.split("$")[1]
+                                   if method_name.startswith("__ml_overload$") else method_name)
+                    key = (source_name, len(function.params))
                     self.method_candidates.setdefault(key, []).append((int(sid), function_name))
         for candidates in self.method_candidates.values():
             candidates.sort(key=lambda candidate: candidate[0])
@@ -6499,7 +6439,7 @@ class CodegenStmt:
             flags = (1 if nm in self.abstract_classes else 0) | (2 if init_method else 0) | (4 if ctor_arity is not None else 0)
             ctor_bytes = b""
             if ctor_arity is not None:
-                minimum, maximum = ctor_arity
+                minimum, maximum = ctor_arity[:2]
                 ctor_bytes = (b"\x00" * 8 + minimum.to_bytes(4, "little") + maximum.to_bytes(4, "little")
                               + b"\x00" * (8 * (maximum + 1)))
             self.rdata.pad_align(8)
@@ -6514,7 +6454,7 @@ class CodegenStmt:
             if init_method:
                 self.rdata.add_abs64_patch(self.rdata.labels[obj_lbl][0] + 16, f"fn_user_{init_method}")
             if ctor_arity is not None:
-                minimum, maximum = ctor_arity
+                minimum, maximum = ctor_arity[:2]
                 for arity in range(minimum, maximum + 1):
                     self.rdata.add_abs64_patch(self.rdata.labels[obj_lbl][0] + 32 + arity * 8,
                                                f"fn_user___ml_ctor${nm}${arity}")

@@ -1,0 +1,719 @@
+{
+  "release": "1.3.49",
+  "standardLibrarySourceFiles": 100,
+  "referenceVersion": "MiniLang Compiler 1.3.49",
+  "hosts": [
+    "Python on Windows",
+    "MiniLang on Windows",
+    "MiniLang on Linux (WSL Ubuntu)"
+  ],
+  "parity": {
+    "fixtureTargetConfigurations": 12,
+    "identicalWithinEveryConfiguration": true,
+    "executedReferenceImages": 12,
+    "images": [
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d",
+        "bytes": 607744
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "904e0fcc0a31a3024629da656bb3b0053af4b571943eeb0199ec3e8acbbf862f",
+        "bytes": 101376
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c32a1af0b38bdc47bbd20e1bad62d9e05ddd429086d6b68846e7d30b851d61b",
+        "bytes": 110592
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "ef53de32e7cd3ff4df1b026934eaee08088e8912f3ae8679dd90ac5c5e892aa3",
+        "bytes": 93184
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "windows-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "e391c4d1419ecf8f1f05d43f0a59d0c2b155ebe1cf4f1d423e54a9653d17e16f",
+        "bytes": 104960
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows"
+        ],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "4bcba3aec84e4cad8e79911efc4204505d7f3eec85906bc28141811c0d537079",
+        "bytes": 83968
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "gui_input.ml",
+        "target": "windows-x64",
+        "flags": [
+          "--subsystem",
+          "windows",
+          "--gc-concurrent"
+        ],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "fb5bd15bf556d5d0d0b381ffa2fd91b0918ae9aa4e49e4c0f1b6339ac83ecc4f",
+        "bytes": 93696
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "language_extensions.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "948717d7ba8a30389cc29f9ddb16fa3c407433b288108228f37fdd8ab17d2a14",
+        "bytes": 1475904
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "method_globals.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "173f20112d9f134b9e6de2681f2a202dd8cf36115f1f27337837da6fd8eea2df",
+        "bytes": 108640
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "for_unroll_budget.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "3c6b6252ba407d5b66a833ec6ef728eac661cad614b93dd335d434f3d31616e3",
+        "bytes": 116768
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_context.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "e84a8c62d2739c3cf7d9289118909c72191e90df939f78a63615a83af6d4d009",
+        "bytes": 100400
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "python",
+        "pipeline": "--object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "windows-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--no-object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      },
+      {
+        "fixture": "type_flow_rebinding.ml",
+        "target": "linux-x64",
+        "flags": [],
+        "host": "linux-ml",
+        "pipeline": "--object-pipeline",
+        "sha256": "db8c39f8bff1f23fb7ebfa816fcce9ef3baa0ecd9891a97c775e7854c81589d9",
+        "bytes": 112752
+      }
+    ]
+  },
+  "windowsLanguageExtensions": {
+    "executed": [
+      "Python",
+      "MiniLang monolithic",
+      "MiniLang object pipeline"
+    ],
+    "expectedStdout": "[OK] language extensions"
+  },
+  "nativeCompilerBuildSmoke": {
+    "windows-x64": "pass",
+    "linux-x64": "pass"
+  }
+}

@@ -16,6 +16,7 @@ from collections import deque
 import math
 import random
 import struct
+import time
 from typing import Callable
 
 
@@ -255,6 +256,7 @@ def run_macho(image: bytes, *, slide: int | None = None,
         "signal", "pthread_self", "pthread_mach_thread_np", "pthread_threadid_np",
         "pthread_key_create", "pthread_key_delete", "pthread_getspecific",
         "pthread_setspecific", "pthread_create", "pthread_join", "clock_gettime",
+        "gmtime_r", "localtime_r",
         "pthread_mutexattr_init", "pthread_mutexattr_destroy", "pthread_mutexattr_settype",
         "pthread_mutex_init", "pthread_mutex_destroy", "pthread_mutex_lock",
         "pthread_mutex_trylock", "pthread_mutex_unlock", "pthread_cond_init",
@@ -262,7 +264,7 @@ def run_macho(image: bytes, *, slide: int | None = None,
         "pthread_cond_timedwait_relative_np", "pthread_condattr_init", "pthread_condattr_destroy",
         "pthread_cond_signal", "pthread_cond_broadcast",
         "nanosleep", "getpagesize", "malloc", "calloc", "realloc", "free",
-        "dlopen", "dlsym", "dlclose", "fmod", "sqrt", "sin", "cos", "tan",
+        "dlopen", "dlsym", "dlclose", "fmod", "fma", "sqrt", "sin", "cos", "tan",
         "asin", "acos", "atan", "atan2", "exp", "log", "log10", "pow",
         "floor", "ceil", "trunc", "fabs", "getpid", "ml_test_call_i32", "snprintf",
     }
@@ -662,6 +664,15 @@ def run_macho(image: bytes, *, slide: int | None = None,
             seconds, nanos = divmod(clock_ticks, 1_000_000_000)
             machine.mem_write(x1, struct.pack("<qq", (1_700_000_000 if x0 == 0 else 1000) + seconds, nanos))
             return 0, floating
+        if name in ("gmtime_r", "localtime_r"):
+            seconds = struct.unpack("<q", machine.mem_read(x0, 8))[0]
+            value = time.gmtime(seconds)
+            machine.mem_write(x1, struct.pack(
+                "<9i", value.tm_sec, value.tm_min, value.tm_hour,
+                value.tm_mday, value.tm_mon - 1, value.tm_year - 1900,
+                (value.tm_wday + 1) % 7, value.tm_yday - 1, value.tm_isdst,
+            ) + bytes(20))
+            return x1, floating
         if name == "nanosleep":
             seconds, nanos = struct.unpack("<qq", machine.mem_read(x0, 16))
             if seconds < 0 or not 0 <= nanos < 1_000_000_000:
@@ -828,11 +839,15 @@ def run_macho(image: bytes, *, slide: int | None = None,
             return 0 if x0 in library_handles else error(22), floating
         if name == "ml_test_call_i32":
             return NativeCallback(x0, (x1 & 0xFFFFFFFF,)), floating
-        if name in {"fmod", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp", "log", "log10", "pow", "floor", "ceil", "trunc", "fabs"}:
+        if name in {"fmod", "fma", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp", "log", "log10", "pow", "floor", "ceil", "trunc", "fabs"}:
             left = struct.unpack("<d", struct.pack("<Q", machine.reg_read(r.UC_ARM64_REG_D0)))[0]
             right = struct.unpack("<d", struct.pack("<Q", machine.reg_read(r.UC_ARM64_REG_D1)))[0]
             try:
-                floating = getattr(math, name)(left, right) if name in ("fmod", "atan2", "pow") else getattr(math, name)(left)
+                if name == "fma":
+                    third = struct.unpack("<d", struct.pack("<Q", machine.reg_read(r.UC_ARM64_REG_D2)))[0]
+                    floating = left * right + third
+                else:
+                    floating = getattr(math, name)(left, right) if name in ("fmod", "atan2", "pow") else getattr(math, name)(left)
             except ValueError:
                 floating = float("nan")
             except OverflowError:

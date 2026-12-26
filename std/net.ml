@@ -20,6 +20,7 @@ package std.net
 
 import std.bytes as octets
 import std.string as strings
+import std.time as time
 #if TARGET_OS != "minux"
 import std.net._ipv4 as lookup
 #endif
@@ -273,8 +274,14 @@ extern function connect(s as int, addr as bytes, addrlen as u32) from "libc.so.1
 #else
 #if TARGET_OS == "macos"
 extern function connect(s as int, addr as bytes, addrlen as u32) from "/usr/lib/libSystem.B.dylib" returns i32
+/// Read the result of a pending TCP connection.
+/// @internal
+extern function getsockopt(s as int, level as int, optname as int, optval as bytes, optlen as bytes) from "/usr/lib/libSystem.B.dylib" returns i32
 #else
 extern function connect(s as int, addr as bytes, addrlen as u32) from "libc.so.6" returns i32
+/// Read the result of a pending TCP connection.
+/// @internal
+extern function getsockopt(s as int, level as int, optname as int, optval as bytes, optlen as bytes) from "libc.so.6" returns i32
 #endif
 #endif
 /// Provide the bind operation for this standard-library module.
@@ -985,6 +992,109 @@ function tcpConnect(host, port)
   end if
 
   return s
+end function
+
+#if TARGET_OS != "minux"
+/// Connect one address using a nonblocking socket and an explicit deadline.
+/// @internal
+function _connectCandidate(text, port, milliseconds)
+  ipv4 = _parseIPv4(text)
+  address = void
+  family = AF_INET
+  if typeof(ipv4) == "void" then
+    ipv6 = lookup6.parse(text)
+    if typeof(ipv6) != "bytes" then return _netErr("invalid TCP address") end if
+#if TARGET_OS == "windows"
+    family = 23
+#elif TARGET_OS == "macos"
+    family = 30
+#else
+    family = 10
+#endif
+    address = bytes(28, 0)
+#if TARGET_OS == "macos"
+    address[0] = 28
+    address[1] = family
+#else
+    address[0] = family
+#endif
+    octets.writeU16BE(address, 2, port)
+    copyBytes(address, 8, ipv6, 0, 16)
+  else
+    address = _sockaddrIn(ipv4, port)
+  end if
+  socketType = SOCK_STREAM
+#if TARGET_OS == "linux"
+  socketType = socketType | 0x80000
+#endif
+  handle = socket(family, socketType, IPPROTO_TCP)
+  if handle == INVALID_SOCKET then return _netErr("cannot create TCP socket") end if
+  configured = try(setNonBlocking(handle, true))
+  if configured != true then
+    closesocket(handle)
+    return configured
+  end if
+  if connect(handle, address, len(address)) != 0 then
+    code = lastError()
+#if TARGET_OS == "windows"
+    pending = code == 10035 or code == 10036
+    errorOption = 0x1007
+#elif TARGET_OS == "macos"
+    pending = code == 36 or code == 4
+    errorOption = 0x1007
+#else
+    pending = code == 115 or code == 4
+    errorOption = 4
+#endif
+    if not pending then
+      closesocket(handle)
+      return _netErr("TCP connect failed (" + code + ")")
+    end if
+    events = poll([handle], milliseconds)
+    value = bytes(4, 0)
+    length = bytes([4, 0, 0, 0])
+    if typeof(events) != "array" or not events[0][2] or getsockopt(handle, SOL_SOCKET, errorOption, value, length) != 0 or octets.readU32LE(value, 0) != 0 then
+      closesocket(handle)
+      return _netErr("TCP connection refused or timed out")
+    end if
+  end if
+  configured = try(setNonBlocking(handle, false))
+  if configured != true then
+    closesocket(handle)
+    return configured
+  end if
+  return handle
+end function
+#endif
+
+/// Connect to a host name or numeric IPv4/IPv6 address and return a blocking socket.
+/// System name resolution precedes the connection timeout.
+/// @param host Host name or address.
+/// @param port Destination TCP port.
+/// @param milliseconds Timeout shared across the resolved addresses.
+function tcpConnectHost(host, port, milliseconds)
+  if typeof(host) != "string" or host == "" or stringIndexOf(host, decode(bytes([0])), 0) >= 0 or not _isValidPort(port) or typeof(milliseconds) != "int" or milliseconds < 1 or milliseconds > MAX_PORTABLE_SOCKET_TIMEOUT_MS then
+    return _netErr("invalid TCP connection arguments")
+  end if
+#if TARGET_OS == "minux"
+  return _netErr("timed TCP connection unavailable on this target")
+#else
+  if not init() then return _netErr("net.init failed") end if
+  addresses = [host]
+  if typeof(_parseIPv4(host)) == "void" and typeof(lookup6.parse(host)) != "bytes" then addresses = resolve(host) end if
+  if typeof(addresses) != "array" or len(addresses) == 0 then return _netErr("TCP host resolution failed") end if
+  start = time.ticks()
+  last = void
+  for each address in addresses
+    remaining = milliseconds - time.elapsed(start, time.ticks())
+    if remaining <= 0 then break end if
+    result = try(_connectCandidate(address, port, remaining))
+    if typeof(result) != "error" then return result end if
+    last = result
+  end for
+  if typeof(last) == "error" then return last end if
+  return _netErr("TCP connection timed out")
+#endif
 end function
 
 /// Creates a TCP listening socket on 0.0.0.0:port.

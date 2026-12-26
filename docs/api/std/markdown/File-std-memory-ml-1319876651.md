@@ -27,7 +27,7 @@ _spaces
 Imported module globals must have constexpr initializers.
 
 
-Source: `std/memory.ml:318`
+Source: `std/memory.ml:316`
 
 <a id="function-function-std-memory-add-synchronized-function-add-space-name-value-std-memory-ml-748761042"></a>
 ### add
@@ -45,7 +45,7 @@ Copy a self-contained value graph so ordinary MiniLang field/array access works 
 | `value` | `dynamic` | — | Supported self-contained MiniLang value graph to clone. |
 
 
-Source: `std/memory.ml:683`
+Source: `std/memory.ml:681`
 
 <a id="function-function-std-memory-addblob-synchronized-function-addblob-space-name-data-std-memory-ml-493251025"></a>
 ### addBlob
@@ -63,7 +63,7 @@ Copy a byte sequence as a native Blob for pointer-based APIs. Returns: The regis
 | `data` | `dynamic` | — | Managed bytes value copied into the native payload. |
 
 
-Source: `std/memory.ml:731`
+Source: `std/memory.ml:729`
 
 <a id="function-function-std-memory-addbytes-function-addbytes-space-name-data-std-memory-ml-720785901"></a>
 ### addBytes
@@ -81,7 +81,7 @@ Copy a byte sequence as an ordinary region-owned MiniLang bytes object. Returns:
 | `data` | `dynamic` | — | Managed bytes value to copy. |
 
 
-Source: `std/memory.ml:721`
+Source: `std/memory.ml:719`
 
 <a id="function-function-std-memory-asset-synchronized-function-asset-space-name-std-memory-ml-1156157725"></a>
 ### asset
@@ -98,7 +98,7 @@ Looks up an asset in an open memory space. Returns: The stored value, or void if
 | `name` | `dynamic` | — | Asset key to look up. |
 
 
-Source: `std/memory.ml:355`
+Source: `std/memory.ml:353`
 
 - [std.memory.Blob](Type-std-memory-blob-1179798916.md) — struct
 <a id="function-function-std-memory-close-synchronized-function-close-space-std-memory-ml-229977188"></a>
@@ -115,7 +115,7 @@ Unregisters a space, invalidates its assets and releases every native backing bl
 | `space` | `dynamic` | — | Space to close; repeated closure is accepted. |
 
 
-Source: `std/memory.ml:871`
+Source: `std/memory.ml:869`
 
 <a id="function-function-std-memory-create-synchronized-function-create-name-std-memory-ml-2029822673"></a>
 ### create
@@ -131,7 +131,7 @@ Creates and registers an empty space using the default block capacity. Returns: 
 | `name` | `dynamic` | — | Non-empty unique live-space name. |
 
 
-Source: `std/memory.ml:323`
+Source: `std/memory.ml:321`
 
 <a id="function-function-std-memory-createwithcapacity-synchronized-function-createwithcapacity-name-minimumbytes-std-memory-ml-763986568"></a>
 ### createWithCapacity
@@ -148,7 +148,7 @@ Creates a named space with page-rounded initial block capacity. Returns: The new
 | `minimumBytes` | `dynamic` | — | Minimum first-block capacity, between 1 and MAX_SNAPSHOT_ASSET_BYTES. |
 
 
-Source: `std/memory.ml:331`
+Source: `std/memory.ml:329`
 
 <a id="constant-constant-std-memory-default-block-bytes-const-default-block-bytes-1048576-std-memory-ml-1643598960"></a>
 ### DEFAULT_BLOCK_BYTES
@@ -174,7 +174,7 @@ Restore a snapshot as a newly registered space. Returns: The newly registered Sp
 | `path` | `dynamic` | — | Path to an MLSPACE1 or MLSPACE2 snapshot file. |
 
 
-Source: `std/memory.ml:960`
+Source: `std/memory.ml:958`
 
 <a id="function-function-std-memory-fromgraphfile-function-fromgraphfile-path-std-memory-ml-309384309"></a>
 ### fromGraphFile
@@ -190,7 +190,7 @@ Restore MLSPACE2 records and patch every managed reference after loading. Return
 | `path` | `dynamic` | — | Path to a complete MLSPACE2 graph snapshot. |
 
 
-Source: `std/memory.ml:1231`
+Source: `std/memory.ml:1229`
 
 <a id="function-function-std-memory-get-synchronized-function-get-name-std-memory-ml-1303123301"></a>
 ### get
@@ -206,7 +206,7 @@ Find a live space by name, or return void. Returns: The matching Space, or void 
 | `name` | `dynamic` | — | Registered live-space name to look up. |
 
 
-Source: `std/memory.ml:346`
+Source: `std/memory.ml:344`
 
 <a id="function-function-std-memory-has-synchronized-function-has-space-name-std-memory-ml-575930893"></a>
 ### has
@@ -223,7 +223,7 @@ Tests for an asset name in a live space. Returns: True if the name exists; false
 | `name` | `dynamic` | — | Asset name to test. |
 
 
-Source: `std/memory.ml:364`
+Source: `std/memory.ml:362`
 
 <a id="function-function-std-memory-load-function-load-space-name-loader-std-memory-ml-1152452952"></a>
 ### load
@@ -241,7 +241,7 @@ Invokes a loader and stores a clone of its successful value graph. Returns: The 
 | `loader` | `dynamic` | — | Zero-argument function producing the value to store. |
 
 
-Source: `std/memory.ml:709`
+Source: `std/memory.ml:707`
 
 <a id="function-function-std-memory-loadblob-synchronized-function-loadblob-space-name-path-std-memory-ml-1949882434"></a>
 ### loadBlob
@@ -259,7 +259,7 @@ Loads an entire file into native region memory and registers a Blob. Returns: Th
 | `path` | `dynamic` | — | Input file whose contents must fit MAX_SNAPSHOT_ASSET_BYTES. |
 
 
-Source: `std/memory.ml:772`
+Source: `std/memory.ml:770`
 
 <a id="function-function-std-memory-loadbytes-synchronized-function-loadbytes-space-name-path-std-memory-ml-1862634004"></a>
 ### loadBytes
@@ -277,7 +277,7 @@ Load a file as an ordinary bytes value, directly into region memory. Returns: Th
 | `path` | `dynamic` | — | Input file whose contents must fit the region bytes-object size limit. |
 
 
-Source: `std/memory.ml:811`
+Source: `std/memory.ml:809`
 
 <a id="constant-constant-std-memory-max-block-bytes-const-max-block-bytes-16777216-std-memory-ml-343992996"></a>
 ### MAX_BLOCK_BYTES
@@ -315,7 +315,7 @@ Copies a validated range from a live native blob into managed bytes. Returns: Th
 | `count` | `dynamic` | — | Non-negative number of bytes within the blob bounds. |
 
 
-Source: `std/memory.ml:389`
+Source: `std/memory.ml:387`
 
 <a id="function-function-std-memory-readnative-function-readnative-address-count-std-memory-ml-96207989"></a>
 ### readNative
@@ -332,7 +332,7 @@ Copy a native byte range into newly allocated MiniLang bytes. The result never a
 | `count` | `dynamic` | — | Byte count to read. |
 
 
-Source: `std/memory.ml:1442`
+Source: `std/memory.ml:1440`
 
 <a id="function-function-std-memory-remove-synchronized-function-remove-space-name-std-memory-ml-1263367389"></a>
 ### remove
@@ -349,7 +349,7 @@ Remove a name. Storage is retained until close(), as with an arena. Returns: Tru
 | `name` | `dynamic` | — | Asset name to remove. |
 
 
-Source: `std/memory.ml:373`
+Source: `std/memory.ml:371`
 
 <a id="function-function-std-memory-save-synchronized-function-save-space-path-std-memory-ml-1774864087"></a>
 ### save
@@ -366,7 +366,7 @@ Write a versioned snapshot of all named binary assets. Returns: Number of bytes 
 | `path` | `dynamic` | — | Destination snapshot file to create or replace. |
 
 
-Source: `std/memory.ml:896`
+Source: `std/memory.ml:894`
 
 <a id="function-function-std-memory-savegraph-synchronized-function-savegraph-space-path-std-memory-ml-154317825"></a>
 ### saveGraph
@@ -383,7 +383,7 @@ Write names, object payloads and relocations without copying whole assets. Retur
 | `path` | `dynamic` | — | Destination MLSPACE2 snapshot file to create or replace. |
 
 
-Source: `std/memory.ml:1051`
+Source: `std/memory.ml:1049`
 
 <a id="function-function-std-memory-seal-synchronized-function-seal-space-std-memory-ml-1690103094"></a>
 ### seal
@@ -399,7 +399,7 @@ Prevents new assets and protects existing native blocks against writes where sup
 | `space` | `dynamic` | — | Open Space to seal; an already sealed space succeeds immediately. |
 
 
-Source: `std/memory.ml:855`
+Source: `std/memory.ml:853`
 
 <a id="constant-constant-std-memory-snapshot-chunk-bytes-const-snapshot-chunk-bytes-1048576-std-memory-ml-278655678"></a>
 ### SNAPSHOT_CHUNK_BYTES
@@ -427,4 +427,4 @@ Copy MiniLang bytes into a native region. Returns the number of bytes written; i
 | `value` | `dynamic` | — | Bytes to write. |
 
 
-Source: `std/memory.ml:1464`
+Source: `std/memory.ml:1462`

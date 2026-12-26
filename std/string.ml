@@ -335,7 +335,7 @@ function isDigitAscii(ch)
   if len(ch) != 1 then
     return false
   end if
-  return ch >= "0" and ch <= "9"
+  return stringIndexOf("0123456789", ch, 0) >= 0
 end function
 
 /// Checks whether a character is an ASCII letter (A-Z or a-z).
@@ -347,7 +347,7 @@ function isAlphaAscii(ch)
   if len(ch) != 1 then
     return false
   end if
-  return (ch >= "A" and ch <= "Z") or(ch >= "a" and ch <= "z")
+  return stringIndexOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", ch, 0) >= 0
 end function
 
 /// Checks whether a character is ASCII alphanumeric.

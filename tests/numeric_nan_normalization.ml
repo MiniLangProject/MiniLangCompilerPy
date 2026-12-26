@@ -73,7 +73,8 @@ function main(args)
   zero = genericAdd(negativeZero, 0.0)
   check(typeof(zero) == "int" and zero == 0, "zero keeps integer normalization")
   large = nativeValueFromRaw((1577058304 << 3) | 5)
-  check(genericAdd(large, 0.0) == 0, "signed61 wrap preserved")
+  largeResult = genericAdd(large, 0.0)
+  check(typeof(largeResult) == "float" and largeResult == large, "out-of-range float keeps its value")
   if failures != 0 then return 1 end if
   print "NUMERIC NAN NORMALIZATION [OK]"
   return 0

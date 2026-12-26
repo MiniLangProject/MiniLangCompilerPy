@@ -16,14 +16,15 @@ macOS release and hardware combination as supported.
 | Module | Darwin implementation and important ABI differences |
 | --- | --- |
 | `std.platform` | Reports `macos`, `arm64`, `/`, and `.dylib`; `isMacOS()` is available. |
-| `std.fs` | Dedicated `_macos_fs` provider. LP64 `stat` is 144 bytes, file size is at byte 96, mode at byte 4, and inode at byte 8. `readdir` copies the 21-byte header and the actual name length, without reading beyond a short directory record. |
+| `std.fs` | Dedicated `_macos_fs` provider. LP64 `stat` is 144 bytes, file size is at byte 96, mode at byte 4, modification time at byte 48, and inode at byte 8. `readdir` copies the 21-byte header and the actual name length, without reading beyond a short directory record. |
 | `std.io.file` | Darwin open flags, `open(..., flags, mode)` with a two-argument C variadic boundary, `pread`/`pwrite`, `flock`, truncation and directory synchronization. Durable writes use `F_FULLFSYNC`; unsupported storage returns an error. `renamex_np(RENAME_EXCL)` implements atomic no-replace without an existence-check race; replacement uses one rename, with no preceding unlink. |
-| `std.process` | `getpid`, environment, directory and subprocess calls from libSystem. `_NSGetExecutablePath` plus `realpath` obtains the executable path; there is no `/proc` dependency. |
+| `std.process` | `getpid`, environment, directory and shell-based subprocess calls from libSystem. `_NSGetExecutablePath` plus `realpath` obtains the executable path; there is no `/proc` dependency. The new direct `ChildProcess` API currently returns an unavailable error on macOS. |
 | `std.console` | `isatty` and `readpassphrase` with a required terminal, a bounded caller-owned buffer, and explicit wiping of that temporary buffer. |
 | `std.time` | Darwin `CLOCK_MONOTONIC = 6`, native timespec fields and libc calendar conversion. |
-| `std.net` | Darwin sockaddr length/family bytes, socket-option constants, `__error`, and Darwin timeval layout. IPv4/IPv6 resolution and interface enumeration use libSystem; readiness polling uses Darwin `poll`. TCP socket creation and accepted sockets enable `SO_NOSIGPIPE`. |
+| `std.net` | Darwin sockaddr length/family bytes, socket-option constants, `__error`, and Darwin timeval layout. IPv4/IPv6 resolution and interface enumeration use libSystem; readiness polling uses Darwin `poll`. Timed TCP connects read `SO_ERROR` after polling. TCP socket creation and accepted sockets enable `SO_NOSIGPIPE`. |
 | `std.memory` | `mmap`/`munmap`/`mprotect` with Darwin `MAP_ANON`; page rounding queries `getpagesize()` rather than assuming 4 KiB. |
 | `std.math` | libSystem math functions; no `libm.so` import. |
+| `std.math.bigint`, `std.math.vector`, `std.math.matrix` | BigInt modular arithmetic uses the portable division path on ARM64. Vector and matrix floating operations use libSystem `fma` to preserve float results. |
 | `std.threading` | Darwin pthread mutex and condition storage sizes. Relative condition waits use `pthread_cond_timedwait_relative_np`; timed predicates are rechecked under their mutex. Counting semaphores use a mutex and condition, since macOS does not implement unnamed `sem_init` semaphores. |
 | Byte algorithms | Portable ARM64 source paths for byte XOR, format escaping, Base64, RLE and LZ4 replace the existing explicit x64 inline-assembly paths. |
 

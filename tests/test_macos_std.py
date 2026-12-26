@@ -26,6 +26,11 @@ BASE_MODULES = (
     "console.ml", "time.ml", "net.ml", "memory.ml", "math.ml",
     "threading.ml", "concurrent/shared_value.ml", "bytes.ml", "fmt.ml",
     "compress/rle.ml", "compress/lz4.ml", "encoding/base64.ml",
+    "cli.ml", "compress/deflate.ml", "compress/gzip.ml", "compress/zip.ml",
+    "compress/zlib.ml", "encoding/csv.ml", "encoding/toml.ml",
+    "encoding/utf8.ml", "io/buffered.ml", "io/temp.ml", "log.ml",
+    "math/bigint.ml", "math/matrix.ml", "math/vector.ml", "math/_linear.ml",
+    "net/http.ml", "net/url.ml", "process/_child.ml", "time/rfc3339.ml",
 )
 FRAMEWORK_MODULES = (
     "_macos_security.ml", "crypto/_macos.ml", "tls/_macos.ml",
@@ -548,12 +553,43 @@ end function
 
 class DarwinProviderCompilationTests(unittest.TestCase):
     """Compile complete provider function bodies, not just parsed declarations."""
+
+    def test_1_3_49_portable_stdlib_runs_on_arm64(self):
+        from macos_emulator import run_macho
+
+        commands = [("python", [sys.executable, str(ROOT / "mlc_win64.py")])]
+        alternate = os.environ.get("MINILANG_MACOS_ML_COMPILER")
+        if alternate:
+            commands.append(("self-hosted", [alternate]))
+        fixtures = (
+            ("app_stdlib.ml", b"OK application stdlib\n", 25_000_000),
+            ("macos_bigint_portable.ml", b"820042514716668841\n", 2_000_000),
+            ("linear_algebra.ml2", b"Linear algebra OK\n", 25_000_000),
+        )
+        with tempfile.TemporaryDirectory(prefix="minilang_darwin_portable_") as temporary:
+            for fixture, expected, limit in fixtures:
+                for name, prefix in commands:
+                    with self.subTest(fixture=fixture, compiler=name):
+                        image = Path(temporary) / (fixture + "." + name + ".macho")
+                        built = subprocess.run(
+                            prefix + [str(ROOT / "tests" / fixture), str(image),
+                                      "--target", "macos-arm64", "-I", str(ROOT)],
+                            capture_output=True, timeout=180,
+                        )
+                        self.assertEqual(built.returncode, 0, (built.stdout + built.stderr).decode(errors="replace"))
+                        self.assertEqual(run_macho(image.read_bytes(), instruction_limit=limit), (expected, 0))
+
     def test_every_darwin_provider_compiles_with_managed_arm64_backend(self):
         modules = (
             "platform", "_macos_fs", "io/file", "process", "console", "time",
             "net", "memory", "math", "threading", "_macos_security",
             "crypto/_macos", "tls/_macos", "_macos_media", "_macos_midi", "video", "audio",
             "concurrent/shared_value",
+            "cli", "compress/deflate", "compress/gzip", "compress/zip",
+            "compress/zlib", "encoding/csv", "encoding/toml", "encoding/utf8",
+            "io/buffered", "io/temp", "log", "math/bigint", "math/matrix",
+            "math/vector", "math/_linear", "net/http", "net/url",
+            "process/_child", "time/rfc3339",
         )
         alternate = os.environ.get("MINILANG_MACOS_ML_COMPILER")
         with tempfile.TemporaryDirectory(prefix="minilang_darwin_compile_") as temporary:

@@ -150,6 +150,23 @@ function _statBuffer(path)
   if _stat(path, buffer) != 0 then return end if
   return buffer
 end function
+
+/// Return directory status, size, and last modification time from one stat.
+/// @internal
+function _metadata(path)
+  buffer = _statBuffer(path)
+  if typeof(buffer) != "bytes" then return _err("metadata: stat failed") end if
+  directory = (_u32le(buffer, STAT_MODE_OFFSET) & S_IFMT) == S_IFDIR
+  size = 0
+  if not directory then
+    if buffer[STAT_FILE_SIZE_OFFSET + 7] >= 16 then return _err("metadata: size exceeds the MiniLang integer range") end if
+    size = _i64le(buffer, STAT_FILE_SIZE_OFFSET)
+  end if
+  // Darwin LP64 stat stores st_mtimespec at byte 48 (seconds, nanoseconds).
+  nanoseconds = _i64le(buffer, 56)
+  modified = _i64le(buffer, 48) * 1000 + (nanoseconds - nanoseconds % 1000000) / 1000000
+  return [directory, size, modified]
+end function
 /// Provide the exists operation for this standard-library module.
 /// @internal
 function exists(path)

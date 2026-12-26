@@ -7,9 +7,15 @@ you may not use this file except in compliance with the License.
 
 // Portable compression vectors, boundaries and hostile-input tests.
 import std.assert as t
+import std.bytes as by
 import std.compress as compression
 import std.compress.lz4 as lz4
 import std.compress.rle as rle
+import std.compress.deflate as deflate
+import std.compress.gzip as gzip
+import std.compress.zip as zip
+import std.compress.zlib as zlib
+import std.encoding.hex as hex
 
 ok = true
 
@@ -61,7 +67,47 @@ function checkRoundtrip(input, label)
   checkEq(compression.decompress(compact, len(input)), input, label + " compact decode")
 end function
 
+function checkInteroperable()
+  fixed = hex.decode("789ccb48cdc9c95728cf2fca4901001a0b045d")
+  dynamic = hex.decode("789cedc6b10900200c04c055b2da0b010b0b0bf7c72552de559773776af54b455555555555555555555567fa015d0695d2")
+  member = hex.decode("1f8b080000000000020acb48cdc9c95728cf2fca49010085114a0d0b000000")
+  input = bytes("hello world")
+  checkEq(zlib.decode(fixed, 11), input, "zlib fixed tree")
+  checkEq(zlib.decode(dynamic, 5500), bytes(stringRepeat("alpha beta ", 500)), "zlib dynamic tree")
+  checkEq(typeof(try(zlib.decode(dynamic, 5499))), "error", "zlib decoded size limit")
+  checkEq(typeof(try(zlib.decode(slice(fixed, 0, len(fixed) - 1), 11))), "error", "zlib truncated trailer")
+  fixed[len(fixed) - 1] = 0
+  checkEq(typeof(try(zlib.decode(fixed, 11))), "error", "zlib checksum")
+  checkEq(gzip.decode(member, 11), input, "gzip standard member")
+  checkEq(gzip.decode(by.concat(member, member), 22), bytes("hello worldhello world"), "gzip concatenated members")
+  checkEq(typeof(try(gzip.decode(by.concat(member, member), 21))), "error", "gzip combined output limit")
+  checkEq(deflate.decode(deflate.encodeStored(bytes(0)), 0), bytes(0), "empty raw DEFLATE stream")
+  repeated = bytes(stringRepeat("MiniLang portable DEFLATE ", 800))
+  encoded = deflate.encode(repeated)
+  checkTrue(len(encoded) < 400, "DEFLATE compresses repeated data")
+  checkEq(deflate.decode(encoded, len(repeated)), repeated, "fixed-tree encoder emits matches")
+  checkEq(gzip.decode(gzip.encode(repeated), len(repeated)), repeated, "gzip compressed roundtrip")
+  checkEq(zlib.decode(zlib.encode(repeated), len(repeated)), repeated, "zlib compressed roundtrip")
+  random = randomish(16384)
+  checkEq(deflate.encode(random), deflate.encodeStored(random), "incompressible DEFLATE uses stored blocks")
+  for each count in [65535, 65536]
+    payload = byteSequence(count)
+    checkEq(gzip.decode(gzip.encodeStored(payload), count), payload, "gzip stored block boundary " + count)
+    checkEq(zlib.decode(zlib.encodeStored(payload), count), payload, "zlib stored block boundary " + count)
+  end for
+  pack = hex.decode("504b030414000000000000002100c2412435030000000300000003000000616263616263504b030414000000080000002100db3694b80700000009000000030000006465664b494d4b012300504b0102140014000000000000002100c24124350300000003000000030000000000000000000000800100000000616263504b0102140014000000080000002100db3694b80700000009000000030000000000000000000000800124000000646566504b05060000000002000200620000004c0000000000")
+  archive = zip.open(pack)
+  checkEq(len(archive.entries), 2, "ZIP central directory")
+  checkEq(archive.entries[1].name, "def", "ZIP name")
+  checkEq(archive.read(0, 3), bytes("abc"), "ZIP stored entry")
+  checkEq(archive.read(1, 9), bytes("defdefdef"), "ZIP compressed entry")
+  checkEq(typeof(try(archive.read(1, 8))), "error", "ZIP entry limit")
+  pack[33] = 0
+  checkEq(typeof(try(archive.read(0, 3))), "error", "ZIP checksum")
+end function
+
 function main(args)
+  checkInteroperable()
   for each size in [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 31, 127, 128, 129, 255, 256, 4096, 65536]
     checkRoundtrip(byteSequence(size), "sequence " + size)
   end for

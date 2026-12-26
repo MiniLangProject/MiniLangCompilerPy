@@ -4,6 +4,7 @@ The `feature/macos-arm64` branch implements a native `macos-arm64` target in
 both MiniLang compilers. Classic `.ml` and Modern `.ml2` use the shared language
 frontend, code generator, tagged values, managed heap and garbage collector.
 The earlier restricted scalar backend is no longer the command-line target.
+The branch includes the MiniLang 1.3.49 `main` history.
 
 The compiler emits ARM64 machine instructions, Mach-O loader metadata,
 relocations and a deterministic SHA-256 ad-hoc signature itself. Building a
@@ -196,10 +197,10 @@ The full module and limitation matrix is in [std/MACOS.md](../std/MACOS.md).
 
 | Modules | Native macOS path |
 | --- | --- |
-| Files, paths, streams, processes, console and time | Darwin libc/POSIX layouts and constants; executable path discovery, monotonic clocks, UTF-8 I/O and atomic file operations. |
+| Files, paths, streams, processes, console and time | Darwin libc/POSIX layouts and constants; executable path discovery, monotonic clocks, UTF-8 I/O and atomic file operations. The 1.3.48 direct `ChildProcess` API is not yet available on macOS. |
 | Networking | BSD sockets and Darwin socket/address/poll layouts; existing higher-level MiniLang protocols reuse this transport. |
 | Threads and concurrent collections | pthread mutexes/conditions, relative timed waits, locks/events/semaphores, existing shared-value and container code. |
-| Math, memory, encodings and compression | libSystem math and memory calls, plus portable MiniLang byte/SIMD fallbacks where old source selected x64 inline assembly. |
+| Math, memory, encodings and compression | libSystem math and memory calls, portable BigInt modular arithmetic, and vector/matrix floating operations; existing MiniLang byte/SIMD fallbacks cover older x64 inline assembly. |
 | Crypto | Public CommonCrypto and Security APIs, plus MiniLang X25519 and GCM/GHASH components; no bundled OpenSSL or private Apple crypto entry points. |
 | TLS on an already connected socket | SecureTransport with certificate/hostname verification, custom roots, pins and identities. **TLS 1.2 only.** Applications must explicitly request 1.2 for this socket provider. |
 | Owned TLS connections/listeners | `std.tls.dial`, `listen` and `Listener.accept` use Network.framework with default TLS 1.3, SNI, trust/pins, asynchronous Blocks, timeouts, cancellation and explicit native ownership. |
@@ -282,13 +283,11 @@ python3 ../MiniLangCompilerPy/mlc_win64.py mlc_win64.ml build/mlc_macos_arm64 \
   --heap-shrink --heap-shrink-min 16m --gc-limit 1536m
 ```
 
-The complete 1.3.39 compiler cross-build completed at **470,197,120 bytes**
-(about **448 MiB**), and its `--version` command executed successfully under
+The complete 1.3.49 compiler cross-build completed at **509,413,600 bytes**
+(about **486 MiB**), and its `--version` command executed successfully under
 ARM64 emulation. Every signed code page was independently verified; the exact
 hash and test scope are in [MACOS_VALIDATION.md](MACOS_VALIDATION.md).
-The self-hosted object pipeline also built the complete compiler from 507
-objects; that image is 470,263,168 bytes and passed the same signature and
-emulated version checks. The host settings for this large build are recorded
+The self-hosted object-pipeline build and its host settings are also recorded
 in the validation report.
 Code-size and compilation-throughput tuning remain development work. Small
 MiniLang programs do not include the compiler implementation. The full image

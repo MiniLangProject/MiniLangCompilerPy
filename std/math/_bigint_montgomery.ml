@@ -13,6 +13,7 @@ function product(output, left, right, modulus, inverse, squaring = 0)
   // reduction factor from the low limb, then accumulate both products in one
   // pass and store one limb lower to divide by 2^30. Even with doubled
   // cross-terms when squaring, the accumulator fits in a raw x64 register.
+#if TARGET_ARCH == "x64"
   asm unsafe x64(inout output as bytes, in left as bytes, in right as bytes, in modulus as bytes, in inverse as int, in width as int, in squaring as int, scratch at as int, scratch word as int, scratch row as int, scratch digit as int, scratch factor as int, scratch carry as int, scratch cell as int, scratch upper as int, scratch previous as int, scratch reductionLimit as int)
     mov at, 0
     mov word, 0
@@ -163,6 +164,9 @@ function product(output, left, right, modulus, inverse, squaring = 0)
     mov dword [output.data + width], word
     label done
   end asm
+#else
+  return error(1751, "Packed Montgomery multiplication requires x64")
+#endif
 end function
 
 /// @internal

@@ -26,7 +26,7 @@ from .tools import u32, u64, extern_library_label_token
 from . import library, packing
 
 
-COMPILER_VERSION = "1.3.39"
+COMPILER_VERSION = "1.3.49"
 COMPILER_VERSION_TEXT = f"MiniLang Compiler {COMPILER_VERSION}"
 
 

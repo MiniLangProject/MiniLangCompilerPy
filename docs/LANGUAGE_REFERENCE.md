@@ -2,7 +2,7 @@
 
 This reference covers language syntax, runtime behavior, standard-library basics,
 native interop and examples. For installation, compiler commands and current
-release information, see the [repository README](../README.md).
+release information, see the [repository README](https://github.com/MiniLangProject/MiniLangCompilerPy).
 For classes, inheritance, interfaces and overrides, see the
 [OOP guide](OOP.md).
 
@@ -133,6 +133,15 @@ print add(1, 2, 3,)
 MiniLang values:
 
 ### Numbers
+
+Decimal floats can use an exponent with `e` or `E` followed by an optional
+sign and decimal digits. Examples include `1.0e40`, `1.0e-10` and `2E+12`.
+Both Classic and Modern accept this notation.
+
+Arithmetic results that are exact integers can use the integer representation
+when they fit in the signed 61-bit range. Larger float results keep their
+floating-point value.
+
 - Int: `1`, `-42`
 - Hex int: `0xabc`, `-0x10`
 - Binary int: `0b10101`, `-0b10`
@@ -455,7 +464,7 @@ storage for the first 32 distinct array pairs and grow a traced managed workspac
 as needed. The previous 256-pending-element failure is removed. Deep comparison
 can allocate and collect, and memory exhaustion follows the normal fatal
 allocator path. Shared read-only comparisons are supported; unsynchronized
-concurrent mutation remains a data race. See the [1.3.13 source notes](../RELEASE_NOTES_1.3.13.md)
+concurrent mutation remains a data race. See the [1.3.13 source notes](https://github.com/MiniLangProject/MiniLangCompilerPy/blob/v1.3.47/RELEASE_NOTES_1.3.13.md)
 for semantics, costs and validation limits.
 
 ### Multiline literals + trailing commas
@@ -927,9 +936,24 @@ recognizes descendants. Classes share the existing struct object representation,
 so `typeof(instance)` remains `"struct"`. `super` calls accept positional and
 named arguments, including inherited defaults.
 
-`function init(...)` defines the constructor parameters. Every class field must
-have a default when `init` is present; the constructor fills the fields, then
-calls the most-derived `init` method. An inherited `init` is used when no
+Public class methods with fixed parameter lists support [overloading](OOP.md#method-overloads) in Classic and Modern. A derived
+class can add a signature or use `override` to replace an inherited instance
+signature. `super.method(...)` selects an overload from the base class and
+calls the inherited implementation directly. The overload rules use argument
+count, runtime types and default parameters.
+
+[Class-named constructors](OOP.md#class-named-constructors) support overloading.
+Write `function Person(name as string)` in Classic or `Person(string name)` in
+Modern. Omit the return type. These constructors may initialize only a subset
+of fields. Remaining primitive fields receive type defaults, and optional
+fields and dynamic fields default to `void`. Use `this(...)` or `super(...)` as
+the first statement to delegate on the same instance.
+
+For classes without class-named constructors, the existing rules apply.
+`function init(...)` defines the constructor parameters. Primitive, optional
+and untyped fields use the same automatic defaults. Other fields require an
+explicit initializer. The constructor fills the fields before calling the
+most-derived `init` method. An inherited `init` is used when no
 override exists, and an override can call `super.init(...)`. Initializers return
 `void`. Without `init`, the constructor accepts only public fields, in inherited
 field order followed by own fields. Nonpublic fields must have defaults. Direct
@@ -2014,7 +2038,7 @@ formats the application accepts. Open, control and close calls for one player
 must stay serialized on the same application thread, and `close()` should be
 called deterministically.
 Build, deployment, UI-handle and integration-test details are in the
-[native media bridge guide](../native/video/README.md).
+[native media bridge guide](https://github.com/MiniLangProject/MiniLangCompilerPy/blob/v1.3.47/native/video/README.md).
 
 ### Unit testing with `std.test` and `mltest`
 
@@ -2743,7 +2767,7 @@ Notes:
 - Declarations that name the same physical library/symbol with incompatible
   integer/floating-point ABI classes are a compile error; compatible aliases are allowed.
 - Type mismatches at runtime currently return `void` (no exceptions yet).
-- `wstr` arguments use a fixed temporary UTF-16 buffer. Very long strings may fail and return `void`.
+- Each `wstr` argument has its own temporary UTF-16 buffer. The pointer is valid during the native call. A failed conversion raises an extern call error.
 - Windows imports are resolved by the PE loader, so a missing DLL or symbol
   normally prevents startup. Linux preserves the exact `from` spelling,
   resolves it through `dlopen`/`dlsym`, and returns a catchable MiniLang error

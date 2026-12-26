@@ -18,6 +18,16 @@ limitations under the License.
 
 package std.fs
 
+/// Directory status, size and last-write timestamp for a filesystem entry.
+struct FileMetadata
+  /// Whether this entry is a directory.
+  isDirectory
+  /// Size in bytes. Zero for directories.
+  size
+  /// Last modification as Unix milliseconds, or void if unavailable.
+  modifiedUnixMillis
+end struct
+
 // Portable high-level filesystem API. The target-specific implementations use
 // Win32 wide-character calls or target-native POSIX file and directory operations.
 #if TARGET_OS == "linux" or TARGET_OS == "minux" or TARGET_OS == "macos"
@@ -76,6 +86,14 @@ function moveFile(sourcePath, destPath, overwrite) return linuxfs.moveFile(sourc
 /// Provide the file size operation for this standard-library module.
 /// @param path Path to operate on.
 function fileSize(path) return linuxfs.fileSize(path) end function
+/// Return directory status, size and last-write time for the given path.
+/// @param path Non-empty filesystem path.
+function metadata(path)
+  if typeof(path) != "string" or path == "" or stringIndexOf(path, decode(bytes([0])), 0) >= 0 then return _fsErr("metadata: invalid path") end if
+  fields = try(linuxfs._metadata(path))
+  if typeof(fields) == "error" then return fields end if
+  return FileMetadata(fields[0], fields[1], fields[2])
+end function
 /// Updates append all bytes.
 /// @param path Path to operate on.
 /// @param data Data to process.
@@ -265,6 +283,9 @@ extern function MoveFileW(existingPath as wstr, newPath as wstr) from "kernel32.
 /// Returns get file attributes w.
 /// @internal
 extern function GetFileAttributesW(path as wstr) from "kernel32.dll" returns u32
+/// Read the attributes, last-write time and size in one native call.
+/// @internal
+extern function GetFileAttributesExW(path as wstr, level as int, info as bytes) from "kernel32.dll" returns bool
 /// Returns get last error.
 /// @internal
 extern function GetLastError() from "kernel32.dll" returns u32
@@ -303,6 +324,26 @@ end function
 /// @internal
 function _u64le8(b8)
   return b8[0] + b8[1] * 256 + b8[2] * 65536 + b8[3] * 16777216 + b8[4] * 4294967296 + b8[5] * 1099511627776 + b8[6] * 281474976710656 + b8[7] * 72057594037927936
+end function
+
+/// Return directory status, size and last-write time for the given path.
+/// @param path Non-empty filesystem path.
+function metadata(path)
+  if typeof(path) != "string" or path == "" or stringIndexOf(path, decode(bytes([0])), 0) >= 0 then return _fsErr("metadata: invalid path") end if
+  info = bytes(36, 0)
+  if not GetFileAttributesExW(path, 0, info) then return _fsErr("metadata: GetFileAttributesExW failed") end if
+  directory = (info[0] & std.fs.FileAttr.FILE_ATTRIBUTE_DIRECTORY) != 0
+  size = 0
+  if not directory then
+    sizeHigh = _u32le4(slice(info, 28, 4))
+    if sizeHigh >= 0x10000000 then return _fsErr("metadata: size exceeds the MiniLang integer range") end if
+    size = (sizeHigh << 32) | _u32le4(slice(info, 32, 4))
+  end if
+  // Divide each half of FILETIME by 10000 without constructing a 64-bit tick count.
+  timeHigh = _u32le4(slice(info, 24, 4))
+  lowTicks = timeHigh * 7296 + _u32le4(slice(info, 20, 4))
+  millis = timeHigh * 429496 + (lowTicks - lowTicks % 10000) / 10000
+  return FileMetadata(directory, size, millis - 11644473600000)
 end function
 
 /// Check whether a file or directory exists.

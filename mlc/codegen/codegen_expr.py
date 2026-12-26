@@ -15,7 +15,7 @@ from ..constants import (TAG_PTR, TAG_INT, TAG_BOOL, TAG_VOID, TAG_ENUM, TAG_FLO
                          ERR_CALL_NOT_CALLABLE, ERR_METHOD_NOT_FOUND, ERR_VOID_OP, ERR_INDEX_OOB, ERR_INDEX_TYPE, ERR_INDEX_TARGET_TYPE, ERR_MEMBER_TARGET_TYPE, ERR_MEMBER_NOT_FOUND, ERR_ARRAY_INIT_SIZE, ERR_TYPE_GUARD, OBJ_STRUCTTYPE, OBJ_BUILTIN, WIDEBUF_SIZE, )
 from ..errors import CompileError
 from ..tools import (align_up, enc_int, enc_bool, enc_void, enc_enum,
-                     align_to_mod, try_enc_float_immediate, wrap_i61,
+                     align_to_mod, normalize_numeric_constant, try_enc_float_immediate, wrap_i61,
                      extern_library_label_token)
 
 _F64_POS_HALF_BITS = int.from_bytes(struct.pack('<d', 0.5), 'little')
@@ -397,10 +397,7 @@ class CodegenExpr:
                     return self._OPT_NO
                 if isinstance(rv, (int, float)):
                     r = -rv
-                    # NaN remains a float, matching native normalization.
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(r)
                 return self._OPT_NO
             if op == '~':
                 if isinstance(rv, int) and not isinstance(rv, bool):
@@ -452,26 +449,17 @@ class CodegenExpr:
             # arithmetic / concat
             if op == '+':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv + rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv + rv)
                 if isinstance(lv, str) and isinstance(rv, str):
                     return lv + rv
                 return self._OPT_NO
             if op == '-':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv - rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv - rv)
                 return self._OPT_NO
             if op == '*':
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
-                    r = lv * rv
-                    if isinstance(r, float) and r.is_integer():
-                        return wrap_i61(int(r))
-                    return wrap_i61(r) if isinstance(r, int) else r
+                    return normalize_numeric_constant(lv * rv)
                 return self._OPT_NO
             if op == '/':
                 # Runtime division normalizes exact ints; but also returns void on div-by-0.
@@ -479,10 +467,7 @@ class CodegenExpr:
                 if isinstance(lv, (int, float)) and isinstance(rv, (int, float)) and not isinstance(lv, bool) and not isinstance(rv, bool):
                     if float(rv) == 0.0 or float(rv) != float(rv):
                         return self._OPT_NO
-                    r = float(lv) / float(rv)
-                    if r.is_integer():
-                        return wrap_i61(int(r))
-                    return float(r)
+                    return normalize_numeric_constant(float(lv) / float(rv))
                 return self._OPT_NO
             if op == 'div':
                 if (isinstance(lv, int) and isinstance(rv, int)
@@ -527,8 +512,6 @@ class CodegenExpr:
         if isinstance(v, bool) or v is self._OPT_NO:
             return None
         if isinstance(v, int):
-            return int(v)
-        if isinstance(v, float) and v.is_integer():
             return int(v)
         return None
 
@@ -598,8 +581,7 @@ class CodegenExpr:
         if binding is not None and getattr(binding, 'kind', None) != 'global':
             return None
         fields = (getattr(self, 'struct_fields', {}) or {}).get(name)
-        if name in (getattr(self, 'class_names', set()) or set()) and (
-                (getattr(self, 'struct_methods', {}) or {}).get(name, {}).get('init')):
+        if name in (getattr(self, 'class_names', set()) or set()):
             return None
         args = list(call.args)
         if (name == 'error' or not fields or not 1 <= len(fields) <= 8
@@ -1529,9 +1511,8 @@ class CodegenExpr:
     def _opt_emit_float_tree_normalize(self, slow: str) -> None:
         """Keep only a result that the ordinary normalizer would keep float.
 
-        Exact integers run the complete original tree; NaN remains a float.
-        This retains integer/integer precision and signed61 wrapping without
-        placing an integer result in the raw-double representation.
+        Representable exact integers run the original tree or its integer
+        continuation. Large results and NaN remain in floating-point form.
         """
         a = self.asm
         lid = self.new_label_id()
@@ -1541,7 +1522,9 @@ class CodegenExpr:
         a.cvtsi2sd_xmm_r64('xmm1', 'rax')
         a.ucomisd_xmm_xmm('xmm0', 'xmm1')
         a.jcc('p', l_float)
-        a.jcc('e', slow)
+        a.jcc('ne', l_float)
+        self._emit_float_integer_range_guard(l_float)
+        a.jmp(slow)
         a.mark(l_float)
         # Both exact-f32 and boxed-f64 values unbox to the original double.
         # Retain both conversions for their floating-point status effects.
@@ -1919,6 +1902,137 @@ class CodegenExpr:
             return 'obj_type_struct'
         return None
 
+    def _native_signature(self, expr, callback=False):
+        """Read the fixed, integer-register C signature of an indirect operation."""
+        if not isinstance(expr, self.ml.Str):
+            return None
+        result, opening, tail = expr.value.partition("(")
+        if not opening or not tail.endswith(")"):
+            return None
+        result = result.strip()
+        body = tail[:-1].strip()
+        params = [part.strip() for part in body.split(",")] if body else []
+        scalars = {"ptr", "i32", "u32", "i64", "u64", "size_t"}
+        allowed = scalars if callback else scalars | {"bytes", "cstr"}
+        if result not in scalars | {"void"} or any(p not in allowed for p in params):
+            return None
+        return result, params
+
+    def _emit_native_scalar_check(self, ty, invalid):
+        a = self.asm
+        if ty == "u32":
+            a.mov_r32_r32("r11d", "eax")
+        elif ty == "i32":
+            a.mov_r64_r64("r11", "rax")
+            a.shl_r64_imm8("r11", 32)
+            a.sar_r64_imm8("r11", 32)
+        else:
+            if ty in ("u64", "size_t"):
+                a.test_r64_r64("rax", "rax")
+                a.jcc("s", invalid)
+            a.mov_r64_r64("r11", "rax")
+            a.shl_r64_imm8("r11", 3)
+            a.sar_r64_imm8("r11", 3)
+        a.cmp_r64_r64("r11", "rax")
+        a.jcc("ne", invalid)
+
+    def _emit_native_call(self, node):
+        a = self.asm
+        args = node.args
+        sig = self._native_signature(args[1]) if len(args) >= 2 else None
+        if not sig or self.target not in ("windows-x64", "linux-x64"):
+            raise self.error("nativeCall requires a literal C signature on Windows or Linux x64", node)
+        result, params = sig
+        count = len(params)
+        if len(args) != count + 2 or count > 32:
+            raise self.error("nativeCall argument count must match the signature (maximum 32)", node)
+
+        size = (1 + 2 * count) * 8
+        root = self.alloc_expr_temps(size)
+        lid = self.new_label_id()
+        invalid = f"native_call_invalid_{lid}"
+        done = f"native_call_done_{lid}"
+        self.emit_expr(args[0])
+        a.mov_r64_r64("r11", "rax")
+        a.and_r64_imm("r11", 7)
+        a.cmp_r64_imm("r11", TAG_INT)
+        a.jcc("ne", invalid)
+        a.cmp_r64_imm("rax", TAG_INT)
+        a.jcc("le", invalid)
+        a.mov_membase_disp_r64("rsp", root, "rax")
+        for i, expr in enumerate(args[2:]):
+            self.emit_expr(expr)
+            a.mov_membase_disp_r64("rsp", root + (1 + i) * 8, "rax")
+        slots = root + (1 + count) * 8
+        for i, ty in enumerate(params):
+            a.mov_r64_membase_disp("rax", "rsp", root + (1 + i) * 8)
+            if ty == "ptr":
+                a.mov_r64_r64("r11", "rax")
+                a.and_r64_imm("r11", 7)
+                integer_or_null = f"native_call_ptr_{lid}_{i}"
+                a.cmp_r64_imm("r11", TAG_INT)
+                a.jcc("e", integer_or_null)
+                a.cmp_r64_imm("r11", TAG_VOID)
+                a.jcc("ne", invalid)
+                a.mark(integer_or_null)
+            abi = "u64" if ty == "size_t" else ("i64" if ty == "u32" else ty)
+            self._emit_extern_arg_to_native(abi, invalid, node.pos)
+            if ty not in ("bytes", "cstr"):
+                self._emit_native_scalar_check(ty, invalid)
+            a.shl_rax_imm8(3)
+            a.or_rax_imm8(TAG_INT)
+            a.mov_membase_disp_r64("rsp", slots + i * 8, "rax")
+
+        threaded = self.native_threads_possible
+        if threaded:
+            self.used_helpers.update({"fn_gc_native_enter", "fn_gc_native_leave"})
+            self.emit_gc_release_handoffs()
+            a.call("fn_gc_native_enter")
+        linux = self.is_elf_target
+        regs = ("rdi", "rsi", "rdx", "rcx", "r8", "r9") if linux else ("rcx", "rdx", "r8", "r9")
+        shadow = 0 if linux else 32
+        save = align_up(shadow + max(0, count - len(regs)) * 8, 16)
+        frame = save + (176 if linux else 0)
+        if frame:
+            a.sub_rsp_imm32(frame)
+        if linux:
+            for i, reg in enumerate(("rdi", "rsi")):
+                a.mov_membase_disp_r64("rsp", save + i * 8, reg)
+            for i in range(10):
+                a.movdqu_membase_disp_xmm("rsp", save + 16 + i * 16, f"xmm{i + 6}")
+        for i in range(count):
+            reg = regs[i] if i < len(regs) else "rax"
+            a.mov_r64_membase_disp(reg, "rsp", frame + slots + i * 8)
+            a.sar_r64_imm8(reg, 3)
+            if i >= len(regs):
+                a.mov_membase_disp_r64("rsp", shadow + (i - len(regs)) * 8, reg)
+        a.mov_r64_membase_disp("rax", "rsp", frame + root)
+        a.sar_rax_imm8(3)
+        a.call_rax()
+        if linux:
+            for i, reg in enumerate(("rdi", "rsi")):
+                a.mov_r64_membase_disp(reg, "rsp", save + i * 8)
+            for i in range(10):
+                a.movdqu_xmm_membase_disp(f"xmm{i + 6}", "rsp", save + 16 + i * 16)
+        if frame:
+            a.add_rsp_imm32(frame)
+        if threaded:
+            a.call("fn_gc_native_leave")
+        if result in ("i64", "u64", "size_t", "ptr"):
+            self._emit_native_scalar_check(result, invalid)
+        if result == "u32":
+            a.mov_r32_r32("eax", "eax")
+            a.shl_rax_imm8(3)
+            a.or_rax_imm8(TAG_INT)
+        else:
+            self._emit_extern_ret_from_native("u64" if result == "size_t" else result, node.pos)
+        a.jmp(done)
+        a.mark(invalid)
+        self._emit_make_error_const(ERR_EXTERN_CONVERSION, "Invalid nativeCall address, argument or result")
+        a.mark(done)
+        self.free_expr_temps(size)
+        self._emit_auto_errprop()
+
     def _native_callback_qname_of(self, expr: Any) -> Optional[str]:
         """Resolve a compile-time function name for nativeCallback(fn, mode)."""
         ml = self.ml
@@ -2023,6 +2137,117 @@ class CodegenExpr:
         a.shr_r64_imm8("rax", 3)
         a.jmp(l_done)
 
+    def _emit_typed_native_callback(self, fn_qn, signature, node):
+        sig = self._native_signature(signature, callback=True)
+        if not sig or self.target not in ("windows-x64", "linux-x64"):
+            raise self.error("nativeCallback requires a literal C signature on Windows or Linux x64", node)
+        result, params = sig
+        fn = self.user_functions[fn_qn]
+        if len(params) != len(fn.params) or len(params) > 6 or fn.variadic_index >= 0 or self._is_declared_instance_method(fn_qn):
+            raise self.error("nativeCallback requires a fixed-arity function matching the signature (maximum 6)", node)
+        a = self.asm
+        lid = self.new_label_id()
+        entry = f"native_typed_cb_{lid}"
+        after = entry + "_after"
+        failed = entry + "_failed"
+        result_ready = entry + "_result"
+        restore = entry + "_restore"
+        running = entry + "_running"
+        linux = self.is_elf_target
+        library = bool(self.heap_config.get("library_mode"))
+        threaded = self.native_threads_possible
+        incoming = ("rdi", "rsi", "rdx", "rcx", "r8", "r9") if linux else ("rcx", "rdx", "r8", "r9")
+        managed = ("rcx", "rdx", "r8", "r9")
+        saved = ("rbx", "rbp", "rsi", "rdi", "r12", "r13", "r14", "r15")
+        # Six outgoing Win64 arguments, six saved incoming arguments, state
+        # and result slots, library boundary record, Win64 nonvolatile XMMs.
+        frame = 344
+        a.lea_rax_rip(entry)
+        a.shl_rax_imm8(3)
+        a.or_rax_imm8(TAG_INT)
+        a.jmp(after)
+        a.mark(entry)
+        for reg in saved:
+            a.push_reg(reg)
+        a.sub_rsp_imm32(frame)
+        for i in range(len(params)):
+            reg = incoming[i] if i < len(incoming) else "rax"
+            if i >= len(incoming):
+                a.mov_r64_membase_disp(reg, "rsp", frame + 64 + 40 + (i - 4) * 8)
+            a.mov_membase_disp_r64("rsp", 48 + i * 8, reg)
+        if not linux:
+            for i in range(10):
+                a.movdqu_membase_disp_xmm("rsp", 176 + i * 16, f"xmm{i + 6}")
+        if library:
+            a.lea_r64_membase_disp("rcx", "rsp", 112)
+            a.call("ml_library_enter")
+            a.test_r64_r64("rax", "rax")
+            a.jcc("ne", failed)
+        elif self._uses_win_host_tls():
+            self.emit_win_host_callback_enter(112, failed, running)
+        elif threaded:
+            self.used_helpers.update({"fn_gc_native_enter", "fn_gc_native_leave"})
+            from .codegen_threads import THREAD_GC_STATE, GC_THREAD_NATIVE
+            a.mov_membase_disp_imm32("rsp", 96, 0, qword=False)
+            a.mov_r11_gs_qword_28()
+            a.mov_r32_membase_disp("eax", "r11", THREAD_GC_STATE)
+            a.cmp_r32_imm("eax", GC_THREAD_NATIVE)
+            a.jcc("ne", running)
+            a.mov_membase_disp_imm32("rsp", 96, 1, qword=False)
+            a.call("fn_gc_native_leave")
+            a.mark(running)
+        for i, ty in enumerate(params):
+            a.mov_r64_membase_disp("rax", "rsp", 48 + i * 8)
+            if ty == "u32":
+                a.mov_r32_r32("eax", "eax")
+            elif ty == "i32":
+                a.shl_rax_imm8(32)
+                a.sar_rax_imm8(32)
+            else:
+                self._emit_native_scalar_check(ty, entry + "_zero")
+            a.shl_rax_imm8(3)
+            a.or_rax_imm8(TAG_INT)
+            if i < 4:
+                a.mov_r64_r64(managed[i], "rax")
+            else:
+                a.mov_membase_disp_r64("rsp", 32 + (i - 4) * 8, "rax")
+        a.mov_r64_imm64("r10", enc_void())
+        a.call("fn_user_" + fn_qn)
+        if result != "void":
+            converted = entry + "_converted"
+            self._emit_native_callback_ret_lresult(entry + "_tag", converted)
+            a.mark(converted)
+            self._emit_native_scalar_check(result, entry + "_zero")
+            a.jmp(result_ready)
+        a.mark(entry + "_zero")
+        a.xor_r32_r32("eax", "eax")
+        a.mark(result_ready)
+        if library:
+            a.lea_r64_membase_disp("rcx", "rsp", 112)
+            a.call("ml_library_leave")
+        elif self._uses_win_host_tls():
+            self.emit_win_host_callback_leave(112, entry + "_resume")
+        elif threaded:
+            a.mov_membase_disp_r64("rsp", 104, "rax")
+            a.mov_r32_membase_disp("eax", "rsp", 96)
+            a.test_r64_r64("rax", "rax")
+            a.jcc("e", entry + "_resume")
+            a.call("fn_gc_native_enter")
+            a.mark(entry + "_resume")
+            a.mov_r64_membase_disp("rax", "rsp", 104)
+        a.jmp(restore)
+        a.mark(failed)
+        a.xor_r32_r32("eax", "eax")
+        a.mark(restore)
+        if not linux:
+            for i in range(10):
+                a.movdqu_xmm_membase_disp(f"xmm{i + 6}", "rsp", 176 + i * 16)
+        a.add_rsp_imm32(frame)
+        for reg in reversed(saved):
+            a.pop_reg(reg)
+        a.ret()
+        a.mark(after)
+
     def _emit_native_callback_wndproc(self, fn_qn: str, node: Any) -> None:
         """Emit a native Win64 WNDPROC callback thunk for a top-level MiniLang function."""
         fn = (getattr(self, 'user_functions', {}) or {}).get(str(fn_qn))
@@ -2054,16 +2279,20 @@ class CodegenExpr:
         a.push_reg("r14")
         a.push_reg("r15")
         library_callback = bool(self.heap_config.get('library_mode'))
-        if library_callback:
+        host_callback = self._uses_win_host_tls()
+        if library_callback or host_callback:
             a.sub_rsp_imm32(296)
             for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
                 a.mov_membase_disp_r64('rsp', 32 + index * 8, register)
             for register in range(6, 16):
                 a.movdqu_membase_disp_xmm('rsp', 128 + (register - 6) * 16, f'xmm{register}')
-            a.lea_r64_membase_disp('rcx', 'rsp', 64)
-            a.call('ml_library_enter')
-            a.test_r64_r64('rax', 'rax')
-            a.jcc('ne', ret_zero_lbl + '_boundary_failed')
+            if library_callback:
+                a.lea_r64_membase_disp('rcx', 'rsp', 64)
+                a.call('ml_library_enter')
+                a.test_r64_r64('rax', 'rax')
+                a.jcc('ne', ret_zero_lbl + '_boundary_failed')
+            else:
+                self.emit_win_host_callback_enter(64, ret_zero_lbl + '_boundary_failed', cb_lbl + '_running')
             for index, register in enumerate(('rcx', 'rdx', 'r8', 'r9')):
                 a.mov_r64_membase_disp(register, 'rsp', 32 + index * 8)
         else:
@@ -2084,9 +2313,12 @@ class CodegenExpr:
         self._emit_native_callback_ret_lresult(ret_zero_lbl, ret_done_lbl)
 
         a.mark(ret_done_lbl)
-        if library_callback:
-            a.lea_r64_membase_disp('rcx', 'rsp', 64)
-            a.call('ml_library_leave')
+        if library_callback or host_callback:
+            if library_callback:
+                a.lea_r64_membase_disp('rcx', 'rsp', 64)
+                a.call('ml_library_leave')
+            else:
+                self.emit_win_host_callback_leave(64, cb_lbl + '_resume')
             a.jmp(ret_zero_lbl + '_boundary_restore')
             a.mark(ret_zero_lbl + '_boundary_failed')
             a.xor_r32_r32('eax', 'eax')
@@ -2483,7 +2715,7 @@ class CodegenExpr:
         return str(abi_ty)
 
     def _emit_extern_arg_to_native(self, abi_ty: Any, fail_label: str, pos: Any, *,
-                                   wbuf_label: Optional[str] = None) -> None:
+                                   wstr_roots: Optional[tuple[int, int]] = None) -> None:
         """Convert MiniLang value in RAX to native Win64-ABI representation in RAX.
 
         On type mismatch, jumps to `fail_label`.
@@ -2621,6 +2853,8 @@ class CodegenExpr:
 
         # --- wstr: TAG_PTR OBJ_STRING -> native wchar_t* (UTF-16 in temp buffer); void->NULL ---
         if t in ("wstr", "wstring"):
+            assert wstr_roots is not None
+            source_off, buffer_off = wstr_roots
             lid = self.new_label_id()
             lbl_ptr = f"L_extarg_wstr_ptr_{lid}"
             lbl_void = f"L_extarg_wstr_void_{lid}"
@@ -2641,19 +2875,36 @@ class CodegenExpr:
             a.cmp_r32_imm("edx", OBJ_STRING)
             a.jne(fail_label)
 
-            # MultiByteToWideChar(CP_UTF8,0, src,-1, wbuf, WIDEBUF_SIZE/2)
+            # UTF-16 needs at most one unit per UTF-8 byte, plus the NUL.
+            # Leave space for the managed bytes header in the 32-bit size.
+            a.mov_r32_membase_disp("ecx", "rax", 4)
+            a.cmp_r32_imm("ecx", 0x7FFFFFFA)
+            a.jcc("a", fail_label)
+            a.inc_r32("ecx")
+            a.shl_r64_imm8("rcx", 1)
+            a.xor_r32_r32("edx", "edx")
+            a.call("fn_bytes_alloc")
+            a.mov_membase_disp_r64("rsp", buffer_off, "rax")
+
+            # The input and destination remain rooted through the native call.
+            a.lea_r64_membase_disp("r10", "rax", 8)
+            a.mov_r32_membase_disp("r11d", "rax", 4)
+            a.shr_r64_imm8("r11", 1)
             a.mov_rcx_imm32(65001)
             a.xor_r32_r32("edx", "edx")
-            a.lea_r64_membase_disp("r8", "rax", 8)  # src bytes
-            a.mov_r32_imm32("r9d", 0xFFFFFFFF)  # -1 (NUL-terminated)
-            a.lea_r11_rip(wbuf_label or "widebuf")  # dst buffer
-            a.mov_membase_disp_r64("rsp", 0x20, "r11")  # arg5: dst
-            a.mov_membase_disp_imm32("rsp", 0x28, (WIDEBUF_SIZE // 2), qword=True)  # arg6: cchWideChar
+            a.mov_r64_membase_disp("r8", "rsp", source_off)
+            a.add_r64_imm("r8", 8)
+            a.mov_r32_imm32("r9d", 0xFFFFFFFF)
+            # Reserve shadow space and both stack arguments independently.
+            a.sub_rsp_imm8(0x30)
+            a.mov_membase_disp_r64("rsp", 0x20, "r10")
+            a.mov_membase_disp_r64("rsp", 0x28, "r11")
             a.call_rip_qword("iat_MultiByteToWideChar")
-
-            # return wchar_t* = wbuf
-            a.lea_rax_rip(wbuf_label or "widebuf")
-            a.jmp(lbl_ok)
+            a.add_rsp_imm8(0x30)
+            a.test_r32_r32("eax", "eax")
+            a.je(fail_label)
+            a.mov_r64_membase_disp("rax", "rsp", buffer_off)
+            a.add_rax_imm8(8)
 
             a.mark(lbl_ok)
             return
@@ -3052,9 +3303,17 @@ class CodegenExpr:
         cleanup_label = f"L_extern_cleanup_{self.new_label_id()}"
         done_label = f"L_extern_done_{self.new_label_id()}"
 
-        # Root-stash original MiniLang arg values so later arg evaluation can't GC-free them.
-        roots_size = max(0, given * 8)
-        roots_off = self.alloc_expr_temps(roots_size) if roots_size else 0
+        wide_args = {
+            i for i, param in enumerate(params[:given])
+            if not (isinstance(param, dict) and param.get("out"))
+            and self._abi_ty_to_str(param).strip().lower() in ("wstr", "wstring")
+        }
+        # Keep the original values and UTF-16 allocations live. Reserve private
+        # native slots for wide calls so nested argument evaluation cannot reuse them.
+        local_size = (given + len(wide_args) + (len(params) if wide_args else 0)) * 8
+        roots_off = self.alloc_expr_temps(local_size) if local_size else 0
+        wide_off = roots_off + given * 8
+        native_off = wide_off + len(wide_args) * 8 if wide_args else self.call_temp_base
 
         out_offsets: dict[int, int] = {}
         out_sizes: dict[int, int] = {}
@@ -3073,39 +3332,37 @@ class CodegenExpr:
             for zoff in range(0, out_bytes, 8):
                 a.mov_membase_disp_imm32('rsp', out_base + zoff, 0, qword=True)
 
-        # Pick stable temp wide buffers for wstr args.
-        wpool = getattr(self, "ext_widebuf_labels", None) or ["widebuf"]
-
         for i, (arg_expr, abi_ty) in enumerate(zip(e.args, params)):
             self.emit_expr(arg_expr)  # -> RAX tagged
-            if roots_size:
-                a.mov_membase_disp_r64("rsp", roots_off + i * 8, "rax")
+            source_off = roots_off + i * 8
+            a.mov_membase_disp_r64("rsp", source_off, "rax")
 
-            wbuf = None
+            wstr_roots = None
+            if i in wide_args:
+                wstr_roots = (source_off, wide_off)
+                wide_off += 8
             is_out = isinstance(abi_ty, dict) and bool(abi_ty.get('out', False))
             abi_name = self._abi_ty_to_str(abi_ty).strip().lower()
-            if abi_name in ("wstr", "wstring"):
-                wbuf = wpool[i % len(wpool)]
 
             preserve_pointer = self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer'))
             if preserve_pointer:
                 self._emit_extern_arg_to_native('ptr', fail_label, e.pos)
                 a.mov_r64_membase_disp('rax', 'rsp', roots_off + i * 8)
-                a.mov_membase_disp_r64('rsp', self.call_temp_base + i * 8, 'rax')
+                a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
             elif is_out:
                 # Explicit out arguments are already tagged native addresses;
                 # omitted calls below synthesize the same representation.
-                a.mov_membase_disp_r64("rsp", self.call_temp_base + i * 8, "rax")
+                a.mov_membase_disp_r64("rsp", native_off + i * 8, "rax")
             elif abi_name in ("double", "f32"):
                 self.emit_to_double_xmm(0, fail_label)
-                a.movsd_membase_disp_xmm("rsp", self.call_temp_base + i * 8, "xmm0")
+                a.movsd_membase_disp_xmm("rsp", native_off + i * 8, "xmm0")
             else:
-                self._emit_extern_arg_to_native(abi_ty, fail_label, e.pos, wbuf_label=wbuf)  # RAX = native
+                self._emit_extern_arg_to_native(abi_ty, fail_label, e.pos, wstr_roots=wstr_roots)  # RAX = native
 
                 # Store native args GC-safe as TAG_INT on stack.
                 a.shl_rax_imm8(3)
                 a.or_rax_imm8(TAG_INT)
-                a.mov_membase_disp_r64("rsp", self.call_temp_base + i * 8, "rax")
+                a.mov_membase_disp_r64("rsp", native_off + i * 8, "rax")
 
         # Omitted trailing out parameters receive pointers to zeroed, thread-local
         # native storage in the current MiniLang stack frame.
@@ -3113,7 +3370,7 @@ class CodegenExpr:
             a.lea_r64_membase_disp('rax', 'rsp', out_base + out_offsets[i])
             a.shl_rax_imm8(3)
             a.or_rax_imm8(TAG_INT)
-            a.mov_membase_disp_r64('rsp', self.call_temp_base + i * 8, 'rax')
+            a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
 
         # Native code may block indefinitely. Publish a stable stack-root chain
         # before entering it so stop-the-world GC need not wait for the OS call.
@@ -3130,9 +3387,9 @@ class CodegenExpr:
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
             if abi_name in ("double", "f32") and not is_out:
-                a.movsd_xmm_membase_disp(xregs[i], "rsp", self.call_temp_base + i * 8)
+                a.movsd_xmm_membase_disp(xregs[i], "rsp", native_off + i * 8)
             else:
-                a.mov_r64_membase_disp(regs[i], "rsp", self.call_temp_base + i * 8)
+                a.mov_r64_membase_disp(regs[i], "rsp", native_off + i * 8)
                 if self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer')):
                     self._emit_extern_pointer_register(regs[i])
                 else:
@@ -3142,7 +3399,7 @@ class CodegenExpr:
             param = params[i]
             abi_name = self._abi_ty_to_str(param).strip().lower()
             is_out = isinstance(param, dict) and bool(param.get('out', False))
-            a.mov_r64_membase_disp("rax", "rsp", self.call_temp_base + i * 8)
+            a.mov_r64_membase_disp("rax", "rsp", native_off + i * 8)
             if self.target == 'macos-arm64' and (is_out or abi_name in ('ptr', 'pointer')):
                 self._emit_extern_pointer_register('rax')
             elif abi_name not in ("double", "f32") or is_out:
@@ -3208,8 +3465,8 @@ class CodegenExpr:
         a.mark(cleanup_label)
         if out_bytes:
             self.free_expr_temps(out_bytes)
-        if roots_size:
-            self.free_expr_temps(roots_size)
+        if local_size:
+            self.free_expr_temps(local_size)
 
         a.mark(done_label)
 
@@ -3234,7 +3491,6 @@ class CodegenExpr:
         if not externs:
             return
 
-        wpool = getattr(self, 'ext_widebuf_labels', None) or ['widebuf']
         stub_labels = getattr(self, 'extern_stub_labels', {}) or {}
 
         for qn, sig in externs.items():
@@ -3268,9 +3524,16 @@ class CodegenExpr:
             # Local layout:
             # - [rsp+0x20..] is reserved for outgoing stack args (and WinAPI helper arg slots)
             # - We store tagged args and converted native args above that.
+            wide_args = {
+                i for i, param in enumerate(params)
+                if not (isinstance(param, dict) and param.get("out"))
+                and self._abi_ty_to_str(param).strip().lower() in ("wstr", "wstring")
+            }
             tag_off = align_up(0x40 + out_args * 8, 16)
-            native_off = tag_off + nargs * 8
-            required = native_off + nargs * 8
+            wide_off = tag_off + nargs * 8
+            native_off = wide_off + len(wide_args) * 8
+            root_rec_off = native_off + nargs * 8
+            required = root_rec_off + (24 if wide_args else 0)
             # Ensure we have room for WinAPI helper arg slots up to [rsp+0x38].
             required = max(required, 0x40)
             # Ensure we have room for outgoing args (if many args).
@@ -3305,14 +3568,20 @@ class CodegenExpr:
                 a.mov_r64_membase_disp('rax', 'rsp', src_disp)
                 a.mov_membase_disp_r64('rsp', tag_off + i * 8, 'rax')
 
+            if wide_args:
+                self.emit_gc_clear_root_slots(wide_off, native_off)
+                self.emit_gc_push_root_frame(root_rec_off, tag_off, native_off)
+
             # Convert tagged args -> native (stored untagged in locals).
             for i, abi_ty in enumerate(params):
-                a.mov_r64_membase_disp('rax', 'rsp', tag_off + i * 8)
-                wbuf = None
+                source_off = tag_off + i * 8
+                a.mov_r64_membase_disp('rax', 'rsp', source_off)
+                wstr_roots = None
+                if i in wide_args:
+                    wstr_roots = (source_off, wide_off)
+                    wide_off += 8
                 is_out = isinstance(abi_ty, dict) and bool(abi_ty.get('out', False))
                 abi_name = self._abi_ty_to_str(abi_ty).strip().lower()
-                if abi_name in ('wstr', 'wstring'):
-                    wbuf = wpool[i % len(wpool)]
                 if is_out:
                     if self.target == 'macos-arm64':
                         self._emit_extern_arg_to_native('ptr', l_fail, pos)
@@ -3323,7 +3592,7 @@ class CodegenExpr:
                     self.emit_to_double_xmm(0, l_fail)
                     a.movsd_membase_disp_xmm('rsp', native_off + i * 8, 'xmm0')
                 else:
-                    self._emit_extern_arg_to_native(abi_ty, l_fail, pos, wbuf_label=wbuf)
+                    self._emit_extern_arg_to_native(abi_ty, l_fail, pos, wstr_roots=wstr_roots)
                     a.mov_membase_disp_r64('rsp', native_off + i * 8, 'rax')
 
             if threaded_native:
@@ -3382,6 +3651,8 @@ class CodegenExpr:
                                         f"Extern call failed: {qn} (argument type mismatch or conversion failure)", )
 
             a.mark(l_done)
+            if wide_args:
+                self.emit_gc_pop_root_frame(root_rec_off)
             if frame <= 0x7F:
                 a.add_rsp_imm8(frame)
             else:
@@ -4045,7 +4316,7 @@ class CodegenExpr:
             cands.append(fpref + qn)
         return cands
 
-    def _qname_of(self, expr: Any) -> Optional[str]:
+    def _qname_of(self, expr: Any, call_arity: Optional[int] = None) -> Optional[str]:
         """Resolve compile-time qualified-name calls (Var or Member-chain).
 
         Returns a qualified name only when it can be resolved to a known
@@ -4109,7 +4380,8 @@ class CodegenExpr:
         smap = getattr(self, 'struct_static_methods', {}) or {}
         for sq in self._qname_with_prefixes(struct_qn_m):
             md = smap.get(sq) or {}
-            fn_qn = md.get(meth)
+            overload = md.get(f"__ml_overload${meth}${call_arity}") if call_arity is not None else None
+            fn_qn = overload or md.get(meth)
             if fn_qn:
                 return str(fn_qn)
 
@@ -7192,6 +7464,13 @@ class CodegenExpr:
             if callee_expr is None:
                 callee_expr = getattr(e, 'func', None)
 
+            if isinstance(callee_expr, ml.Member):
+                static_target = self._qname_of(callee_expr, len(e.args))
+                if static_target is not None:
+                    method_name = static_target.rsplit(".", 1)[-1]
+                    if method_name.startswith("__ml_overload$"):
+                        callee_expr.name = method_name
+
             # Native Thread object methods. They intentionally share the member-call
             # spelling with user structs but dispatch by the reserved OBJ_THREAD id.
             if (isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None
@@ -7304,7 +7583,7 @@ class CodegenExpr:
 
             # --- OOP-style struct methods: obj.method(args...)  (implicit `this`) ---
             # Compiled as dynamic dispatch on receiver.struct_id -> direct call of the hoisted method function.
-            if isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None:
+            if isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr, len(e.args)) is None:
                 mname = getattr(callee_expr, 'name', None)
                 if mname is None:
                     mname = getattr(callee_expr, 'field', None)
@@ -7328,7 +7607,12 @@ class CodegenExpr:
                     known_type = self._opt_expr_known_type(tgt)
                     known_qname = (known_type.split(':', 1)[1]
                                    if isinstance(known_type, str) and known_type.startswith('struct:') else None)
-                    known_method = ((getattr(self, 'struct_methods', {}) or {}).get(known_qname, {}) or {}).get(mname)
+                    methods = (getattr(self, 'struct_methods', {}) or {}).get(known_qname, {})
+                    overload_prefix = f"__ml_overload${mname}$"
+                    overload = methods.get(overload_prefix + str(len(args)))
+                    known_method = overload or methods.get(mname)
+                    if known_method is None and any(name.startswith(overload_prefix) for name in methods):
+                        raise self.error(f"No overload of '{mname}' accepts {len(args)} arguments", e)
                     known_def = ((getattr(self, 'user_functions', {}) or {}).get(known_method)
                                  if known_method is not None else None)
                     if known_def is not None:
@@ -7340,11 +7624,13 @@ class CodegenExpr:
                     elif any(name is not None for name in list(getattr(e, 'arg_names', []) or [])):
                         raise self.error("Named method arguments require a statically known struct receiver", e)
                     total = 1 + len(args)  # receiver + normalized explicit args
-                    if native_semantics.active(self):
+                    if native_semantics.active(self) and not mname.startswith("__ml_method$"):
                         self._emit_native_semantic_call(f'method:{mname}:{len(args)}', [tgt] + args, e)
                         return
                     polymorphic_known = known_qname in (getattr(self, 'polymorphic_class_names', set()) or set())
-                    if (known_def is not None and not polymorphic_known and not dynamic_dispatch
+                    # The receiver type selects an overload set. The dispatcher
+                    # still calls the selected signature virtually.
+                    if (known_def is not None and (overload or not polymorphic_known) and not dynamic_dispatch
                             and len(list(getattr(known_def, 'params', []) or [])) == total):
                         inline_used = int((getattr(self, '_inline_emitted_bytes', {}) or {}).get(known_method, 0) or 0)
                         if not self.debug_info and inline_used < self._pgo_inline_budget(known_method) and known_method in (getattr(self, 'inline_functions', {}) or {}):
@@ -7572,7 +7858,7 @@ class CodegenExpr:
 
                         return
 
-            callee_name = self._qname_of(callee_expr) if callee_expr is not None else None
+            callee_name = self._qname_of(callee_expr, len(e.args)) if callee_expr is not None else None
             if callee_name is not None:
                 callee_name = self._apply_import_alias(str(callee_name))
                 if (callee_name in self.struct_fields
@@ -7594,7 +7880,7 @@ class CodegenExpr:
             # We use `void` (not a null pointer) so that if a `this` access slips through,
             # runtime errors are safer than a null dereference.
             call_args = list(getattr(e, 'args', []) or [])
-            raw_class_constructor = (list(getattr(e, 'arg_names', []) or [])[:1] == ['__ml_raw_ctor'])
+            raw_class_constructor = (list(getattr(e, 'arg_names', []) or [])[:1] == ['__ml_raw_ctor$'])
             if raw_class_constructor:
                 e.arg_names = [None] * len(call_args)
 
@@ -9319,6 +9605,10 @@ class CodegenExpr:
                 self._emit_auto_errprop()
                 return
 
+            if callee_name == 'nativeCall' and self.target != 'macos-arm64':
+                self._emit_native_call(e)
+                return
+
             if callee_name == '__ml_native_call0':
                 if len(e.args) != 1 or self.target not in ('windows-x64', 'linux-x64'):
                     raise self.error("__ml_native_call0 requires one address on Windows or Linux x64", e)
@@ -9453,6 +9743,9 @@ class CodegenExpr:
                     return
                 if mode == "wndproc" and self.target == "windows-x64":
                     self._emit_native_callback_wndproc(fn_qn, e)
+                    return
+                if self._native_signature(e.args[1], callback=True):
+                    self._emit_typed_native_callback(fn_qn, e.args[1], e)
                     return
                 raise self.error(f"nativeCallback: unsupported callback ABI '{mode}'", e)
 
@@ -9685,6 +9978,19 @@ class CodegenExpr:
                 ctor_arity = (getattr(self, 'class_constructor_arities', {}) or {}).get(sname)
                 if ctor_arity is not None and not raw_class_constructor:
                     full_name = f'__ml_ctor${sname}${ctor_arity[1]}'
+                    if ctor_arity[2]:
+                        owner = (self.current_qname_prefix or "").rstrip(".").removesuffix(".__static__")
+                        scope = 2 if owner == sname else int(sname in self.class_ancestors.get(owner, []))
+                        target, message = ml.resolve_constructor(ctor_arity[2], e, scope)
+                        if message:
+                            raise self.error(f"{message} for {sname}", e)
+                        if target:
+                            full_name = f'__ml_ctor${sname}${target.name}'
+                        else:
+                            scope = max((ml._ctor_access(m) for m in ctor_arity[2]
+                                         if ml._ctor_access(m) <= scope), default=0)
+                            suffix = f"access{scope}$" if scope else ""
+                            full_name = f'__ml_ctor${sname}${suffix}{len(e.args)}'
                     full_fn = (getattr(self, 'user_functions', {}) or {}).get(full_name)
                     if full_fn is None:
                         raise self.error(f"Missing constructor for class '{sname}'", e)
@@ -9758,7 +10064,9 @@ class CodegenExpr:
                         self._emit_binary_field_store(str(binary_layout['types'][i]).lower(),
                                                       'r11', 8 + int(binary_layout['offsets'][i]), field_failure)
                         continue
-                    if i < len(field_contracts) and field_contracts[i][0]:
+                    if raw_class_constructor and isinstance(arg, ml.TypeGuard) and arg.binding_write == 4:
+                        a.mov_rax_imm64(enc_void())
+                    elif i < len(field_contracts) and field_contracts[i][0]:
                         field_ty, field_optional = field_contracts[i]
                         guarded_arg = ml.TypeGuard(arg, str(field_ty), bool(field_optional), 2)
                         for attr in ('_pos', '_filename'):

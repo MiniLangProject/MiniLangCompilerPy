@@ -12,7 +12,7 @@ struct Blob
 A view into a Space. The address is invalid after Space.close().
 
 
-Source: `std/memory.ml:160`
+Source: `std/memory.ml:158`
 
 ## Members
 
@@ -24,7 +24,7 @@ address
 ```
 
 
-Source: `std/memory.ml:162`
+Source: `std/memory.ml:160`
 
 <a id="method-method-std-memory-blob-len-function-len-std-memory-ml-1703873344"></a>
 ### len
@@ -36,7 +36,7 @@ function len()
 Returns the byte length recorded for this blob. Returns: The blob payload length, including after its owning space is closed.
 
 
-Source: `std/memory.ml:167`
+Source: `std/memory.ml:165`
 
 <a id="method-method-std-memory-blob-nativeptr-function-nativeptr-std-memory-ml-1807817136"></a>
 ### nativePtr
@@ -48,7 +48,7 @@ function nativePtr()
 Native payload address for APIs that accept ptr. Caller owns its lifetime. Returns: The native payload address, or zero when the owning space is closed.
 
 
-Source: `std/memory.ml:187`
+Source: `std/memory.ml:185`
 
 <a id="method-method-std-memory-blob-read-function-read-offset-count-std-memory-ml-220286094"></a>
 ### read
@@ -65,7 +65,7 @@ Copy a range to an ordinary MiniLang bytes object. Returns: A managed bytes copy
 | `count` | `dynamic` | — | Number of bytes to copy, including zero. |
 
 
-Source: `std/memory.ml:175`
+Source: `std/memory.ml:173`
 
 <a id="field-field-std-memory-blob-size-size-std-memory-ml-910140226"></a>
 ### size
@@ -75,7 +75,7 @@ size
 ```
 
 
-Source: `std/memory.ml:163`
+Source: `std/memory.ml:161`
 
 <a id="field-field-std-memory-blob-space-space-std-memory-ml-1033017556"></a>
 ### space
@@ -85,7 +85,7 @@ space
 ```
 
 
-Source: `std/memory.ml:161`
+Source: `std/memory.ml:159`
 
 <a id="method-method-std-memory-blob-tobytes-function-tobytes-std-memory-ml-1633885254"></a>
 ### toBytes
@@ -97,4 +97,4 @@ function toBytes()
 Copies this entire blob into an ordinary managed bytes value. Returns: The copied bytes, or an error if the owning space is closed.
 
 
-Source: `std/memory.ml:181`
+Source: `std/memory.ml:179`
