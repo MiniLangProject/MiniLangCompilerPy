@@ -2,7 +2,7 @@
 
 This reference covers language syntax, runtime behavior, standard-library basics,
 native interop and examples. For installation, compiler commands and current
-release information, see the [repository README](../README.md).
+release information, see the [repository README](https://github.com/MiniLangProject/MiniLangCompilerPy).
 For classes, inheritance, interfaces and overrides, see the
 [OOP guide](OOP.md).
 
@@ -464,7 +464,7 @@ storage for the first 32 distinct array pairs and grow a traced managed workspac
 as needed. The previous 256-pending-element failure is removed. Deep comparison
 can allocate and collect, and memory exhaustion follows the normal fatal
 allocator path. Shared read-only comparisons are supported; unsynchronized
-concurrent mutation remains a data race. See the [1.3.13 source notes](../RELEASE_NOTES_1.3.13.md)
+concurrent mutation remains a data race. See the [1.3.13 source notes](https://github.com/MiniLangProject/MiniLangCompilerPy/blob/v1.3.47/RELEASE_NOTES_1.3.13.md)
 for semantics, costs and validation limits.
 
 ### Multiline literals + trailing commas
@@ -935,6 +935,12 @@ base-typed variable dispatch to the concrete object's override; `is Base` also
 recognizes descendants. Classes share the existing struct object representation,
 so `typeof(instance)` remains `"struct"`. `super` calls accept positional and
 named arguments, including inherited defaults.
+
+Public class methods with fixed parameter lists support [overloading](OOP.md#method-overloads) in Classic and Modern. A derived
+class can add a signature or use `override` to replace an inherited instance
+signature. `super.method(...)` selects an overload from the base class and
+calls the inherited implementation directly. The overload rules use argument
+count, runtime types and default parameters.
 
 [Class-named constructors](OOP.md#class-named-constructors) support overloading.
 Write `function Person(name as string)` in Classic or `Person(string name)` in
@@ -2032,7 +2038,7 @@ formats the application accepts. Open, control and close calls for one player
 must stay serialized on the same application thread, and `close()` should be
 called deterministically.
 Build, deployment, UI-handle and integration-test details are in the
-[native media bridge guide](../native/video/README.md).
+[native media bridge guide](https://github.com/MiniLangProject/MiniLangCompilerPy/blob/v1.3.47/native/video/README.md).
 
 ### Unit testing with `std.test` and `mltest`
 

@@ -55,7 +55,10 @@ file-std-math-ec-field-ml-268487580.html
 file-std-math-ec-ml-1208508325.html
 file-std-math-ec-parameters-ml-524344567.html
 file-std-math-ec-prime-ml-405918986.html
+file-std-math-linear-ml-2042170813.html
+file-std-math-matrix-ml-1070069554.html
 file-std-math-ml-790065500.html
+file-std-math-vector-ml-860049452.html
 file-std-memory-ml-1319876651.html
 file-std-native-memory-ml-2143220010.html
 file-std-net-ipv4-ml-1749966118.html
@@ -143,6 +146,9 @@ package-std-math-ec-curves-1922234442.html
 package-std-math-ec-field-574251774.html
 package-std-math-ec-parameters-20341895.html
 package-std-math-ec-prime-215734402.html
+package-std-math-linear-639853924.html
+package-std-math-matrix-1890070285.html
+package-std-math-vector-2127246131.html
 package-std-memory-416298807.html
 package-std-native-memory-2126320164.html
 package-std-net-1906042111.html
@@ -220,6 +226,8 @@ type-std-math-ec-curve-809359197.html
 type-std-math-ec-curves-domain-996866360.html
 type-std-math-ec-field-field-1351998012.html
 type-std-math-ec-point-238442812.html
+type-std-math-matrix-lu-557950318.html
+type-std-math-matrix-matrix-1174809664.html
 type-std-memory-blob-1179798916.html
 type-std-memory-space-607530231.html
 type-std-net-ipv4interfaceaddress-401059601.html

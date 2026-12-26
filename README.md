@@ -9,6 +9,7 @@ is written in MiniLang and provides ready-to-run compiler packages.
 
 The reference compiler is distributed as source. See the [latest release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/latest),
 [release notes](RELEASE_NOTES_1.3.47.md) and [changelog](CHANGELOG.md).
+The [documentation site](https://minilangproject.github.io/MiniLangCompilerPy/) links the guides and the searchable standard-library API.
 
 The built-in packer supports Linux x64 shared objects: `--emit library --target
 linux-x64 --pack` produces a drop-in `.so` that unpacks itself from `DT_INIT`
@@ -233,9 +234,9 @@ MinUX still uses that runtime-free, single-expression `i64` mode.
 
 - Dynamic values with optional checked type annotations, functions, closures,
   arrays, bytes, structs, enums, packages and imports.
-- Classes with single inheritance, virtual methods, `override`, `super`,
-  abstract and final members, constructors, visibility rules and inherited
-  interfaces. See the [OOP guide](docs/OOP.md).
+- Classes with single inheritance, virtual methods, overloaded constructors
+  and methods, `override`, `super`, visibility, abstract/final members and
+  inherited interfaces. See the [OOP guide](docs/OOP.md).
 - `binary struct` and `binary class` for fixed-width native layouts with traced `bytes`, `string` and `array` references.
   See [binary layout](docs/LANGUAGE_REFERENCE.md#binary-layout).
 - Native threads, synchronization, managed tasks and a shared garbage-collected
@@ -313,7 +314,7 @@ also emit and link `.mlo` objects. Both compiler implementations are expected
 to produce identical target bytes for the same supported inputs, options and
 target. Version 1.3.2 restored this parity for the OOP regression programs;
 see the [parity guide](COMPILER_PARITY.md) and
-[1.3.25 verification report](docs/reports/release-1.3.25-version-matrix.json).
+[1.3.47 verification report](https://github.com/MiniLangProject/MiniLangCompilerML/blob/v1.3.47/docs/reports/release-1.3.47-version-matrix.json).
 
 ## Documentation and development
 
@@ -333,13 +334,12 @@ see the [parity guide](COMPILER_PARITY.md) and
 | Native crypto, checksums and CPU features | [Native primitives](docs/NATIVE_PRIMITIVES.md) |
 | Compression and platform services | [Platform services](docs/PLATFORM_SERVICES.md) |
 | Stateful standard-library methods | [API and measurements](docs/reports/STDLIB_OOP_2026-11-14.md) |
-| Executable packing | [Packing guide](docs/EXECUTABLE_PACKING.md) |
-
-Use `--pack` for optional dependency-free PE/ELF packing. Packed programs
-decompress their code in memory at startup; the measured size and startup
-tradeoff is in the [evaluation](docs/reports/NATIVE_PACKING_2026-11-14.md).
-| Generated `std` API | [MiniDoc output](docs/api/std/markdown/README.md) |
+| Executable packing | [Packing guide](docs/EXECUTABLE_PACKING.md) · [Size and startup measurements](docs/reports/NATIVE_PACKING_2026-11-14.md) |
+| Standard-library API | [Searchable HTML](https://minilangproject.github.io/MiniLangCompilerPy/api/std/html/) · [Repository reference](docs/api/std/markdown/README.md) |
 | Changes and releases | [Changelog](CHANGELOG.md) · [Releases](https://github.com/MiniLangProject/MiniLangCompilerPy/releases) |
+
+To regenerate the standard-library reference, run `minidoc --config minidoc-std.toml` with [MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0).
+Review any warnings in the [generation diagnostics](https://minilangproject.github.io/MiniLangCompilerPy/api/std/html/diagnostics.html).
 
 Run the Python regression suite from the repository root on a supported host:
 

@@ -51,6 +51,7 @@
 | [std/json.ml](File-std-json-ml-1048898616.md) | `std.json` | no | 41 |
 | [std/math.ml](File-std-math-ml-790065500.md) | `std.math` | no | 53 |
 | [std/math/_bigint_montgomery.ml](File-std-math-bigint-montgomery-ml-641303389.md) | `std.math._bigint_montgomery` | no | 2 |
+| [std/math/_linear.ml](File-std-math-linear-ml-2042170813.md) | `std.math._linear` | no | 25 |
 | [std/math/bigint.ml](File-std-math-bigint-ml-521902704.md) | `std.math.bigint` | no | 54 |
 | [std/math/ec.ml](File-std-math-ec-ml-1208508325.md) | `std.math.ec` | no | 56 |
 | [std/math/ec/_binary.ml](File-std-math-ec-binary-ml-459129392.md) | `std.math.ec._binary` | no | 22 |
@@ -58,6 +59,8 @@
 | [std/math/ec/_prime.ml](File-std-math-ec-prime-ml-405918986.md) | `std.math.ec._prime` | no | 2 |
 | [std/math/ec/curves.ml](File-std-math-ec-curves-ml-349752178.md) | `std.math.ec.curves` | no | 11 |
 | [std/math/ec/field.ml](File-std-math-ec-field-ml-268487580.md) | `std.math.ec.field` | no | 34 |
+| [std/math/matrix.ml](File-std-math-matrix-ml-1070069554.md) | `std.math.matrix` | no | 40 |
+| [std/math/vector.ml](File-std-math-vector-ml-860049452.md) | `std.math.vector` | no | 20 |
 | [std/memory.ml](File-std-memory-ml-1319876651.md) | `std.memory` | no | 84 |
 | [std/net.ml](File-std-net-ml-1989130045.md) | `std.net` | no | 156 |
 | [std/net/_ipv4.ml](File-std-net-ipv4-ml-1749966118.md) | `std.net._ipv4` | no | 7 |

@@ -323,7 +323,7 @@ Read an IEEE-754 single-precision value in big-endian order.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:971`
+Source: `std/bytes.ml:970`
 
 <a id="function-function-std-bytes-readf32le-function-readf32le-b-off-std-bytes-ml-330561459"></a>
 ### readF32LE
@@ -340,7 +340,7 @@ Read an IEEE-754 single-precision value in little-endian order. Bit-exact for ev
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:953`
+Source: `std/bytes.ml:952`
 
 <a id="function-function-std-bytes-readf64be-function-readf64be-b-off-std-bytes-ml-4550293"></a>
 ### readF64BE
@@ -357,7 +357,7 @@ Read an IEEE-754 double-precision value in big-endian order.
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:1009`
+Source: `std/bytes.ml:1008`
 
 <a id="function-function-std-bytes-readf64le-function-readf64le-b-off-std-bytes-ml-413677381"></a>
 ### readF64LE
@@ -374,7 +374,7 @@ Read an IEEE-754 double-precision value in little-endian order. Bit-exact for ev
 | `off` | `dynamic` | — | Value supplied for `off`. |
 
 
-Source: `std/bytes.ml:991`
+Source: `std/bytes.ml:990`
 
 <a id="function-function-std-bytes-readi64be-function-readi64be-b-off-std-bytes-ml-1392030531"></a>
 ### readI64BE
@@ -648,7 +648,7 @@ Write an IEEE-754 single-precision value in big-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:1053`
+Source: `std/bytes.ml:1052`
 
 <a id="function-function-std-bytes-writef32le-function-writef32le-b-off-value-std-bytes-ml-648840358"></a>
 ### writeF32LE
@@ -666,7 +666,7 @@ Write an IEEE-754 single-precision value in little-endian order. Integers and fl
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:1030`
+Source: `std/bytes.ml:1029`
 
 <a id="function-function-std-bytes-writef64be-function-writef64be-b-off-value-std-bytes-ml-1374522374"></a>
 ### writeF64BE
@@ -684,7 +684,7 @@ Write an IEEE-754 double-precision value in big-endian order.
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:1101`
+Source: `std/bytes.ml:1100`
 
 <a id="function-function-std-bytes-writef64le-function-writef64le-b-off-value-std-bytes-ml-435777982"></a>
 ### writeF64LE
@@ -702,7 +702,7 @@ Write an IEEE-754 double-precision value in little-endian order. Integers and fl
 | `value` | `dynamic` | — | Value to process. |
 
 
-Source: `std/bytes.ml:1078`
+Source: `std/bytes.ml:1077`
 
 <a id="function-function-std-bytes-writei64be-function-writei64be-b-off-value-std-bytes-ml-1655328366"></a>
 ### writeI64BE
@@ -919,7 +919,7 @@ Return the bytewise XOR of two equal-length sequences.
 | `b` | `dynamic` | — | Second input value. |
 
 
-Source: `std/bytes.ml:1124`
+Source: `std/bytes.ml:1123`
 
 <a id="function-function-std-bytes-xorinplace-function-xorinplace-a-b-std-bytes-ml-1831427983"></a>
 ### xorInPlace
@@ -936,4 +936,4 @@ XOR b into a in place; both sequences must have equal length.
 | `b` | `dynamic` | — | Second input value. |
 
 
-Source: `std/bytes.ml:1163`
+Source: `std/bytes.ml:1162`

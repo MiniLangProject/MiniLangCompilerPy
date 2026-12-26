@@ -1,0 +1,16 @@
+title: "MiniLangCompilerPy"
+description: "Python reference and bootstrap compiler for MiniLang."
+theme: jekyll-theme-cayman
+show_downloads: false
+plugins:
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: default
+exclude:
+  - api/std/markdown
+  - api/compiler/markdown
