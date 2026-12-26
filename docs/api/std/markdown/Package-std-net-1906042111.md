@@ -57,6 +57,7 @@
 - [`std.net.tcpAccept`](File-std-net-ml-1989130045.md#function-function-std-net-tcpaccept-function-tcpaccept-serversocket-std-net-ml-1658993728) — function
 - [`std.net.tcpAcceptPeer`](File-std-net-ml-1989130045.md#function-function-std-net-tcpacceptpeer-function-tcpacceptpeer-serversocket-std-net-ml-324030640) — function
 - [`std.net.tcpConnect`](File-std-net-ml-1989130045.md#function-function-std-net-tcpconnect-function-tcpconnect-host-port-std-net-ml-1793379633) — function
+- [`std.net.tcpConnectHost`](File-std-net-ml-1989130045.md#function-function-std-net-tcpconnecthost-function-tcpconnecthost-host-port-milliseconds-std-net-ml-876734407) — function
 - [`std.net.TcpConnection`](Type-std-net-tcpconnection-1977985074.md) — struct
 - [`std.net.tcpListen`](File-std-net-ml-1989130045.md#function-function-std-net-tcplisten-function-tcplisten-port-backlog-std-net-ml-2129811236) — function
 - [`std.net.tcpListenAddress`](File-std-net-ml-1989130045.md#function-function-std-net-tcplistenaddress-function-tcplistenaddress-host-port-backlog-std-net-ml-1591213138) — function

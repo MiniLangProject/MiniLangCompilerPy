@@ -12,7 +12,7 @@ struct TcpListener
 Owned TCP listener that creates owned accepted connections.
 
 
-Source: `std/net.ml:1447`
+Source: `std/net.ml:1544`
 
 ## Members
 
@@ -26,7 +26,7 @@ function accept()
 Accept one connection and transfer ownership to its wrapper.
 
 
-Source: `std/net.ml:1479`
+Source: `std/net.ml:1576`
 
 <a id="method-method-std-net-tcplistener-acceptpeer-function-acceptpeer-std-net-ml-1895220488"></a>
 ### acceptPeer
@@ -38,7 +38,7 @@ function acceptPeer()
 Return [connection, peerIp, peerPort].
 
 
-Source: `std/net.ml:1487`
+Source: `std/net.ml:1584`
 
 <a id="method-method-std-net-tcplistener-close-function-close-std-net-ml-111048440"></a>
 ### close
@@ -50,7 +50,7 @@ function close()
 Close the listening socket once; repeat calls return true.
 
 
-Source: `std/net.ml:1495`
+Source: `std/net.ml:1592`
 
 <a id="field-field-std-net-tcplistener-closed-closed-std-net-ml-1621450730"></a>
 ### closed
@@ -62,7 +62,7 @@ closed
 Whether the listening socket was closed.
 
 
-Source: `std/net.ml:1451`
+Source: `std/net.ml:1548`
 
 <a id="field-field-std-net-tcplistener-handle-handle-std-net-ml-1888570442"></a>
 ### handle
@@ -74,7 +74,7 @@ handle
 Native listening socket.
 
 
-Source: `std/net.ml:1449`
+Source: `std/net.ml:1546`
 
 <a id="method-method-std-net-tcplistener-isclosed-function-isclosed-std-net-ml-1652573844"></a>
 ### isClosed
@@ -86,7 +86,7 @@ function isClosed()
 Report the listening socket's closed state.
 
 
-Source: `std/net.ml:1504`
+Source: `std/net.ml:1601`
 
 <a id="static_method-static-method-std-net-tcplistener-listen-static-function-listen-port-backlog-std-net-ml-307585415"></a>
 ### listen
@@ -103,7 +103,7 @@ Listen on all IPv4 addresses.
 | `backlog` | `dynamic` | — | Pending connection limit. |
 
 
-Source: `std/net.ml:1456`
+Source: `std/net.ml:1553`
 
 <a id="static_method-static-method-std-net-tcplistener-listenaddress-static-function-listenaddress-host-port-backlog-std-net-ml-383965123"></a>
 ### listenAddress
@@ -121,7 +121,7 @@ Listen on a specific IPv4 address.
 | `backlog` | `dynamic` | — | Pending connection limit. |
 
 
-Source: `std/net.ml:1466`
+Source: `std/net.ml:1563`
 
 <a id="method-method-std-net-tcplistener-rawhandle-function-rawhandle-std-net-ml-1151365744"></a>
 ### rawHandle
@@ -133,4 +133,4 @@ function rawHandle()
 Borrow the listening handle without transferring ownership.
 
 
-Source: `std/net.ml:1473`
+Source: `std/net.ml:1570`

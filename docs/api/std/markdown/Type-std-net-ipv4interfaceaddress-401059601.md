@@ -12,7 +12,7 @@ struct IPv4InterfaceAddress
 A local IPv4 unicast address and the state and capabilities of its interface.
 
 
-Source: `std/net.ml:489`
+Source: `std/net.ml:493`
 
 ## Members
 
@@ -24,7 +24,7 @@ address
 ```
 
 
-Source: `std/net.ml:490`
+Source: `std/net.ml:494`
 
 <a id="field-field-std-net-ipv4interfaceaddress-isloopback-isloopback-std-net-ml-2017096873"></a>
 ### isLoopback
@@ -34,7 +34,7 @@ isLoopback
 ```
 
 
-Source: `std/net.ml:492`
+Source: `std/net.ml:496`
 
 <a id="field-field-std-net-ipv4interfaceaddress-isup-isup-std-net-ml-558153473"></a>
 ### isUp
@@ -44,7 +44,7 @@ isUp
 ```
 
 
-Source: `std/net.ml:491`
+Source: `std/net.ml:495`
 
 <a id="field-field-std-net-ipv4interfaceaddress-supportsmulticast-supportsmulticast-std-net-ml-1377331023"></a>
 ### supportsMulticast
@@ -54,4 +54,4 @@ supportsMulticast
 ```
 
 
-Source: `std/net.ml:493`
+Source: `std/net.ml:497`

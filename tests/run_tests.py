@@ -370,7 +370,7 @@ def test_codegen_structure(*, name: str, tests_root: Path, mlc_runner: Path) -> 
 
 def test_compiler_version_cli(*, name: str, mlc_runner: Path) -> TestResult:
     """Both documented version switches must print the stable release version."""
-    expected = "MiniLang Compiler 1.3.47"
+    expected = "MiniLang Compiler 1.3.48"
     outputs: list[str] = []
     for flag in ("-version", "--version"):
         result = run_cmd([sys.executable, str(mlc_runner), flag], cwd=mlc_runner.parent)
@@ -645,6 +645,9 @@ def test_linux_x64_target(*, name: str, mlc_runner: Path, tests_root: Path) -> T
         (tests_root / "crypto_modern.ml", ["crypto_modern: all checks passed"], []),
         (tests_root / "shared_value.ml", ["[OK] portable native shared-value snapshots"], []),
         (tests_root / "platform_services.ml", ["=== PLATFORM SERVICES DONE ==="], []),
+        (tests_root / "process_direct.ml", ["OK std.process direct subprocess"], []),
+        (tests_root / "http_client.ml", ["OK std.net HTTP client"], []),
+        (tests_root / "app_stdlib.ml", ["OK application stdlib"], []),
         (tests_root / "stdlib_oop_services.ml", ["STD OOP SERVICES [OK]"], []),
         (tests_root / "thread_features.ml",
          ["[OK] synchronized worker output", "[OK] native threads, global GC heap and synchronization"], []),
@@ -4460,7 +4463,7 @@ def main() -> int:
     tests: list[Callable[[], TestResult]] = []
 
     tests.append(lambda: test_compiler_version_cli(
-        name="compiler CLI reports version 1.3.47", mlc_runner=mlc_runner))
+        name="compiler CLI reports version 1.3.48", mlc_runner=mlc_runner))
     tests.append(lambda: test_object_pipeline_compat_cli(
         name="Python --object-pipeline compatibility flag preserves target bytes", mlc_runner=mlc_runner))
     tests.append(lambda: test_formatter_cli(
@@ -4815,6 +4818,12 @@ def main() -> int:
          bytes_64bit_ml, "[OK] bytes 64-bit"),
         ("process_spawn.ml (shell capture, exit codes and large output)",
          process_spawn_ml, "OK std.process"),
+        ("process_direct.ml (separate output, process lifecycle and argv)",
+         tests_root / "process_direct.ml", "OK std.process direct subprocess"),
+        ("http_client.ml (loopback HTTP framing and streamed bodies)",
+         tests_root / "http_client.ml", "OK std.net HTTP client"),
+        ("app_stdlib.ml (CLI, CSV, TOML, timestamps and logging)",
+         tests_root / "app_stdlib.ml", "OK application stdlib"),
         ("net_ipv6.ml (IPv6 parse/format, resolver and poll)",
          net_ipv6_ml, "OK std.net ipv6"),
         ("json_runtime.ml (strict JSON parsing, shortest round-trip output)",

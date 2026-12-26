@@ -15,6 +15,7 @@
 - [`std.io.file.create`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-create-function-create-path-std-io-file-ml-118505396) — function
 - [`std.io.file.CREATE_ALWAYS`](File-std-io-file-ml-2074692665.md#constant-constant-std-io-file-create-always-const-create-always-2-std-io-file-ml-1337061932) — constant
 - [`std.io.file.CREATE_NEW`](File-std-io-file-ml-2074692665.md#constant-constant-std-io-file-create-new-const-create-new-1-std-io-file-ml-2052795847) — constant
+- [`std.io.file.createDirectories`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-createdirectories-function-createdirectories-path-std-io-file-ml-971221346) — function
 - [`std.io.file.createDirectory`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-createdirectory-function-createdirectory-path-std-io-file-ml-1346524798) — function
 - [`std.io.file.createDurable`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-createdurable-function-createdurable-path-std-io-file-ml-1821741618) — function
 - [`std.io.file.createNew`](File-std-io-file-ml-2074692665.md#function-function-std-io-file-createnew-function-createnew-path-std-io-file-ml-1821480312) — function

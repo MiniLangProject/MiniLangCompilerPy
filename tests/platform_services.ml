@@ -1,8 +1,11 @@
 import std.console as console
 import std.crypto as crypto
 import std.encoding.hex as hex
+import std.encoding.utf8 as utf8
 import std.fs as fs
+import std.io.buffered as buffered
 import std.io.file as file
+import std.io.temp as temp
 import std.net as net
 import std.path as path
 import std.platform as platform
@@ -32,6 +35,55 @@ function check(condition, label)
   if not condition then print "[FAIL] " + label; return false end if
   print "[OK] " + label
   return true
+end function
+
+function checkFilesystemHelpers(directory)
+  first = path.join(directory, "ä")
+  nested = path.join(first, "nested")
+  if not check(file.createDirectories(nested + path.separator()) == true, "create directories with trailing separator") then return false end if
+  if not check(file.createDirectories(nested) == true, "create directories is idempotent") then return false end if
+  handle = temp.createFile(nested)
+  sample = bytes("aä🌍\r\n\nxyz")
+  if not check(handle.append(sample, 0, len(sample)) == 0 and handle.close(), "exclusive temporary file") then return false end if
+  second = temp.createFile(nested)
+  ok = check(handle.path != second.path, "temporary paths are unique")
+  second.close()
+  fs.delete(second.path)
+#if TARGET_OS != "minux"
+  defaultTemp = temp.createFile()
+  ok = check(fs.isFile(defaultTemp.path), "default temporary directory") and ok
+  defaultTemp.close()
+  fs.delete(defaultTemp.path)
+#endif
+  info = fs.metadata(handle.path)
+  ok = check(not info.isDirectory and info.size == len(sample) and fs.metadata(nested).isDirectory, "filesystem metadata") and ok
+#if TARGET_OS != "minux"
+  ok = check(typeof(info.modifiedUnixMillis) == "int" and info.modifiedUnixMillis > 0, "metadata modification time") and ok
+#endif
+  ok = check(typeof(try(file.createDirectories(path.join(handle.path, "bad")))) == "error", "create directories rejects a file component") and ok
+  reader = buffered.openRead(handle.path, 2)
+  ok = check(typeof(try(reader.readLine(2))) == "error", "line limit across buffers") and ok
+  ok = check(reader.readLine(8) == "aä🌍", "retry line with CRLF and split UTF-8") and ok
+  ok = check(reader.readLine(0) == "", "empty line") and ok
+  output = bytes(4, 33)
+  ok = check(reader.readInto(output, 1, 2) == 2 and output == bytes("!xy!"), "buffered read preserves surrounding bytes") and ok
+  ok = check(reader.readLine(16) == "z" and typeof(reader.readLine(16)) == "void", "unterminated final line and EOF") and ok
+  ok = check(reader.close() and reader.close() and typeof(try(reader.readLine(16))) == "error", "reader close") and ok
+  fs.delete(handle.path)
+  file.removeDirectory(nested)
+  file.removeDirectory(first)
+  return ok
+end function
+
+function checkUtf8()
+  text = "aä🌍"
+  cursor = utf8.cursor(text)
+  ok = check(utf8.length(text) == 3 and utf8.sub(text, 1, 1) == "ä" and utf8.sub(text, 3, 10) == "", "Unicode scalar count and slice")
+  ok = check(utf8.reverse(text) == "🌍äa" and utf8.encode(127757) == "🌍", "Unicode reverse and encode") and ok
+  ok = check(cursor.next() == 97 and cursor.next() == 228 and cursor.next() == 127757 and typeof(cursor.next()) == "void", "Unicode cursor offsets") and ok
+  ok = check(not utf8.isValid(bytes([0xC0, 0x80])) and not utf8.isValid(bytes([0xED, 0xA0, 0x80])) and not utf8.isValid(bytes([0xF4, 0x90, 0x80, 0x80])), "reject malformed Unicode scalars") and ok
+  ok = check(len(utf8.decodeBytes(bytes([0, 65]))) == 2 and typeof(try(utf8.decodeBytes(bytes([0xC3])))) == "error", "UTF-8 decode preserves NUL and rejects truncation") and ok
+  return ok
 end function
 
 function main(args)
@@ -87,6 +139,8 @@ function main(args)
   destinationPath = path.join(directory, "published.bin")
   createdDirectory = file.createDirectory(directory)
   if not check(createdDirectory == true, "file create directory") then return 2 end if
+  if not checkFilesystemHelpers(directory) then failed = true end if
+  if not checkUtf8() then failed = true end if
   handle = file.createDurable(sourcePath)
   if typeof(handle) == "error" then print "[FAIL] file create: " + handle.message; return 3 end if
   payload = bytes([1, 2, 3, 4, 5, 6])

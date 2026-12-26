@@ -25,19 +25,26 @@ source module imports it.
   lexical and do not touch the filesystem.
 - `std.process` provides the process ID, environment lookup, current directory
   lookup and current-directory changes.
-- `std.process` also runs child processes with pipes: `exec(command)`,
-  `capture(command)` and `captureOut(command)` return a `CaptureResult` with
-  the exit code, the captured standard output and standard error, and
-  `where(name)` resolves an executable through `PATHEXT`/`PATH`. Commands run
-  through the platform shell (`cmd.exe /c` on Windows, `/bin/sh -c` on Linux),
-  so quoting follows the shell rules of the target; output is read
-  incrementally, so large child output does not deadlock against the pipe
-  buffer. Exit codes are reported as signed values, and a child killed by a
-  signal reports the platform status instead of a fabricated zero.
+- `std.process.exec(command)` returns a shell command's exit code.
+  `capture(command)` combines stdout and stderr into
+  `CaptureResult.output`. `captureOut(command)` captures stdout and inherits
+  stderr. Both capture helpers return the exit code and drain output into
+  memory. `where(name)` resolves an executable through the platform search path.
 - `std.console` detects interactive input, disables Windows QuickEdit when
   requested, and reads echo-free secrets or confirmed passwords. Linux secret
   input uses `getpass`; the native temporary buffer is explicitly wiped before
   returning. Call `wipe` on caller-owned secret byte arrays after use.
+
+`std.process.spawn(executable, args, workingDirectory)` starts an executable
+directly on Windows and Linux. It preserves empty arguments, spaces and
+literal shell metacharacters. The child inherits the environment and receives
+EOF on stdin. The returned child exposes nonblocking `readStdout(limit)` and
+`readStderr(limit)` as separate byte streams. Each returns `void` while no
+bytes are ready and empty bytes at EOF. Drain both streams while a child may
+still be writing. Call `wait(milliseconds)` to obtain the exit code, or pass
+`-1` for an indefinite wait. `close()` terminates a still-running direct
+child, waits for it and releases its handles. Coordinate access before sharing
+a child between threads.
 
 ## Durable random-access files
 
@@ -95,6 +102,20 @@ copy, with a 1-MiB reusable buffer fallback (selected directly for WSL
 DrvFS). It rejects a source and destination that resolve to the same inode
 before truncating, including hard links and symlinks.
 
+Use `std.io.file.createDirectories(path)` to create missing parents. It
+succeeds when the directory already exists. `std.fs.metadata(path)` returns
+`isDirectory`, `size` and `modifiedUnixMillis`. The current MinUX backend
+returns `void` for the modification timestamp. `std.io.temp.createFile()`
+creates an exclusive temporary file and returns its open `FileHandle`. Close
+it and delete `handle.path` when done.
+
+`std.io.buffered.openRead(path, bufferSize)` opens an owned sequential reader.
+Use `readInto(buffer, offset, count)` for bytes or `readLine(maximumBytes)`
+for a validated UTF-8 line. `readLineBytes(maximumBytes)` exposes its raw bytes.
+Both line methods remove LF or CRLF and return `void` at EOF. The line can be
+retried with a higher bound after a size-limit error. Close the reader when
+done.
+
 ## Networking and TLS
 
 `std.net` now exposes reusable-address, keepalive, TCP no-delay and send/receive
@@ -115,13 +136,13 @@ network error rather than being truncated by the platform ABI.
 IPv6 is available next to the IPv4 helpers: `parseIPv6(text)` and
 `formatIPv6(bytes)` implement RFC 4291 text form with RFC 5952 canonical
 output (lowercase, no leading zeros, longest zero run compressed, IPv4-mapped
-forms preserved), `resolveAddress(host)` returns the first address of either
-family as raw bytes with its family tag, and the socket helpers accept the
-16-byte form. `pollSockets(sockets, timeoutMilliseconds)` waits for readiness
-through `WSAPoll` on Windows and `poll(2)` on Linux and returns one entry per
-socket with `readable`, `writable` and `failed` flags; a closed or invalid
-handle is reported as failed rather than raising. Name resolution uses the
-system resolver (`GetAddrInfoW`/`getaddrinfo`) and may block.
+forms preserved). `resolve(host)` returns a deduplicated list of address
+strings, with IPv6 before IPv4. `poll(sockets, timeoutMilliseconds)` waits for
+readiness through `WSAPoll` on Windows and `poll(2)` on Linux and returns
+`[socket, readable, writable, failed]` for each input socket.
+`tcpConnectHost(host, port, milliseconds)` accepts a host name or either
+numeric address family and applies a shared connection timeout after
+the system resolver returns.
 
 `tcpSendAll` sends directly from the source byte buffer even after a partial
 send. For allocation-free receives into an existing buffer, use
@@ -185,6 +206,21 @@ The same operations are now methods on the existing `tls.Stream` struct:
 and still does not close its borrowed TCP socket. A `TcpConnection` wrapper
 can provide that socket through `connection.rawHandle()`; close the stream
 before closing the connection.
+
+### HTTP URLs and streamed responses
+
+`std.net.url.parse` separates an absolute HTTP or HTTPS URL into its host,
+port, request target and optional fragment. Its percent helpers handle raw
+bytes and preserve literal plus signs on decoding.
+
+`std.net.http.open(method, address, headers, body, timeoutMilliseconds)`
+returns an owned response with its HTTP status and header pairs. Use
+`response.read(maximumBytes)` for incremental body reads, or
+`response.readAll(maximumBytes)` to collect a bounded body. The client handles
+HTTP/1.0 and HTTP/1.1 responses with Content-Length, chunked framing, or EOF
+framing. HTTPS inherits the native TLS provider's trust and hostname checks.
+The client uses one connection per request. Redirect statuses and their
+headers are returned to the caller. Close the response when finished.
 
 ## Bytes, floats and native memory
 
@@ -253,17 +289,43 @@ memory; split very large files into application-level chunks. Raw
 `std.compress.lz4.encode/decode` blocks interoperate with liblz4 when the
 caller supplies the exact uncompressed size.
 
-The crypto and compression backends currently expose one-shot native calls.
-An object that merely accumulates chunks before calling these functions would
-retain all input and increase copying, so no buffered pseudo-stream is added.
-Incremental hash or compression objects require genuinely incremental backend
-state and a separate format/lifecycle contract.
+`std.compress.deflate`, `std.compress.zlib` and `std.compress.gzip` compress
+with fixed Huffman coding and a 32 KiB match window, with stored blocks as a
+fallback. Their decoders accept stored, fixed and dynamic DEFLATE blocks and
+require an output limit. The zlib and gzip decoders verify checksums. The gzip
+decoder also handles concatenated members.
+
+`std.compress.zip.open(data)` indexes a classic single-disk archive. Use
+`archive.entries` to enumerate metadata and `archive.read(index, maximumBytes)`
+to verify and read stored or DEFLATE entries. ZIP support is read-only and
+operates on caller-provided bytes.
+
+## Text and application utilities
+
+- `std.encoding.utf8` validates UTF-8, encodes scalars and provides
+  `cursor(text)`, `length(text)`, `sub(text, start, count)` and `reverse(text)`.
+  These operations count Unicode scalars. Native string indexing and
+  `std.string.reverse` operate on UTF-8 bytes.
+- `std.encoding.csv` parses and writes CSV rows with quoting, doubled quotes
+  and embedded line endings.
+- `std.encoding.toml.parse` reads tables, arrays of tables, nested keys,
+  arrays, strings and scalar values into a configuration tree. Use
+  `table.get(key)` for literal field names. Integer and calendar ranges follow
+  MiniLang, floats must be finite, and timestamps have millisecond precision.
+- `std.time.rfc3339` parses and formats timestamps with explicit UTC offsets.
+- `std.cli.parse` accepts a set of `Option` specifications and returns named
+  option occurrences and positional arguments.
+- `std.log.create` returns a level-filtered logger with a console sink or a
+  caller-provided record callback.
 
 ## Target diagnostics and testing
 
 An unguarded Windows `.dll` import is a compile error for `--target linux-x64`.
 Use conditional compilation around platform-specific providers. The shared
-`tests/platform_services.ml` acceptance fixture exercises both native targets,
+`tests/platform_services.ml` acceptance fixture exercises both native targets.
+`tests/process_direct.ml` checks arguments and separate output streams,
+`tests/http_client.ml` uses loopback sockets to test HTTP framing, and
+`tests/app_stdlib.ml` covers the application utilities.
 `tests/stdlib_oop_services.ml` covers the resource-owning methods and wrappers,
 including PBKDF2 vectors, UUIDs, socket options, durable file operations,
 advisory lock conflicts and the TLS provider lifecycle. Run

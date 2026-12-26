@@ -4,6 +4,15 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.48 - 2026-12-26
+
+- Add portable directory creation, file metadata, temporary files, and
+  buffered sequential readers.
+- Add direct child processes with separate output streams, timed TCP
+  connections, URL helpers, and an HTTP/HTTPS client.
+- Add UTF-8 scalar operations, DEFLATE, zlib, gzip, and ZIP reading.
+- Add CLI option parsing, CSV, TOML, RFC 3339 timestamps, and logging.
+
 ## 1.3.47 - 2026-12-26
 
 - Support public method overloads in Classic and Modern syntax, including

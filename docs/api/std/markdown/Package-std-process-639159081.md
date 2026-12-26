@@ -20,4 +20,5 @@
 - [`std.process.MAX_PATH_BYTES`](File-std-process-ml-507069519.md#constant-constant-std-process-max-path-bytes-const-max-path-bytes-32768-std-process-ml-1282008749) — constant
 - [`std.process.PROCESS_ERR`](File-std-process-ml-507069519.md#constant-constant-std-process-process-err-const-process-err-261-std-process-ml-699786150) — constant
 - [`std.process.setCurrentDirectory`](File-std-process-ml-507069519.md#function-function-std-process-setcurrentdirectory-function-setcurrentdirectory-path-std-process-ml-2023618091) — function
+- [`std.process.spawn`](File-std-process-ml-507069519.md#function-function-std-process-spawn-function-spawn-executable-args-workingdirectory-void-std-process-ml-427673514) — function
 - [`std.process.where`](File-std-process-ml-507069519.md#function-function-std-process-where-function-where-executable-std-process-ml-2018803326) — function

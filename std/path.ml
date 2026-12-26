@@ -36,6 +36,41 @@ function _separatorByte(value)
 #endif
 end function
 
+/// Count the bytes in a root prefix, including a Windows drive or UNC share.
+/// @internal
+function _rootLength(raw)
+  length = len(raw)
+  if length == 0 then return 0 end if
+#if TARGET_OS == "windows"
+  start = 0
+  unc = length >= 2 and _separatorByte(raw[0]) and _separatorByte(raw[1])
+  if unc and length >= 4 and raw[2] == 63 and _separatorByte(raw[3]) then
+    start = 4
+    unc = length >= 8 and (raw[4] | 32) == 117 and (raw[5] | 32) == 110 and (raw[6] | 32) == 99 and _separatorByte(raw[7])
+    if unc then start = 8 end if
+  else if unc then
+    start = 2
+  end if
+  if unc then
+    for component = 1 to 2
+      while start < length and not _separatorByte(raw[start])
+        start = start + 1
+      end while
+      if start < length then start = start + 1 end if
+    end for
+    return start
+  end if
+  if length >= start + 2 and raw[start + 1] == 58 then
+    start = start + 2
+  end if
+  if start < length and _separatorByte(raw[start]) then return start + 1 end if
+  return start
+#else
+  if _separatorByte(raw[0]) then return 1 end if
+  return 0
+#endif
+end function
+
 /// Locate the final platform separator without copying the whole path.
 /// @internal
 function _lastSeparator(path)

@@ -12,7 +12,7 @@ enum Share
 Win32 file-sharing modes accepted by File.open().
 
 
-Source: `std/fs.ml:118`
+Source: `std/fs.ml:136`
 
 ## Members
 
@@ -26,7 +26,7 @@ FILE_SHARE_DELETE = 4
 Selects the file share delete value.
 
 
-Source: `std/fs.ml:126`
+Source: `std/fs.ml:144`
 
 <a id="enum_variant-enum-variant-std-fs-share-file-share-read-file-share-read-1-std-fs-ml-1112648545"></a>
 ### FILE_SHARE_READ
@@ -38,7 +38,7 @@ FILE_SHARE_READ = 1
 Selects the file share read value.
 
 
-Source: `std/fs.ml:122`
+Source: `std/fs.ml:140`
 
 <a id="enum_variant-enum-variant-std-fs-share-file-share-write-file-share-write-2-std-fs-ml-1312064384"></a>
 ### FILE_SHARE_WRITE
@@ -50,7 +50,7 @@ FILE_SHARE_WRITE = 2
 Selects the file share write value.
 
 
-Source: `std/fs.ml:124`
+Source: `std/fs.ml:142`
 
 <a id="enum_variant-enum-variant-std-fs-share-none-none-0-std-fs-ml-115501450"></a>
 ### NONE
@@ -62,4 +62,4 @@ NONE = 0
 Selects the none value.
 
 
-Source: `std/fs.ml:120`
+Source: `std/fs.ml:138`

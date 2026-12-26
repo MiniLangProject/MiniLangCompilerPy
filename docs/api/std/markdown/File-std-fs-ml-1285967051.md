@@ -30,7 +30,7 @@ Append bytes without reading or rewriting the existing file.
 | `data` | `dynamic` | — | Data to process. |
 
 
-Source: `std/fs.ml:855`
+Source: `std/fs.ml:896`
 
 <a id="function-function-std-fs-appendalltext-function-appendalltext-path-text-std-fs-ml-1086283032"></a>
 ### appendAllText
@@ -47,7 +47,7 @@ Append UTF-8 text without reading or rewriting the existing file.
 | `text` | `dynamic` | — | Text to process. |
 
 
-Source: `std/fs.ml:870`
+Source: `std/fs.ml:911`
 
 <a id="function-function-std-fs-copyfile-function-copyfile-sourcepath-destpath-overwrite-std-fs-ml-1522240000"></a>
 ### copyFile
@@ -65,7 +65,7 @@ Copy a file.
 | `overwrite` | `dynamic` | — | Value supplied for `overwrite`. |
 
 
-Source: `std/fs.ml:783`
+Source: `std/fs.ml:824`
 
 - [std.fs.Creation](Type-std-fs-creation-832674482.md) — enum
 <a id="function-function-std-fs-delete-function-delete-path-std-fs-ml-1227233521"></a>
@@ -82,7 +82,7 @@ Delete a file (treats "already missing" as success).
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:461`
+Source: `std/fs.ml:502`
 
 <a id="constant-constant-std-fs-delete-retry-count-const-delete-retry-count-30-std-fs-ml-1202020222"></a>
 ### DELETE_RETRY_COUNT
@@ -94,7 +94,7 @@ const DELETE_RETRY_COUNT = 30
 Track the delete retry count value used by this standard-library module.
 
 
-Source: `std/fs.ml:179`
+Source: `std/fs.ml:197`
 
 <a id="constant-constant-std-fs-delete-retry-sleep-ms-const-delete-retry-sleep-ms-5-std-fs-ml-1685798622"></a>
 ### DELETE_RETRY_SLEEP_MS
@@ -106,7 +106,7 @@ const DELETE_RETRY_SLEEP_MS = 5
 Track the delete retry sleep ms value used by this standard-library module.
 
 
-Source: `std/fs.ml:181`
+Source: `std/fs.ml:199`
 
 <a id="constant-constant-std-fs-dword-size-const-dword-size-4-std-fs-ml-1756870543"></a>
 ### DWORD_SIZE
@@ -118,7 +118,7 @@ const DWORD_SIZE = 4
 Track the dword size value used by this standard-library module.
 
 
-Source: `std/fs.ml:170`
+Source: `std/fs.ml:188`
 
 <a id="function-function-std-fs-exists-function-exists-path-std-fs-ml-72849833"></a>
 ### exists
@@ -134,7 +134,7 @@ Check whether a file or directory exists.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:306`
+Source: `std/fs.ml:347`
 
 <a id="constant-constant-std-fs-file-append-data-const-file-append-data-4-std-fs-ml-1043921299"></a>
 ### FILE_APPEND_DATA
@@ -146,9 +146,10 @@ const FILE_APPEND_DATA = 4
 Native access right that writes only at the current end of a file.
 
 
-Source: `std/fs.ml:177`
+Source: `std/fs.ml:195`
 
 - [std.fs.FileAttr](Type-std-fs-fileattr-1509238666.md) — enum
+- [std.fs.FileMetadata](Type-std-fs-filemetadata-1712919240.md) — struct
 <a id="function-function-std-fs-filesize-function-filesize-path-std-fs-ml-274199189"></a>
 ### fileSize
 
@@ -163,7 +164,7 @@ Get the size of a file in bytes.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:832`
+Source: `std/fs.ml:873`
 
 <a id="constant-constant-std-fs-find-data-size-const-find-data-size-592-std-fs-ml-870133523"></a>
 ### FIND_DATA_SIZE
@@ -175,7 +176,7 @@ const FIND_DATA_SIZE = 592
 Directory enumeration (FindFirstFileW/FindNextFileW).
 
 
-Source: `std/fs.ml:269`
+Source: `std/fs.ml:290`
 
 <a id="constant-constant-std-fs-find-name-len-const-find-name-len-520-std-fs-ml-689299188"></a>
 ### FIND_NAME_LEN
@@ -187,7 +188,7 @@ const FIND_NAME_LEN = 520
 Track the find name len value used by this standard-library module.
 
 
-Source: `std/fs.ml:273`
+Source: `std/fs.ml:294`
 
 <a id="constant-constant-std-fs-find-name-off-const-find-name-off-44-std-fs-ml-172511087"></a>
 ### FIND_NAME_OFF
@@ -199,7 +200,7 @@ const FIND_NAME_OFF = 44
 Track the find name off value used by this standard-library module.
 
 
-Source: `std/fs.ml:271`
+Source: `std/fs.ml:292`
 
 <a id="constant-constant-std-fs-invalid-file-attributes-const-invalid-file-attributes-4294967295-std-fs-ml-1562365268"></a>
 ### INVALID_FILE_ATTRIBUTES
@@ -211,7 +212,7 @@ const INVALID_FILE_ATTRIBUTES = 4294967295
 Track the invalid file attributes value used by this standard-library module.
 
 
-Source: `std/fs.ml:107`
+Source: `std/fs.ml:125`
 
 <a id="constant-constant-std-fs-invalid-handle-value-const-invalid-handle-value-1-std-fs-ml-446181979"></a>
 ### INVALID_HANDLE_VALUE
@@ -223,7 +224,7 @@ const INVALID_HANDLE_VALUE = -1
 Win32 constants (kept local to std.fs).
 
 
-Source: `std/fs.ml:105`
+Source: `std/fs.ml:123`
 
 <a id="constant-constant-std-fs-io-buf-size-const-io-buf-size-4096-std-fs-ml-1986717268"></a>
 ### IO_BUF_SIZE
@@ -235,7 +236,7 @@ const IO_BUF_SIZE = 4096
 Track the io buf size value used by this standard-library module.
 
 
-Source: `std/fs.ml:172`
+Source: `std/fs.ml:190`
 
 <a id="function-function-std-fs-isdir-function-isdir-path-std-fs-ml-1982632259"></a>
 ### isDir
@@ -251,7 +252,7 @@ Check whether a path is a directory.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:316`
+Source: `std/fs.ml:357`
 
 <a id="function-function-std-fs-isfile-function-isfile-path-std-fs-ml-137584197"></a>
 ### isFile
@@ -267,7 +268,7 @@ Check whether a path is a regular file.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:329`
+Source: `std/fs.ml:370`
 
 <a id="function-function-std-fs-joinpath-function-joinpath-base-name-std-fs-ml-1871291558"></a>
 ### joinPath
@@ -284,7 +285,7 @@ Join two path components using the Windows separator.
 | `name` | `dynamic` | — | Name of the requested item. |
 
 
-Source: `std/fs.ml:339`
+Source: `std/fs.ml:380`
 
 <a id="function-function-std-fs-listdir-function-listdir-path-std-fs-ml-1461247751"></a>
 ### listDir
@@ -300,7 +301,23 @@ List directory entries (names only, without '.' and '..').
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:414`
+Source: `std/fs.ml:455`
+
+<a id="function-function-std-fs-metadata-function-metadata-path-std-fs-ml-1856246137"></a>
+### metadata
+
+```ml
+function metadata(path)
+```
+
+Return directory status, size and last-write time for the given path.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | `dynamic` | — | Non-empty filesystem path. |
+
+
+Source: `std/fs.ml:327`
 
 <a id="function-function-std-fs-movefile-function-movefile-sourcepath-destpath-overwrite-std-fs-ml-190963024"></a>
 ### moveFile
@@ -318,7 +335,7 @@ Move/rename a file.
 | `overwrite` | `dynamic` | — | Value supplied for `overwrite`. |
 
 
-Source: `std/fs.ml:806`
+Source: `std/fs.ml:847`
 
 <a id="function-function-std-fs-readallbytes-function-readallbytes-path-std-fs-ml-290559245"></a>
 ### readAllBytes
@@ -334,7 +351,7 @@ Read all bytes from a file.
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:579`
+Source: `std/fs.ml:620`
 
 <a id="function-function-std-fs-readalllines-function-readalllines-path-std-fs-ml-1313468293"></a>
 ### readAllLines
@@ -350,7 +367,7 @@ Read a file as lines (split by '\n', trims a trailing '\r').
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:880`
+Source: `std/fs.ml:921`
 
 <a id="function-function-std-fs-readalltext-function-readalltext-path-std-fs-ml-1923171005"></a>
 ### readAllText
@@ -366,7 +383,7 @@ Read all text from a file (assumes UTF-8).
 | `path` | `dynamic` | — | Path to operate on. |
 
 
-Source: `std/fs.ml:697`
+Source: `std/fs.ml:738`
 
 - [std.fs.Share](Type-std-fs-share-399483706.md) — enum
 <a id="constant-constant-std-fs-write-retry-count-const-write-retry-count-30-std-fs-ml-1411592692"></a>
@@ -379,7 +396,7 @@ const WRITE_RETRY_COUNT = 30
 Track the write retry count value used by this standard-library module.
 
 
-Source: `std/fs.ml:183`
+Source: `std/fs.ml:201`
 
 <a id="constant-constant-std-fs-write-retry-sleep-ms-const-write-retry-sleep-ms-10-std-fs-ml-2115205390"></a>
 ### WRITE_RETRY_SLEEP_MS
@@ -391,7 +408,7 @@ const WRITE_RETRY_SLEEP_MS = 10
 Track the write retry sleep ms value used by this standard-library module.
 
 
-Source: `std/fs.ml:185`
+Source: `std/fs.ml:203`
 
 <a id="function-function-std-fs-writeallbytes-function-writeallbytes-path-data-std-fs-ml-354087299"></a>
 ### writeAllBytes
@@ -408,7 +425,7 @@ Write all bytes to a file (overwrites if it exists).
 | `data` | `dynamic` | — | Data to process. |
 
 
-Source: `std/fs.ml:562`
+Source: `std/fs.ml:603`
 
 <a id="function-function-std-fs-writealltext-function-writealltext-path-text-std-fs-ml-856051952"></a>
 ### writeAllText
@@ -425,4 +442,4 @@ Write all text to a file (overwrites if it exists).
 | `text` | `dynamic` | — | Text to process. |
 
 
-Source: `std/fs.ml:655`
+Source: `std/fs.ml:696`

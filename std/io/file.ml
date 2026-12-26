@@ -22,6 +22,9 @@ const LOCK_CONFLICT = 264
 const CLOSED_HANDLE = 265
 /// Track the max io count value used by this standard-library module.
 const MAX_IO_COUNT = 0x7FFFFFFF
+/// Default file permissions before applying the POSIX process umask.
+/// @internal
+const DEFAULT_FILE_MODE = 0x1B6
 
 /// Represents file handle.
 struct FileHandle
@@ -308,8 +311,6 @@ const O_DSYNC = 4096
 const O_DIRECTORY = 65536
 /// Track the o cloexec value used by this standard-library module.
 const O_CLOEXEC = 524288
-/// Track the default file mode value used by this standard-library module.
-const DEFAULT_FILE_MODE = 0x1B6
 /// Track the default directory mode value used by this standard-library module.
 const DEFAULT_DIRECTORY_MODE = 0x1FF
 /// Track the lock shared value used by this standard-library module.
@@ -473,7 +474,7 @@ end function
 
 /// Creation: 0=open existing, 1=open or create, 2=create/truncate, 3=create new.
 /// @internal
-function _openFile(path, readable, writable, creation, durable)
+function _openFile(path, readable, writable, creation, durable, mode = DEFAULT_FILE_MODE)
   if typeof(path) != "string" or len(path) == 0 then return _error(FILE_ERR, "open", "path must be non-empty") end if
 #if TARGET_OS == "windows"
   access = 0
@@ -494,7 +495,7 @@ function _openFile(path, readable, writable, creation, durable)
   if creation == 2 then flags = flags | O_CREAT | O_TRUNC end if
   if creation == 3 then flags = flags | O_CREAT | O_EXCL end if
   if durable then flags = flags | O_DSYNC end if
-  handle = _open(path, flags, DEFAULT_FILE_MODE)
+  handle = _open(path, flags, mode)
   if handle < 0 then return _nativeFailure("open") end if
 #endif
   return FileHandle(path, handle, readable, writable, durable, false, 0)
@@ -770,6 +771,41 @@ function createDirectory(path)
   if _mkdir(path, DEFAULT_DIRECTORY_MODE) != 0 then return _nativeFailure("createDirectory") end if
 #endif
   return true
+end function
+
+/// Create a new temporary file with owner-only permissions on POSIX.
+/// @internal
+function _createPrivateNew(path)
+  return _openFile(path, true, true, 3, false, 0x180)
+end function
+
+/// Create all missing directories in a path. Existing directories succeed.
+/// @param path Absolute or relative directory path.
+function createDirectories(path)
+  if typeof(path) != "string" or path == "" or stringIndexOf(path, decode(bytes([0])), 0) >= 0 then
+    return _error(FILE_ERR, "createDirectories", "path must be non-empty and contain no NUL")
+  end if
+  if fs.isDir(path) then return true end if
+
+  // Skip the platform root and visit each non-empty component once.
+  raw = bytes(path)
+  start = path_api._rootLength(raw)
+  if start >= len(raw) then return createDirectory(path) end if
+  componentStart = start
+  for index = start to len(raw) - 1
+    if path_api._separatorByte(raw[index]) then
+      if index > componentStart then
+        prefix = stringSlice(path, 0, index)
+        made = try(createDirectory(prefix))
+        if made != true and not fs.isDir(prefix) then return made end if
+      end if
+      componentStart = index + 1
+    end if
+  end for
+  if componentStart == len(raw) and componentStart > start then return true end if
+  made = try(createDirectory(path))
+  if made != true and fs.isDir(path) then return true end if
+  return made
 end function
 
 /// Releases or resets remove directory.
