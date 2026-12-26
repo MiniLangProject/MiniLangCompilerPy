@@ -1,5 +1,21 @@
 # Compiler parity and self-hosting
 
+## 1.3.49 release verification - 26 December 2026
+
+The Windows language-extensions fixture exposed a deterministic data-layout
+mismatch in 1.3.48. The Python compiler allocated the executable callback TLS
+slot while emitting entry code, before module initialization guards. The
+self-hosted compiler had already reserved the guards while planning the entry
+object. The two 607,744-byte PE images differed at 20 code bytes and eight data
+bytes. Both images passed the fixture's runtime checks.
+
+Both compilers now reserve the TLS slot during program planning. The fixture
+passes on Windows with the reference compiler and both native pipelines. The
+resulting 607,744-byte PE images share SHA-256
+`5f635e62c37fa39662cc90c8a64da0abe7fea594cdd06d3807739710cbd6df6d`.
+The code-generation context parity checker includes this source on Windows
+and Linux so later changes exercise the same initialization ordering.
+
 ## 1.3.37 release verification - 20 December 2026
 
 1.3.37 adds built-in packing for Linux x64 shared objects. Both compilers pack

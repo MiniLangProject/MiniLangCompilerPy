@@ -5688,6 +5688,10 @@ class CodegenStmt:
         # Whole-program feature gating keeps TLS/GC polling and allocator
         # synchronization out of binaries that cannot create a native thread.
         self.native_threads_possible = library_mode or bool(getattr(self, 'native_host_mode', False)) or self._program_uses_native_threads(program) or bool(self.heap_config.get('gc_concurrent'))
+        # Reserve the Windows callback slot during planning, before module guards.
+        if self._uses_win_host_tls():
+            self.data.pad_align(8)
+            self.data.add_u64('host_callback_tls_index', 0xFFFFFFFF)
         # Static callable objects include every builtin. Their relocations are
         # not evidence that application code requested runtime diagnostics.
         self.heap_config['gc_stats_requested'] = self._program_uses_native_threads(program, 'gc_stat')

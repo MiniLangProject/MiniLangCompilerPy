@@ -137,8 +137,6 @@ class CodegenThreads:
             a.mov_rax_rip_qword('iat_InitializeCriticalSection')
             a.call_rax()
         if self._uses_win_host_tls():
-            self.data.pad_align(8)
-            self.data.add_u64('host_callback_tls_index', 0xFFFFFFFF)
             imports = self.imports.setdefault('kernel32.dll', [])
             for symbol in ('TlsAlloc', 'TlsSetValue', 'TlsGetValue'):
                 if symbol not in imports:

@@ -44,7 +44,8 @@ def main():
              ("windows-ml", [str(args.windows_compiler.resolve())])]
     if args.linux_compiler:
         hosts.append(("linux-ml", ["wsl", "-d", "Ubuntu", "--", linux_path(args.linux_compiler)]))
-    fixtures = [("method_globals.ml", "[OK] method globals"),
+    fixtures = [("language_extensions.ml", "[OK] language extensions"),
+                ("method_globals.ml", "[OK] method globals"),
                 ("for_unroll_budget.ml", "10"),
                 ("type_flow_context.ml", "[OK] type-flow function context"),
                 ("type_flow_rebinding.ml", "[OK] callable rebinding type flow")]

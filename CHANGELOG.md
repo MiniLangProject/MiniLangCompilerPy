@@ -4,6 +4,13 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.49 - 2026-12-26
+
+- Reserve the Windows executable callback TLS slot in the same code-generation
+  phase in both compilers. This aligns its placement relative to module
+  initialization guards and restores byte parity for the language-extensions
+  regression.
+
 ## 1.3.48 - 2026-12-26
 
 - Add portable directory creation, file metadata, temporary files, and

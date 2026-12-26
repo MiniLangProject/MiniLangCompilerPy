@@ -4,11 +4,11 @@ title: MiniLangCompilerPy
 description: Python reference and bootstrap compiler for MiniLang.
 ---
 
-[MiniLang 1.3.48 release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/tag/v1.3.48) · [Source repository](https://github.com/MiniLangProject/MiniLangCompilerPy)
+[MiniLang 1.3.49 release](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/tag/v1.3.49) · [Source repository](https://github.com/MiniLangProject/MiniLangCompilerPy)
 
 ## Get started
 
-Download the [Python source archive](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/tag/v1.3.48) and extract it. Run the reference compiler with Python 3 on Windows or Linux.
+Download the [Python source archive](https://github.com/MiniLangProject/MiniLangCompilerPy/releases/tag/v1.3.49) and extract it. Run the reference compiler with Python 3 on Windows or Linux.
 
 ```text
 python mlc_win64.py --version
