@@ -338,8 +338,7 @@ see the [parity guide](COMPILER_PARITY.md) and
 | Standard-library API | [Searchable HTML](https://minilangproject.github.io/MiniLangCompilerPy/api/std/html/) · [Repository reference](docs/api/std/markdown/README.md) |
 | Changes and releases | [Changelog](CHANGELOG.md) · [Releases](https://github.com/MiniLangProject/MiniLangCompilerPy/releases) |
 
-To regenerate the standard-library reference, run `minidoc --config minidoc-std.toml` with [MiniDoc 0.5.0](https://github.com/MiniLangProject/MiniDoc/releases/tag/v0.5.0).
-Review any warnings in the [generation diagnostics](https://minilangproject.github.io/MiniLangCompilerPy/api/std/html/diagnostics.html).
+To regenerate the standard-library reference, build [MiniDoc from source](https://github.com/MiniLangProject/MiniDoc/tree/251481d841dd031c8861dd9953f59e9071d882db) and run `minidoc --config minidoc-std.toml --strict` from the repository root.
 
 Run the Python regression suite from the repository root on a supported host:
 

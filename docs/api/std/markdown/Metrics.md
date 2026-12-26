@@ -13,7 +13,7 @@ Static metrics are calculated from target-specific preprocessed MiniLang files i
 | Cognitive complexity | 6945 (maximum per function: 277) |
 | Comment lines | 7242 |
 | Cyclomatic complexity | 6880 (average: 4.07, maximum: 113) |
-| Documentation coverage | 93.67% (3034 of 3239 documentation items) |
+| Documentation coverage | 94.19% (3034 of 3221 documentation items) |
 | Duplicated lines | 1495 (7.4%) |
 | Files | 85 |
 | Functions | 1689 |
@@ -28,13 +28,13 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 
 | Category | Documented | Total | Coverage |
 | --- | ---: | ---: | ---: |
-| API declarations | 1166 | 1177 | 99.07% |
+| API declarations | 1166 | 1166 | 100% |
 | Constants | 150 | 208 | 72.12% |
 | Enum variants | 22 | 62 | 35.48% |
 | Fields | 279 | 366 | 76.23% |
 | Globals | 2 | 4 | 50% |
-| Overall | 3034 | 3239 | 93.67% |
-| Parameters | 1415 | 1422 | 99.51% |
+| Overall | 3034 | 3221 | 94.19% |
+| Parameters | 1415 | 1415 | 100% |
 
 ## Halstead metrics
 
@@ -962,14 +962,9 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.reflect._module_image.read_header`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-read-header-function-read-header-file-image-size-std-reflect-module-image-ml-843705216) | `std/reflect/_module_image.ml:187` | 17 | 17 | 9 | 12 | 3 | 814.25 | 51.57 |
 | [`std.reflect._module_image.read_module`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-read-module-function-read-module-path-target-std-reflect-module-image-ml-2036128172) | `std/reflect/_module_image.ml:243` | 9 | 10 | 4 | 3 | 1 | 380.8 | 60.58 |
 | [`std.reflect._module_image.valid_utf8`](File-std-reflect-module-image-ml-1666129083.md#function-function-std-reflect-module-image-valid-utf8-function-valid-utf8-raw-start-count-std-reflect-module-image-ml-1137360840) | `std/reflect/_module_image.ml:52` | 38 | 36 | 19 | 35 | 3 | 1219.54 | 41.37 |
-| [`std.reflect._native_image.NativeImage.beginClose`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-beginclose-synchronized-function-beginclose-std-reflect-native-image-ml-786222744) | `std/reflect/_native_image.ml:131` | 8 | 6 | 4 | 3 | 1 | 222.91 | 63.32 |
-| [`std.reflect._native_image.NativeImage.beginUse`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-beginuse-synchronized-function-beginuse-std-reflect-native-image-ml-354031598) | `std/reflect/_native_image.ml:88` | 7 | 4 | 4 | 3 | 1 | 211.52 | 64.74 |
 | [`std.reflect._native_image.NativeImage.close`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-close-function-close-std-reflect-native-image-ml-761863988) | `std/reflect/_native_image.ml:149` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
-| [`std.reflect._native_image.NativeImage.closeExclusive`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-closeexclusive-function-closeexclusive-shutdown-as-bool-std-reflect-native-image-ml-150057226) | `std/reflect/_native_image.ml:160` | 19 | 18 | 7 | 7 | 2 | 655.99 | 51.44 |
 | [`std.reflect._native_image.NativeImage.closeModule`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-closemodule-function-closemodule-std-reflect-native-image-ml-936432856) | `std/reflect/_native_image.ml:154` | 3 | 1 | 1 | 0 | 0 | 43.19 | 78.01 |
-| [`std.reflect._native_image.NativeImage.finishClose`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-finishclose-synchronized-function-finishclose-success-stopped-std-reflect-native-image-ml-1733843698) | `std/reflect/_native_image.ml:142` | 5 | 4 | 2 | 1 | 1 | 131.69 | 69.64 |
 | [`std.reflect._native_image.NativeImage.init`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-init-function-init-path-as-string-std-reflect-native-image-ml-214118374) | `std/reflect/_native_image.ml:73` | 8 | 6 | 4 | 3 | 1 | 302.21 | 62.39 |
-| [`std.reflect._native_image.NativeImage.releasePin`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-releasepin-synchronized-function-releasepin-pin-std-reflect-native-image-ml-289422033) | `std/reflect/_native_image.ml:98` | 6 | 5 | 2 | 1 | 1 | 167.37 | 67.19 |
 | [`std.reflect._native_image.NativeImage.retain`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-retain-function-retain-std-reflect-native-image-ml-1351296568) | `std/reflect/_native_image.ml:107` | 6 | 4 | 1 | 0 | 0 | 122.62 | 68.27 |
 | [`std.reflect._native_image.NativeImage.withSymbol`](Type-std-reflect-native-image-nativeimage-1513539205.md#method-method-std-reflect-native-image-nativeimage-withsymbol-function-withsymbol-name-as-string-handler-std-reflect-native-image-ml-133118138) | `std/reflect/_native_image.ml:118` | 10 | 8 | 5 | 4 | 1 | 432.38 | 59.06 |
 | [`std.reflect.deployment.planLibrary`](File-std-reflect-deployment-ml-1341101037.md#function-function-std-reflect-deployment-planlibrary-function-planlibrary-path-as-string-searchdirectories-as-array-std-reflect-deployment-ml-619565012) | `std/reflect/deployment.ml:96` | 8 | 5 | 1 | 0 | 0 | 488.4 | 61.34 |
@@ -985,16 +980,10 @@ Coverage is split by documentation contract so strong API summaries cannot hide 
 | [`std.reflect.runtime.RuntimeLibrary.init`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-init-function-init-path-as-string-std-reflect-runtime-ml-1453545773) | `std/reflect/runtime.ml:73` | 23 | 19 | 5 | 5 | 2 | 860.08 | 49.08 |
 | [`std.reflect.runtime.RuntimeLibrary.types`](Type-std-reflect-runtime-runtimelibrary-1716772556.md#method-method-std-reflect-runtime-runtimelibrary-types-function-types-std-reflect-runtime-ml-889196137) | `std/reflect/runtime.ml:106` | 3 | 1 | 1 | 0 | 0 | 38.04 | 78.39 |
 | [`std.reflect.shared.loadLibrary`](File-std-reflect-shared-ml-169824507.md#function-function-std-reflect-shared-loadlibrary-function-loadlibrary-path-as-string-deferred-as-bool-false-std-reflect-shared-ml-846111696) | `std/reflect/shared.ml:309` | 3 | 1 | 1 | 0 | 0 | 85.95 | 75.91 |
-| [`std.reflect.shared.SharedLibrary._attachedAddress`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-attachedaddress-function-attachedaddress-std-reflect-shared-ml-1481611606) | `std/reflect/shared.ml:228` | 9 | 7 | 3 | 3 | 2 | 397.46 | 60.58 |
-| [`std.reflect.shared.SharedLibrary.beginAttach`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-beginattach-synchronized-function-beginattach-std-reflect-shared-ml-31335706) | `std/reflect/shared.ml:201` | 7 | 8 | 4 | 3 | 1 | 261.52 | 64.1 |
-| [`std.reflect.shared.SharedLibrary.beginClose`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-beginclose-synchronized-function-beginclose-std-reflect-shared-ml-985048180) | `std/reflect/shared.ml:244` | 12 | 9 | 6 | 5 | 1 | 332.84 | 57.99 |
 | [`std.reflect.shared.SharedLibrary.close`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-close-function-close-std-reflect-shared-ml-246433070) | `std/reflect/shared.ml:272` | 4 | 3 | 2 | 1 | 1 | 136 | 71.66 |
 | [`std.reflect.shared.SharedLibrary.create`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-create-function-create-std-reflect-shared-ml-1719313642) | `std/reflect/shared.ml:293` | 6 | 5 | 2 | 1 | 1 | 254.79 | 65.91 |
 | [`std.reflect.shared.SharedLibrary.findType`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-findtype-synchronized-function-findtype-qualifiedname-as-string-std-reflect-shared-ml-1243237034) | `std/reflect/shared.ml:279` | 12 | 7 | 5 | 5 | 2 | 401.13 | 57.56 |
-| [`std.reflect.shared.SharedLibrary.finishAttach`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-finishattach-synchronized-function-finishattach-result-pinned-std-reflect-shared-ml-426241095) | `std/reflect/shared.ml:211` | 12 | 7 | 3 | 3 | 2 | 227.55 | 59.55 |
-| [`std.reflect.shared.SharedLibrary.finishClose`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-finishclose-synchronized-function-finishclose-result-std-reflect-shared-ml-195778185) | `std/reflect/shared.ml:260` | 9 | 6 | 2 | 1 | 1 | 199.69 | 62.81 |
 | [`std.reflect.shared.SharedLibrary.init`](Type-std-reflect-shared-sharedlibrary-850340838.md#method-method-std-reflect-shared-sharedlibrary-init-function-init-path-as-string-deferred-as-bool-false-std-reflect-shared-ml-2076927645) | `std/reflect/shared.ml:139` | 51 | 41 | 16 | 25 | 4 | 2237.31 | 37.14 |
-| [`std.reflect.shared.TypeInfo._address`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-address-function-address-std-reflect-shared-ml-911727304) | `std/reflect/shared.ml:68` | 4 | 2 | 1 | 0 | 0 | 55.35 | 74.53 |
 | [`std.reflect.shared.TypeInfo.create`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-create-function-create-std-reflect-shared-ml-1238149148) | `std/reflect/shared.ml:113` | 7 | 4 | 2 | 1 | 1 | 285.29 | 64.1 |
 | [`std.reflect.shared.TypeInfo.init`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-init-function-init-attach-typedeclaration-std-reflect-shared-ml-531403283) | `std/reflect/shared.ml:61` | 4 | 2 | 1 | 0 | 0 | 68.11 | 73.9 |
 | [`std.reflect.shared.TypeInfo.invoke0`](Type-std-reflect-shared-typeinfo-1521722302.md#method-method-std-reflect-shared-typeinfo-invoke0-function-invoke0-receiver-methodname-as-string-std-reflect-shared-ml-1454632182) | `std/reflect/shared.ml:97` | 10 | 6 | 6 | 5 | 1 | 517.97 | 58.37 |

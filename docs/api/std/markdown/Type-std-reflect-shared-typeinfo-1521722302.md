@@ -16,16 +16,6 @@ Source: `std/reflect/shared.ml:54`
 
 ## Members
 
-<a id="method-method-std-reflect-shared-typeinfo-address-function-address-std-reflect-shared-ml-911727304"></a>
-### _address
-
-```ml
-private function _address()
-```
-
-
-Source: `std/reflect/shared.ml:68`
-
 <a id="field-field-std-reflect-shared-typeinfo-attach-private-attach-void-std-reflect-shared-ml-685332520"></a>
 ### attach
 

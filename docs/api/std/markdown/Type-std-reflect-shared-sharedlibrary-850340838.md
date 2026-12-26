@@ -16,16 +16,6 @@ Source: `std/reflect/shared.ml:127`
 
 ## Members
 
-<a id="method-method-std-reflect-shared-sharedlibrary-attachedaddress-function-attachedaddress-std-reflect-shared-ml-1481611606"></a>
-### _attachedAddress
-
-```ml
-private function _attachedAddress()
-```
-
-
-Source: `std/reflect/shared.ml:228`
-
 <a id="field-field-std-reflect-shared-sharedlibrary-attachfailure-private-attachfailure-void-std-reflect-shared-ml-1895761348"></a>
 ### attachFailure
 
@@ -35,26 +25,6 @@ private attachFailure = void
 
 
 Source: `std/reflect/shared.ml:134`
-
-<a id="method-method-std-reflect-shared-sharedlibrary-beginattach-synchronized-function-beginattach-std-reflect-shared-ml-31335706"></a>
-### beginAttach
-
-```ml
-private synchronized function beginAttach()
-```
-
-
-Source: `std/reflect/shared.ml:201`
-
-<a id="method-method-std-reflect-shared-sharedlibrary-beginclose-synchronized-function-beginclose-std-reflect-shared-ml-985048180"></a>
-### beginClose
-
-```ml
-private synchronized function beginClose()
-```
-
-
-Source: `std/reflect/shared.ml:244`
 
 <a id="method-method-std-reflect-shared-sharedlibrary-close-function-close-std-reflect-shared-ml-246433070"></a>
 ### close
@@ -125,35 +95,6 @@ Resolve a declared class by qualified name into a type handle.
 
 
 Source: `std/reflect/shared.ml:279`
-
-<a id="method-method-std-reflect-shared-sharedlibrary-finishattach-synchronized-function-finishattach-result-pinned-std-reflect-shared-ml-426241095"></a>
-### finishAttach
-
-```ml
-private synchronized function finishAttach(result, pinned)
-```
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `result` | `dynamic` | — |  |
-| `pinned` | `dynamic` | — |  |
-
-
-Source: `std/reflect/shared.ml:211`
-
-<a id="method-method-std-reflect-shared-sharedlibrary-finishclose-synchronized-function-finishclose-result-std-reflect-shared-ml-195778185"></a>
-### finishClose
-
-```ml
-private synchronized function finishClose(result)
-```
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `result` | `dynamic` | — |  |
-
-
-Source: `std/reflect/shared.ml:260`
 
 <a id="field-field-std-reflect-shared-sharedlibrary-image-private-image-void-std-reflect-shared-ml-1409249052"></a>
 ### image
