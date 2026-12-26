@@ -3571,6 +3571,139 @@ def _prepare_constructor_chains(st, qname, base, normalize):
             name = edges[name]
 
 
+def _overload_signature(method):
+    return tuple((_binding_type_key(ty or ""), optional)
+                 for ty, optional in zip(method.param_types, method.param_optional))
+
+
+def _method_dispatch(name, methods, arity, direct, inherited, static):
+    eligible = [(owner, method) for owner, method in methods
+                if len(method.params) >= arity and all(d is not None for d in method.param_defaults[arity:])
+                and not (direct and method.is_abstract)]
+    params = [eligible[0][1].params[i] if eligible and all(m.params[i] == eligible[0][1].params[i] for _, m in eligible)
+              else f"__ml_arg${i}" for i in range(arity)]
+    args = [Var(p) for p in params]
+    choice, score = "__ml_method$choice", "__ml_method$score"
+    body = [Assign(choice, Num(-1)), Assign(score, Num(-65536))]
+    cases = []
+    for i, (owner, method) in enumerate(eligible):
+        cond = Bool(True)
+        for j, arg in enumerate(args):
+            ty = _binding_type_key(method.param_types[j] or "")
+            if not ty:
+                continue
+            if ty in ("int", "float", "string", "bool", "array", "bytes", "function",
+                      "struct", "enum", "error", "thread", "void", "unknown"):
+                test = Bin(Call(Var("typeof"), [arg]), "==", Str(ty))
+            else:
+                test = IsType(arg, ty)
+            if method.param_optional[j]:
+                test = Bin(test, "or", Bin(arg, "==", VoidLit()))
+            cond = Bin(cond, "and", test)
+        rank = Num(_ctor_rank(method, range(arity)))
+        better = If(Bin(rank, ">", Var(score)), [Assign(score, rank), Assign(choice, Num(i))],
+                    [(Bin(rank, "==", Var(score)), [Assign(choice, Num(-2))])], [])
+        body.append(If(cond, [better], [], []))
+        values = args + copy.deepcopy(method.param_defaults[arity:])
+        if direct or static:
+            target = Member(Var(owner), method.name)
+            if not static:
+                values = [Var("this")] + values
+        else:
+            target = Member(Var("this"), method.name)
+        cases.append(If(Bin(Var(choice), "==", Num(i)), [Return(Call(target, values))], [], []))
+    body.extend(cases)
+    body.append(If(Bin(Var(choice), "==", Num(-2)),
+                   [_ctor_error("Ambiguous method overload for " + name)], [], []))
+    body.append(_ctor_error("No matching method overload for " + name))
+    prefix = "__ml_super$" if direct else "__ml_overload$"
+    fn = FunctionDef(prefix + name + "$" + str(arity), params, body,
+                     param_types=[None] * arity, param_optional=[False] * arity)
+    fn.is_static = static
+    fn.is_override = inherited and not static
+    return fn
+
+
+def _lower_method_overloads(declarations, import_aliases):
+    classes = {name: st for name, st in declarations.items() if st.is_class}
+
+    def parent(name, st):
+        if not st.base:
+            return None
+        raw = _language_resolve_alias(st.base, import_aliases, getattr(st, "_filename", None))
+        prefix = name.rsplit(".", 1)[0] + "." if "." in name else ""
+        for candidate in (prefix + raw, raw):
+            if candidate in classes:
+                return candidate
+        matches = [key for key in classes if key.endswith("." + raw)]
+        return matches[0] if len(matches) == 1 else None
+
+    parents = {name: parent(name, st) for name, st in classes.items()}
+    roots = {}
+    for name in classes:
+        chain = []
+        current = name
+        while current is not None and current not in roots:
+            if current in chain:
+                return  # The inheritance validator diagnoses cycles.
+            chain.append(current)
+            previous, current = current, parents[current]
+        root = roots[current] if current is not None else previous
+        roots.update(dict.fromkeys(chain, root))
+
+    groups = {}
+    for owner, st in classes.items():
+        for method in st.methods:
+            if method.name == "init" or method.name.startswith(("__ml_", "__operator_")):
+                continue
+            groups.setdefault((roots[owner], method.name), []).append((owner, method))
+    for (root, raw), group in groups.items():
+        signatures = list(dict.fromkeys(_overload_signature(m) for _, m in group))
+        local_duplicate = len({c for c, _ in group}) < len(group)
+        introduced = [m for _, m in group if not m.is_override]
+        if not local_duplicate and len({_overload_signature(m) for m in introduced}) <= 1:
+            continue
+        static = group[0][1].is_static
+        if any(m.is_static != static or m.variadic_index >= 0 or m.visibility != "public" for _, m in group):
+            raise ParseError(f"Overloaded method '{raw}' requires public, fixed parameters and one method kind",
+                             getattr(group[0][1], "_pos", 0))
+        own = {}
+        for owner, method in group:
+            slot = signatures.index(_overload_signature(method))
+            unique = f"__ml_method${raw}${slot}"
+            methods = own.setdefault(owner, {})
+            if slot in methods:
+                raise ParseError(f"Duplicate overload of method '{raw}'", getattr(method, "_pos", 0))
+            methods[slot] = method
+            method.name = unique
+        effective = {}
+        generated = {}
+
+        def build(owner):
+            if owner in effective:
+                return
+            base = parents[owner]
+            if base is not None:
+                build(base)
+            methods = dict(effective.get(base, {}))
+            methods.update({i: (owner, m) for i, m in own.get(owner, {}).items()})
+            effective[owner] = methods
+            arities = set()
+            for _, method in methods.values():
+                minimum = sum(d is None for d in method.param_defaults)
+                arities.update(range(minimum, len(method.params) + 1))
+            for arity in sorted(arities):
+                for direct in ((False,) if static else (False, True)):
+                    dispatcher = _method_dispatch(raw, list(methods.values()), arity, direct,
+                                                  arity in generated.get(base, ()), static)
+                    classes[owner].methods.append(_copy_source_pos(dispatcher, classes[owner]))
+            generated[owner] = arities
+
+        for owner in classes:
+            if roots[owner] == root:
+                build(owner)
+
+
 def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
     """Resolve single inheritance before ordinary struct lowering and codegen."""
     declarations: dict[str, StructDef] = {}
@@ -3578,6 +3711,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
     for qname, st in _language_type_declarations(program):
         if isinstance(st, StructDef):
             declarations[qname] = st
+    _lower_method_overloads(declarations, import_aliases)
     visiting: set[str] = set()
     finished: set[str] = set()
 
@@ -3624,6 +3758,9 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
 
     def rewrite_super(node: Any, parent_owners: dict[str, str], parent_methods: dict[str, FunctionDef]) -> Any:
         if isinstance(node, Call) and isinstance(node.callee, Member) and isinstance(node.callee.target, Var) and node.callee.target.name == "super":
+            alias = f"__ml_super${node.callee.name}${len(node.args)}"
+            if alias in parent_methods:
+                node.callee.name = alias
             owner = parent_owners.get(node.callee.name)
             if owner is None:
                 raise ParseError(f"No inherited method '{node.callee.name}' for 'super'", getattr(node, "_pos", 0))
@@ -3709,6 +3846,9 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
             own_methods = {method.name: method for method in st.methods}
             for method in st.methods:
                 inherited = parent_methods.get(method.name)
+                if inherited is not None and inherited.is_static and method.is_static and method.name.startswith(("__ml_method$", "__ml_overload$")):
+                    method._hidden_name = method.name
+                    continue
                 if inherited is not None:
                     if getattr(inherited, "visibility", "public") == "private":
                         raise ParseError(f"Cannot override private method '{method.name}'", getattr(method, "_pos", 0))
@@ -3767,10 +3907,10 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
             return prefix + "." + node.name if prefix is not None else None
         return None
 
-    def resolve_class_type(raw: Optional[str], current: str) -> Optional[str]:
+    def resolve_class_type(raw: Optional[str], current: str, filename=None) -> Optional[str]:
         if not raw:
             return None
-        raw = _language_resolve_alias(raw, import_aliases, getattr(declarations.get(current), "_filename", None))
+        raw = _language_resolve_alias(raw, import_aliases, filename or getattr(declarations.get(current), "_filename", None))
         prefix = current.rsplit(".", 1)[0] + "." if "." in current else ""
         for candidate in (prefix + raw, raw):
             if candidate in declarations and declarations[candidate].is_class:
@@ -3801,11 +3941,12 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
         return None
 
     def receiver_types(method: FunctionDef, current: str) -> dict[str, str]:
-        known: dict[str, str] = {"this": current}
+        known: dict[str, str] = {"this": current} if current in declarations else {}
         writes: dict[str, List[Expr]] = {}
         write_types: dict[str, Optional[str]] = {}
+        filename = getattr(method, "_filename", None)
         for param, declared in zip(method.params, method.param_types):
-            resolved = resolve_class_type(declared, current)
+            resolved = resolve_class_type(declared, current, filename)
             if resolved is not None:
                 known[param] = resolved
 
@@ -3835,11 +3976,11 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                 if name in known or len(values) != 1:
                     continue
                 value = values[0]
-                inferred = resolve_class_type(write_types.get(name), current)
+                inferred = resolve_class_type(write_types.get(name), current, filename)
                 if inferred is None and isinstance(value, Var):
                     inferred = known.get(value.name)
                 if inferred is None and isinstance(value, Call):
-                    inferred = resolve_class_type(member_qname(value.callee), current)
+                    inferred = resolve_class_type(member_qname(value.callee), current, filename)
                 if inferred is not None:
                     known[name] = inferred
                     changed = True
@@ -3849,7 +3990,24 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                        known: dict[str, str]) -> Any:
         if isinstance(node, Call) and getattr(node, "_is_super", False):
             node.callee.name = method_map.get(node.callee.target.name + "." + node.callee.name, node.callee.name)
-        if isinstance(node, (Member, SafeMember)):
+        if isinstance(node, Call) and isinstance(node.callee, Member) and isinstance(node.callee.target, Var):
+            receiver = known.get(node.callee.target.name)
+            if receiver is not None:
+                target = declarations[receiver]
+                prefix = f"__ml_overload${node.callee.name}$"
+                alias = prefix + str(len(node.args))
+                method = target._effective_methods.get(alias)
+                if method is not None and not method.is_static:
+                    value = node.callee.target
+                    owner = target._effective_method_owners[alias]
+                    node.callee = Member(Var(owner), alias)
+                    node.args.insert(0, value)
+                    if node.arg_names:
+                        node.arg_names.insert(0, None)
+                elif any(name.startswith(prefix) and not candidate.is_static
+                         for name, candidate in target._effective_methods.items()):
+                    raise ParseError(f"No matching method overload for {node.callee.name}", getattr(node, "_pos", 0))
+        if class_name in declarations and isinstance(node, (Member, SafeMember)):
             receiver = known.get(node.target.name) if isinstance(node.target, Var) else None
             if receiver is not None:
                 node.name = physical_member(receiver, node.name, class_name, getattr(node, "_pos", 0)) or node.name
@@ -3859,7 +4017,7 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                     method = getattr(declarations[static_target], "_effective_methods", {}).get(node.name)
                     if method is not None and method.is_static:
                         node.name = physical_member(static_target, node.name, class_name, getattr(node, "_pos", 0)) or node.name
-        if isinstance(node, SetMember) and isinstance(node.obj, Var):
+        if class_name in declarations and isinstance(node, SetMember) and isinstance(node.obj, Var):
             receiver = known.get(node.obj.name)
             if receiver is not None:
                 node.field = physical_member(receiver, node.field, class_name, getattr(node, "_pos", 0)) or node.field
@@ -3887,6 +4045,19 @@ def _expand_classes(program: List[Stmt], import_aliases: Optional[dict] = None) 
                      for raw, vis, owner in zip(st.fields, st.field_visibility, st._field_owners)]
         for method in st.methods:
             method.name = getattr(method, "_hidden_name", method.name)
+
+    def rewrite_functions(statements, prefix=""):
+        for stmt in statements:
+            if isinstance(stmt, NamespaceDef):
+                rewrite_functions(stmt.body, prefix + stmt.name + ".")
+            elif isinstance(stmt, FunctionDef):
+                current = prefix + stmt.name
+                known = receiver_types(stmt, current)
+                if known:
+                    stmt.body = rewrite_access(stmt.body, super_names, current, known)
+
+    if any(method.name.startswith("__ml_overload$") for st in declarations.values() for method in st.methods):
+        rewrite_functions(program)
 
 
 def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict] = None) -> None:
@@ -3981,9 +4152,14 @@ def _validate_interfaces(program: List[Stmt], import_aliases: Optional[dict] = N
             for requirement in interfaces[iface_name].methods:
                 actual = methods.get(requirement.name)
                 if actual is None:
+                    overload_prefix = f"__ml_method${requirement.name}$"
+                    overloads = [method for name, method in methods.items() if name.startswith(overload_prefix)]
+                    actual = next((method for method in overloads if signature_matches(requirement, method)),
+                                  overloads[0] if overloads else None)
+                if actual is None:
                     raise ParseError(f"Struct {struct_qname} does not implement {raw_name}.{requirement.name}", getattr(struct, "_pos", 0))
                 if not signature_matches(requirement, actual):
-                    raise ParseError(f"Method {struct_qname}.{actual.name} has an incompatible interface signature", getattr(actual, "_pos", 0))
+                    raise ParseError(f"Method {struct_qname}.{requirement.name} has an incompatible interface signature", getattr(actual, "_pos", 0))
         struct.interfaces = list(dict.fromkeys(resolved_interfaces))
 
 
@@ -4211,7 +4387,7 @@ _COMPILE_PREDEFINED = {
     "TARGET_ABI": "win64",
     "TARGET_FORMAT": "pe",
     "POINTER_SIZE": 8,
-    "MINILANG_VERSION": "1.3.46",
+    "MINILANG_VERSION": "1.3.47",
 }
 _compile_external_defines: dict[str, bool | int | str] = {}
 

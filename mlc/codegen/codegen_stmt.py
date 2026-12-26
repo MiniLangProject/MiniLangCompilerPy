@@ -6079,7 +6079,9 @@ class CodegenStmt:
             for method_name, function_name in methods.items():
                 function = self.user_functions.get(function_name)
                 if function is not None:
-                    key = (method_name, len(function.params))
+                    source_name = (method_name.split("$")[1]
+                                   if method_name.startswith("__ml_overload$") else method_name)
+                    key = (source_name, len(function.params))
                     self.method_candidates.setdefault(key, []).append((int(sid), function_name))
         for candidates in self.method_candidates.values():
             candidates.sort(key=lambda candidate: candidate[0])

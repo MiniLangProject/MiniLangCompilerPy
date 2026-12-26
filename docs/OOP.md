@@ -235,6 +235,49 @@ The compiler currently infers nonpublic access through stable aliases and
 declared parameter types; a value whose class is only known at runtime cannot
 receive compile-time member-access validation.
 
+## Method overloads
+
+Public class methods with fixed parameters can share a name when their
+parameter signatures differ. Parameter names, default values, and return
+types alone cannot distinguish overloads. A family consists of either
+instance methods or static methods.
+
+Classic:
+
+```ml
+class Formatter
+  function show(value as int) returns string
+    return "number: " + value
+  end function
+  function show(value as string) returns string
+    return "text: " + value
+  end function
+end class
+```
+
+Modern:
+
+```ml
+class Formatter {
+  string show(int value) { return "number: " + value; }
+  string show(string value) { return "text: " + value; }
+}
+```
+
+MiniLang matches the argument count and runtime types using the same
+ranking as constructor overloads. Typed parameters take precedence over
+dynamic parameters, and a matching overload that uses fewer defaults
+takes precedence when the type ranks are equal. A call with no matching
+overload or an unresolved tie produces a method error. When the method
+receiver is known to the compiler, named arguments can use parameter names
+shared by the overloads for the supplied arity.
+
+A derived class can add a signature or use `override` to replace an
+inherited instance signature. An instance receiver with a known base type
+selects from the base class's overloads, and the selected signature
+dispatches virtually. `super.show(...)` selects from the base class's
+overloads and calls the inherited implementation directly.
+
 ## Method dispatch and generated code
 
 When a method name and arity have one or two implementations in the complete

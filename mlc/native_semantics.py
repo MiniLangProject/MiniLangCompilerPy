@@ -155,7 +155,7 @@ def prepare(program, requested_keys=()):
                     else:
                         keys.add(f"call:{len(node.fields)}")
                 for method in list(getattr(node, "methods", []) or []):
-                    if not getattr(method, "is_static", False):
+                    if not getattr(method, "is_static", False) and not method.name.startswith(("__ml_method$", "__ml_super$")):
                         maximum = len(method.params)
                         minimum = maximum
                         variadic = getattr(method, "variadic_index", -1)
@@ -164,7 +164,9 @@ def prepare(program, requested_keys=()):
                         defaults = list(getattr(method, "param_defaults", ()) or ())
                         while minimum > 0 and minimum <= len(defaults) and defaults[minimum - 1] is not None:
                             minimum -= 1
-                        keys.update(f"method:{method.name}:{arity}"
+                        name = (method.name.split("$")[1] if method.name.startswith("__ml_overload$")
+                                else method.name)
+                        keys.update(f"method:{name}:{arity}"
                                     for arity in range(minimum, maximum + 1))
 
     declarations(program)
@@ -181,13 +183,15 @@ def prepare(program, requested_keys=()):
                 minimum -= 1
             keys.update(f"call:{arity}" for arity in range(minimum, maximum + 1))
         elif kind in ("Member", "SafeMember"):
-            keys.add("get:" + node.name)
+            if not node.name.startswith(("__ml_method$", "__ml_super$", "__ml_overload$")):
+                keys.add("get:" + node.name)
         elif kind == "SetMember":
             keys.add("set:" + node.field)
         elif kind == "Call":
             keys.add(f"call:{len(node.args)}")
             if isinstance(node.callee, (ml.Member, ml.SafeMember)):
-                keys.add(f"method:{node.callee.name}:{len(node.args)}")
+                if not node.callee.name.startswith(("__ml_method$", "__ml_super$", "__ml_overload$")):
+                    keys.add(f"method:{node.callee.name}:{len(node.args)}")
             elif (isinstance(node.callee, ml.Var) and node.callee.name == "nativeBinaryOffset"
                   and len(node.args) == 2 and isinstance(node.args[1], ml.Str)
                   and _member_name(node.args[1].value)):

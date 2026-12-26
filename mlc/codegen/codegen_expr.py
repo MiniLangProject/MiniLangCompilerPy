@@ -4213,7 +4213,7 @@ class CodegenExpr:
             cands.append(fpref + qn)
         return cands
 
-    def _qname_of(self, expr: Any) -> Optional[str]:
+    def _qname_of(self, expr: Any, call_arity: Optional[int] = None) -> Optional[str]:
         """Resolve compile-time qualified-name calls (Var or Member-chain).
 
         Returns a qualified name only when it can be resolved to a known
@@ -4277,7 +4277,8 @@ class CodegenExpr:
         smap = getattr(self, 'struct_static_methods', {}) or {}
         for sq in self._qname_with_prefixes(struct_qn_m):
             md = smap.get(sq) or {}
-            fn_qn = md.get(meth)
+            overload = md.get(f"__ml_overload${meth}${call_arity}") if call_arity is not None else None
+            fn_qn = overload or md.get(meth)
             if fn_qn:
                 return str(fn_qn)
 
@@ -7353,6 +7354,13 @@ class CodegenExpr:
             if callee_expr is None:
                 callee_expr = getattr(e, 'func', None)
 
+            if isinstance(callee_expr, ml.Member):
+                static_target = self._qname_of(callee_expr, len(e.args))
+                if static_target is not None:
+                    method_name = static_target.rsplit(".", 1)[-1]
+                    if method_name.startswith("__ml_overload$"):
+                        callee_expr.name = method_name
+
             # Native Thread object methods. They intentionally share the member-call
             # spelling with user structs but dispatch by the reserved OBJ_THREAD id.
             if (isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None
@@ -7465,7 +7473,7 @@ class CodegenExpr:
 
             # --- OOP-style struct methods: obj.method(args...)  (implicit `this`) ---
             # Compiled as dynamic dispatch on receiver.struct_id -> direct call of the hoisted method function.
-            if isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr) is None:
+            if isinstance(callee_expr, ml.Member) and self._qname_of(callee_expr, len(e.args)) is None:
                 mname = getattr(callee_expr, 'name', None)
                 if mname is None:
                     mname = getattr(callee_expr, 'field', None)
@@ -7489,7 +7497,12 @@ class CodegenExpr:
                     known_type = self._opt_expr_known_type(tgt)
                     known_qname = (known_type.split(':', 1)[1]
                                    if isinstance(known_type, str) and known_type.startswith('struct:') else None)
-                    known_method = ((getattr(self, 'struct_methods', {}) or {}).get(known_qname, {}) or {}).get(mname)
+                    methods = (getattr(self, 'struct_methods', {}) or {}).get(known_qname, {})
+                    overload_prefix = f"__ml_overload${mname}$"
+                    overload = methods.get(overload_prefix + str(len(args)))
+                    known_method = overload or methods.get(mname)
+                    if known_method is None and any(name.startswith(overload_prefix) for name in methods):
+                        raise self.error(f"No overload of '{mname}' accepts {len(args)} arguments", e)
                     known_def = ((getattr(self, 'user_functions', {}) or {}).get(known_method)
                                  if known_method is not None else None)
                     if known_def is not None:
@@ -7501,11 +7514,13 @@ class CodegenExpr:
                     elif any(name is not None for name in list(getattr(e, 'arg_names', []) or [])):
                         raise self.error("Named method arguments require a statically known struct receiver", e)
                     total = 1 + len(args)  # receiver + normalized explicit args
-                    if native_semantics.active(self):
+                    if native_semantics.active(self) and not mname.startswith("__ml_method$"):
                         self._emit_native_semantic_call(f'method:{mname}:{len(args)}', [tgt] + args, e)
                         return
                     polymorphic_known = known_qname in (getattr(self, 'polymorphic_class_names', set()) or set())
-                    if (known_def is not None and not polymorphic_known and not dynamic_dispatch
+                    # The receiver type selects an overload set. The dispatcher
+                    # still calls the selected signature virtually.
+                    if (known_def is not None and (overload or not polymorphic_known) and not dynamic_dispatch
                             and len(list(getattr(known_def, 'params', []) or [])) == total):
                         inline_used = int((getattr(self, '_inline_emitted_bytes', {}) or {}).get(known_method, 0) or 0)
                         if not self.debug_info and inline_used < self._pgo_inline_budget(known_method) and known_method in (getattr(self, 'inline_functions', {}) or {}):
@@ -7733,7 +7748,7 @@ class CodegenExpr:
 
                         return
 
-            callee_name = self._qname_of(callee_expr) if callee_expr is not None else None
+            callee_name = self._qname_of(callee_expr, len(e.args)) if callee_expr is not None else None
             if callee_name is not None:
                 callee_name = self._apply_import_alias(str(callee_name))
                 if (callee_name in self.struct_fields

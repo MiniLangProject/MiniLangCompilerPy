@@ -88,7 +88,7 @@ def source_origin_check(command: list[str], flags: list[str], target: str,
             raise AssertionError(f"Runtime source-origin mismatch: {output!r}")
 
 
-def constructor_errors(command: list[str], flags: list[str], work: Path) -> None:
+def oop_errors(command: list[str], flags: list[str], work: Path) -> None:
     cases = [
         ("duplicate.ml", "class C\n function C(x as int)\n end function\n"
          " function C(y as integer)\n end function\nend class", "Duplicate constructor"),
@@ -110,6 +110,17 @@ def constructor_errors(command: list[str], flags: list[str], work: Path) -> None
          "No accessible matching constructor"),
         ("ambiguous.ml2", "class C { C(string? text) {} C(int? num) {} } print(new C(null));",
          "Ambiguous constructor"),
+        ("duplicate_method.ml", "class C\n function show(x as int) returns string\n return \"x\"\n end function\n"
+         " function show(y as integer) returns int\n return 1\n end function\nend class",
+         "Duplicate overload of method 'show'"),
+        ("duplicate_method.ml2", "class C { int show(int x) { return x; } string show(int y) { return \"y\"; } }",
+         "Duplicate overload of method 'show'"),
+        ("final_overload.ml", "class B\n final function show(x as int)\n end function\n"
+         " function show(x as string)\n end function\nend class\n"
+         "class C extends B\n override function show(x as int)\n end function\nend class",
+         "Cannot override final method"),
+        ("final_overload.ml2", "class B { final void show(int x) {} void show(string x) {} } "
+         "class C extends B { override void show(int x) {} }", "Cannot override final method"),
     ]
     for name, source, expected in cases:
         path = work / name
@@ -119,7 +130,7 @@ def constructor_errors(command: list[str], flags: list[str], work: Path) -> None
         diagnostic = (result.stdout + result.stderr).decode(errors="replace")
         if not result.returncode or expected not in diagnostic:
             raise AssertionError(f"{name}: expected {expected!r}, received {diagnostic!r}")
-    print(f"[OK] {len(cases)} invalid constructor declarations and calls rejected", flush=True)
+    print(f"[OK] {len(cases)} invalid constructor and method cases rejected", flush=True)
 
 
 def exponent_errors(command: list[str], flags: list[str], work: Path) -> None:
@@ -143,10 +154,10 @@ def run(compiler: Path, target: str, work: Path, *, baseline: bool = False,
     count = 0
     execution_available = True
     if not baseline:
-        constructor_errors(command, flags, work)
+        oop_errors(command, flags, work)
         exponent_errors(command, flags, work)
     for classic in sorted(FIXTURES.glob("*.ml")):
-        if baseline and classic.stem in {"constructors", "float_print", "large_float"}:
+        if baseline and classic.stem in {"constructors", "float_print", "large_float", "method_overloads"}:
             continue  # These fixtures require newer syntax or runtime behavior.
         expected = classic.with_suffix(".expected.txt").read_bytes()
         modern = classic.with_suffix(".ml2")

@@ -4,6 +4,11 @@ All notable changes to the MiniLang compiler are documented here.
 
 ## Unreleased
 
+## 1.3.47 - 2026-12-26
+
+- Support public method overloads in Classic and Modern syntax, including
+  inheritance, `override`, `super`, and native library calls.
+
 ## 1.3.46 - 2026-12-25
 
 - Restore the executable runtime context for Windows callbacks from DLLs.
