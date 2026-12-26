@@ -287,8 +287,10 @@ The complete 1.3.49 compiler cross-build completed at **509,413,600 bytes**
 (about **486 MiB**), and its `--version` command executed successfully under
 ARM64 emulation. Every signed code page was independently verified; the exact
 hash and test scope are in [MACOS_VALIDATION.md](MACOS_VALIDATION.md).
-The self-hosted object-pipeline build and its host settings are also recorded
-in the validation report.
+The self-hosted compiler emitted all 520 ARM64 objects for the complete
+compiler; the Python linker combined them into a verified, emulated Mach-O.
+The full self-hosted link did not finish in the recorded Windows run. Its host
+settings and the remaining validation gate are in the validation report.
 Code-size and compilation-throughput tuning remain development work. Small
 MiniLang programs do not include the compiler implementation. The full image
 also exercises logical calls beyond the direct ARM64 branch range.

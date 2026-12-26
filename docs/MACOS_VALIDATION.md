@@ -33,8 +33,16 @@ Cross-build and emulation results from Windows and WSL/Unicorn 2.1.4:
   remained in that run.
 - Both compilers generated and emulated the 1.3.49 application-stdlib and
   portable BigInt fixtures. The Python compiler also generated and emulated
-  the linear-algebra fixture. The self-hosted object-pipeline build generated
-  **520 canonical ARM64 object files** before linking.
+  the linear-algebra fixture. The self-hosted compiler generated **520
+  canonical ARM64 object files** for the complete compiler. The Python linker
+  consumed those ML-generated objects and wrote a **509,479,648-byte** Mach-O.
+  Its CodeDirectory hashes verified independently; A64-emulated `--version`
+  returned `MiniLang Compiler 1.3.49\n` and exit code 0. SHA-256:
+  `09cefba4cd5275bd94d00fd9e9959125e9632e157cf327b778de9d74be2a7cc2`.
+- The self-hosted linker did not write the full image after 60 minutes and was
+  stopped on the Windows host. It consumed about 30.35 GiB of working memory.
+  Its full-image link remains unverified for 1.3.49, although the smaller
+  self-hosted macOS link and execution fixtures passed.
 
 These are cross-compilation and emulated execution results. No native Apple
 acceptance or macOS-hosted self-rebuild has been recorded.
